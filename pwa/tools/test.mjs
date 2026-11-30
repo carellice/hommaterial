@@ -27,6 +27,79 @@ async function test(name, body) {
   }
 }
 
+const { createHash, createCipheriv } = await import('node:crypto');
+const md5 = (s) => createHash('md5').update(s).digest('hex');
+
+await test('the QR code of the sign-in to Tuya is the one a reference encoder draws', async () => {
+  const { qrRows } = await import('../server/src/qr.ts');
+  const rows = qrRows('tuyaSmart--qrLogin?token=AY1234567890abcdefghijklmnopqrstuv');
+  assert.equal(rows.length, 33);
+  // Checked module by module against the qrcode package (byte mode, level L, mask 0).
+  assert.equal(md5(rows.join('|')), 'c44890a340fa6955def3ba7513aa9851');
+});
+
+await test('the MQTT packets of Meross are framed as MQTT 3.1.1 wants', async () => {
+  const m = await import('../server/src/mqtt.ts');
+  assert.equal(m.encodeConnect('app:x', 'u', 'p', 30).toString('hex'), '101700044d51545404c2001e00056170703a78000175000170');
+  const read = m.readPacket(m.encodePublish('/a/b', Buffer.from('hi'), 1, 7));
+  assert.deepEqual([read.used, m.readPublish(read.packet).topic, m.readPublish(read.packet).id, m.readPublish(read.packet).payload.toString()], [12, '/a/b', 7, 'hi']);
+  assert.equal(m.readPacket(Buffer.from([0x30, 0x80])), null);
+});
+
+await test('Meross: signed calls, devices and states as its app has them', async () => {
+  const meross = await import('../server/src/meross.ts');
+  const body = meross.signedBody({}, 1700000000000, 'ABCDEFGHIJKLMNOP');
+  assert.equal(body.params, 'e30=');
+  assert.equal(body.sign, md5('23x17ahWarFH6w29' + '1700000000000' + 'ABCDEFGHIJKLMNOP' + 'e30='));
+  const msg = meross.envelope({ key: 'k', userid: '1' }, '/app/1-a/subscribe', 'u1', 'GET', 'Appliance.System.All', {}, 1700000000);
+  assert.equal(msg.header.sign, md5(`${msg.header.messageId}k1700000000`));
+  const plug = meross.toDevices({ uuid: 'p', devName: 'Presa', channels: [{}] }, { toggle: 'togglex', light: null, hub: false });
+  assert.deepEqual(plug.map((d) => [d.entityId, d.category]), [['p', 'SMARTPLUG']]);
+  const strip = meross.toDevices({ uuid: 's', devName: 'Ciabatta', channels: [{}, { devName: 'TV' }, {}] }, { toggle: 'togglex', light: null, hub: false });
+  assert.deepEqual(strip.map((d) => [d.entityId, d.name]), [['s.1', 'TV'], ['s.2', 'Ciabatta 2']]);
+  const lamp = meross.toDevices({ uuid: 'l', devName: 'Lampada' }, { toggle: 'togglex', light: 5, hub: false })[0];
+  assert.deepEqual([lamp.category, lamp.hasBrightness, lamp.hasColor, lamp.hasColorTemperature], ['LIGHT', true, true, false]);
+  assert.deepEqual(meross.abilitiesOf({ 'Appliance.Control.Toggle': {}, 'Appliance.Control.Light': { capacity: 6 } }), { toggle: 'toggle', light: 6, hub: false });
+  const all = { all: { digest: { togglex: [{ channel: 0, onoff: 0 }, { channel: 1, onoff: 1 }], light: { capacity: 5, rgb: 0xff0000, luminance: 40 } } } };
+  assert.deepEqual([meross.toState(all, 1).power, meross.toState(all, 0).power, meross.toState(all, 0).colorName, meross.toState(all, 0).brightness], [true, false, 'red', 40]);
+  const white = meross.toState({ all: { digest: { light: { capacity: 6, temperature: 90, onoff: 1 } } } }, 0);
+  assert.deepEqual([white.power, white.colorName], [true, 'cool_white']);
+  const sensor = meross.sensorState({ all: [{ id: 'x1', temperature: { latest: 215 }, humidity: { latest: 487 }, online: { status: 1 } }] }, 'x1');
+  assert.deepEqual([sensor.temperature, sensor.humidity, sensor.reachable], [21.5, 49, true]);
+  assert.equal(meross.sensorState({ all: [] }, 'x1').reachable, false);
+  assert.deepEqual(meross.toSensors('h', [{ subDeviceId: 'x1', subDeviceType: 'ms100', subDeviceName: 'Sala' }, { subDeviceId: 'v', subDeviceType: 'mts100v3' }]).map((d) => d.entityId), ['h#x1']);
+});
+
+await test('Tuya: requests signed and sealed as the SDK of Home Assistant does', async () => {
+  const tuya = await import('../server/src/tuya.ts');
+  const { headers, secret } = tuya.signing('rid-1', 'refresh', 'access', 1700000000000, ['ENC']);
+  const hashKey = md5('rid-1refresh');
+  assert.equal(secret.length, 16);
+  assert.equal(headers['X-sign'], (await import('node:crypto')).createHmac('sha256', hashKey)
+    .update('X-appKey=HA_3y9q4ak7g4ephrvke||X-requestId=rid-1||X-time=1700000000000||X-token=accessENC').digest('hex'));
+  // What the cloud sends back: the raw nonce, the cipher text and the tag in one base64 block.
+  const nonce = Buffer.from('ABCDEFGHJKMN');
+  const cipher = createCipheriv('aes-128-gcm', Buffer.from(secret), nonce);
+  const sealed = Buffer.concat([nonce, cipher.update('{"ok":1}'), cipher.final(), cipher.getAuthTag()]).toString('base64');
+  assert.equal(tuya.decrypt(sealed, secret), '{"ok":1}');
+  assert.ok(tuya.encrypt('x', secret, 'ABCDEFGHJKMN').startsWith(Buffer.from('ABCDEFGHJKMN').toString('base64')));
+  const status = [{ code: 'switch_led', value: true }, { code: 'bright_value_v2', value: 505 }, { code: 'work_mode', value: 'white' },
+    { code: 'temp_value_v2', value: 1000 }, { code: 'colour_data_v2', value: '{"h":0,"s":1000,"v":1000}' }];
+  const spec = tuya.specOf(status, { functions: [{ code: 'bright_value_v2', values: '{"min":10,"max":1000,"scale":0,"step":1}' }] });
+  const lamp = tuya.toDevice({ id: 'l1', name: 'Lampada', category: 'dj' }, spec);
+  assert.deepEqual([lamp.category, lamp.hasPower, lamp.hasBrightness, lamp.hasColor, lamp.hasColorTemperature], ['LIGHT', true, true, true, true]);
+  const st = tuya.toState(status, spec);
+  assert.deepEqual([st.power, st.brightness, st.colorName], [true, 50, 'cool_white']);
+  const red = tuya.toState([...status.slice(0, 2), { code: 'work_mode', value: 'colour' }, status[4]], spec);
+  assert.equal(red.colorName, 'red');
+  assert.deepEqual(tuya.hsv('#FF0000', true), { h: 0, s: 1000, v: 1000 });
+  const sensorStatus = [{ code: 'va_temperature', value: 215 }, { code: 'va_humidity', value: 48 }];
+  const sensorSpec = tuya.specOf(sensorStatus, null);
+  assert.equal(tuya.toDevice({ id: 's1', category: 'wsdcg' }, sensorSpec).isSensor, true);
+  assert.deepEqual([tuya.toState(sensorStatus, sensorSpec).temperature, tuya.toState(sensorStatus, sensorSpec).humidity], [21.5, 48]);
+  assert.equal(tuya.toDevice({ id: 'c1', category: 'sp' }, tuya.specOf([{ code: 'basic_flip', value: true }], null)), null);
+});
+
 await test('the devices of SwitchBot are read as the app shows them', async () => {
   assert.equal(toDevice({ deviceId: 'h', deviceType: 'Hub Mini' }), null);
   const bulb = toDevice({ deviceId: 'b1', deviceName: 'Lampada', deviceType: 'Color Bulb' });

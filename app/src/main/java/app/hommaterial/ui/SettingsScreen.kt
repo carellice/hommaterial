@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.DevicesOther
@@ -136,6 +137,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.hommaterial.HomeViewModel
@@ -144,6 +146,7 @@ import app.hommaterial.LAYOUT_LIST
 import app.hommaterial.R
 import app.hommaterial.UiState
 import app.hommaterial.data.Device
+import app.hommaterial.data.ServerSync
 import app.hommaterial.data.Group
 import app.hommaterial.data.LgTv
 import app.hommaterial.data.Macro
@@ -170,6 +173,7 @@ private val BACKUP_TYPES = arrayOf("application/json", "application/octet-stream
 fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val server by ServerSync.store.config.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // Every visit looks for a newer release, whatever the automatic check is set to.
@@ -527,65 +531,72 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
             Group(R.string.settings_group_services)
             Section(R.string.s_server, R.string.server_text) { ServerSettings(state, vm) }
 
-            Section(R.string.s_switchbot, R.string.switchbot_text) {
-                if (state.switchBot) {
-                    Setting(
-                        title = str(R.string.switchbot_linked),
-                        text = plural(R.plurals.remotes_found, state.switchBotRemotes.size),
-                    )
-                    for (remote in state.switchBotRemotes) {
-                        val hidden = remote.id in state.hiddenRemotes
+            // The devices, the remotes and the TVs are of the home server: without it there are none.
+            if (server != null) {
+                Section(R.string.s_switchbot, R.string.switchbot_text) {
+                    if (state.switchBot) {
                         Setting(
-                            title = remote.name,
-                            text = remote.type,
+                            title = str(R.string.switchbot_linked),
+                            text = plural(R.plurals.remotes_found, state.switchBotRemotes.size),
+                        )
+                        for (remote in state.switchBotRemotes) {
+                            val hidden = remote.id in state.hiddenRemotes
+                            Setting(
+                                title = remote.name,
+                                text = remote.type,
+                                trailing = {
+                                    IconButton(onClick = { vm.setRemoteHidden(remote, !hidden) }) {
+                                        Icon(
+                                            if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                            contentDescription = str(if (hidden) R.string.unhide else R.string.hide),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                        Setting(title = str(R.string.switchbot_unlink), onClick = { confirmSwitchBot = true })
+                    } else {
+                        Setting(
+                            title = str(R.string.switchbot_connect),
+                            text = str(R.string.switchbot_connect_text),
+                            onClick = { linkingSwitchBot = true },
+                        )
+                    }
+                }
+
+                Section(R.string.s_meross, R.string.meross_text) { MerossSettings(state, vm) }
+
+                Section(R.string.s_tuya, R.string.tuya_text) { TuyaSettings(state, vm) }
+
+                Section(R.string.s_lgtv, R.string.lgtv_text) {
+                    for (tv in state.lgTvs) {
+                        Setting(
+                            title = tv.name,
+                            text = str(R.string.lgtv_test, tv.host),
+                            onClick = { vm.testLgTv(tv) },
                             trailing = {
-                                IconButton(onClick = { vm.setRemoteHidden(remote, !hidden) }) {
-                                    Icon(
-                                        if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = str(if (hidden) R.string.unhide else R.string.hide),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                Row {
+                                    IconButton(onClick = { renamingTv = tv }) {
+                                        Icon(
+                                            Icons.Outlined.Edit,
+                                            contentDescription = str(R.string.room_rename),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { removingTv = tv }) {
+                                        Icon(
+                                            Icons.Outlined.Close,
+                                            contentDescription = str(R.string.lgtv_remove),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             },
                         )
                     }
-                    Setting(title = str(R.string.switchbot_unlink), onClick = { confirmSwitchBot = true })
-                } else {
-                    Setting(
-                        title = str(R.string.switchbot_connect),
-                        text = str(R.string.switchbot_connect_text),
-                        onClick = { linkingSwitchBot = true },
-                    )
+                    Setting(title = str(R.string.lgtv_add), text = str(R.string.lgtv_add_text), onClick = vm::searchLgTvs)
                 }
-            }
-
-            Section(R.string.s_lgtv, R.string.lgtv_text) {
-                for (tv in state.lgTvs) {
-                    Setting(
-                        title = tv.name,
-                        text = str(R.string.lgtv_test, tv.host),
-                        onClick = { vm.testLgTv(tv) },
-                        trailing = {
-                            Row {
-                                IconButton(onClick = { renamingTv = tv }) {
-                                    Icon(
-                                        Icons.Outlined.Edit,
-                                        contentDescription = str(R.string.room_rename),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                IconButton(onClick = { removingTv = tv }) {
-                                    Icon(
-                                        Icons.Outlined.Close,
-                                        contentDescription = str(R.string.lgtv_remove),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-                Setting(title = str(R.string.lgtv_add), text = str(R.string.lgtv_add_text), onClick = vm::searchLgTvs)
             }
 
             Section(R.string.s_calendar, R.string.calendar_settings_text) { CalendarSettings(state, vm) }
@@ -875,6 +886,8 @@ private fun sectionKeys(@StringRes title: Int): Int? = when (title) {
     R.string.s_server -> R.string.settings_keys_server
     R.string.s_switchbot -> R.string.settings_keys_switchbot
     R.string.s_lgtv -> R.string.settings_keys_lgtv
+    R.string.s_meross -> R.string.settings_keys_meross
+    R.string.s_tuya -> R.string.settings_keys_tuya
     R.string.s_calendar -> R.string.settings_keys_calendar
     R.string.s_lists -> R.string.settings_keys_lists
     R.string.s_notion -> R.string.settings_keys_notion
@@ -977,6 +990,8 @@ private fun sectionIcon(@StringRes title: Int): ImageVector? = when (title) {
     R.string.s_server -> Icons.Outlined.Dns
     R.string.s_switchbot -> Icons.Outlined.SettingsRemote
     R.string.s_lgtv -> Icons.Outlined.Tv
+    R.string.s_meross -> Icons.Outlined.Power
+    R.string.s_tuya -> Icons.Outlined.Lightbulb
     R.string.s_assistant -> Icons.Outlined.AutoAwesome
     R.string.s_ai_examples -> Icons.Outlined.Lightbulb
     R.string.s_voice -> Icons.Outlined.RecordVoiceOver

@@ -16,7 +16,9 @@ import * as football from './football.ts'
 import { HttpError, setAccountLanguage } from './errors.ts'
 import * as lgtv from './lgtv.ts'
 import { send as push, subscribe, unsubscribe, vapidPublicKey } from './push.ts'
+import * as meross from './meross.ts'
 import * as switchBot from './switchbot.ts'
+import * as tuya from './tuya.ts'
 import * as music from './music.ts'
 import * as websearch from './websearch.ts'
 
@@ -205,6 +207,8 @@ route('POST', '/api/account/delete', async (req, res, _p, _u, user) => {
 function status() {
   return {
     switchBot: switchBot.connected(),
+    meross: { linked: meross.connected(), account: meross.account() },
+    tuya: { linked: tuya.connected(), account: tuya.username() },
     assistant: { configured: assistant.configured(), accountId: assistant.keys()?.accountId ?? '', model: assistant.model() },
     calendar: { client: calendar.client() != null, linked: calendar.linked(), account: calendar.account() },
     notion: { linked: notion.linked(), workspace: notion.workspace() },
@@ -457,6 +461,47 @@ route('POST', '/api/switchbot/disconnect', async (_req, res) => {
 
 route('POST', '/api/switchbot/remotes', async (_req, res) => {
   if (switchBot.connected()) data.set('remotes', await switchBot.fetchRemotes())
+  ok(res)
+})
+
+// --- Meross (meross.ts) and Tuya / Smart Life (tuya.ts): their devices come with the next refresh ---
+
+/** Reads the devices again after a service was linked or unlinked, and tells the clients either way. */
+async function servicesChanged() {
+  await engine.refresh().catch(() => {})
+  data.touch()
+}
+
+route('POST', '/api/meross/connect', async (req, res) => {
+  const { email, password, mfa } = await readJson<{ email?: string; password?: string; mfa?: string }>(req)
+  await meross.connect(text(email, 200).trim(), text(password, 300), text(mfa, 20).trim())
+  await servicesChanged()
+  ok(res)
+})
+
+route('POST', '/api/meross/disconnect', async (_req, res) => {
+  meross.disconnect()
+  await servicesChanged()
+  ok(res)
+})
+
+/** The QR code to scan with the Smart Life app, as rows of modules ("1" dark) for the client to draw. */
+route('POST', '/api/tuya/qr', async (req, res) => {
+  const { userCode } = await readJson<{ userCode?: string }>(req)
+  const code = text(userCode, 100).trim()
+  if (!code) throw new HttpError(400, str('tuya_user_code_missing'))
+  json(res, 200, { rows: await tuya.startLogin(code) })
+})
+
+route('POST', '/api/tuya/poll', async (_req, res) => {
+  const linked = await tuya.finishLogin()
+  if (linked) await servicesChanged()
+  json(res, 200, { linked })
+})
+
+route('POST', '/api/tuya/disconnect', async (_req, res) => {
+  tuya.disconnect()
+  await servicesChanged()
   ok(res)
 })
 

@@ -20,7 +20,7 @@ class Clients private constructor() {
         .build()
     val api = HomeApi()
     // Shared as well: a connection kept open for the keys serves the app and the shortcuts alike.
-    val lgTv = LgTvClient(http)
+    val lgTv = LgTvClient()
 
     companion object {
         @Volatile

@@ -83,6 +83,8 @@ const EMPTY_DATA = {
 
 const EMPTY_STATUS = {
   switchBot: false,
+  meross: { linked: false, account: '' },
+  tuya: { linked: false, account: '' },
   assistant: { configured: false, accountId: '', model: '' },
   calendar: { client: false, linked: false, account: '' },
   notion: { linked: false, workspace: '' },
@@ -102,6 +104,8 @@ function fromServer(data, status) {
     switchBotRemotes: rest.remotes,
     remotes: [...data.remotes, ...data.lgTvs.map(lgRemote)],
     switchBot: status.switchBot,
+    meross: { ...EMPTY_STATUS.meross, ...status.meross },
+    tuya: { ...EMPTY_STATUS.tuya, ...status.tuya },
     calendar: { ...EMPTY_STATUS.calendar, ...status.calendar },
     notion: { ...EMPTY_STATUS.notion, ...status.notion },
     webSearch: status.webSearch === true,
@@ -1361,6 +1365,55 @@ export async function connectSwitchBot(token, secret) {
 export async function disconnectSwitchBot() {
   await guarded(() => post('/api/switchbot/disconnect'));
   sync();
+}
+
+// ——— Meross and Tuya / Smart Life (ui/services.js): the server keeps their keys ———
+
+/** The words of a failure, to show in the dialog that caused it. */
+const failure = (e) => (e instanceof OfflineError ? e.message || str('no_connection') : e.message || str('something_wrong'));
+
+/** Signs in to Meross on the server; null when it went, the reason otherwise. */
+export async function connectMeross(email, password, mfa) {
+  try {
+    await post('/api/meross/connect', { email: email.trim(), password, mfa: mfa.trim() });
+  } catch (e) {
+    return failure(e);
+  }
+  await sync(true);
+  say(str('meross_linked_ok'));
+  return null;
+}
+
+export async function disconnectMeross() {
+  await guarded(() => post('/api/meross/disconnect'));
+  await sync(true);
+}
+
+/** The QR code of a new sign-in to Tuya, as rows of modules; the reason as text when it failed. */
+export async function tuyaQr(userCode) {
+  try {
+    return (await post('/api/tuya/qr', { userCode: userCode.trim() })).rows;
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** Whether the QR code was scanned and accepted in the Smart Life app. */
+export async function tuyaPoll() {
+  let linked = false;
+  await guarded(async () => {
+    ({ linked } = await post('/api/tuya/poll'));
+  });
+  if (linked) {
+    await sync(true);
+    say(str('tuya_linked_ok'));
+  }
+  return linked;
+}
+
+export async function disconnectTuya() {
+  await guarded(() => post('/api/tuya/disconnect'));
+  await sync(true);
 }
 
 /** Presses a button of [remote]. Nothing comes back from an appliance: only a failure is told. */

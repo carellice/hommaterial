@@ -204,6 +204,9 @@ data class UiState(
     /** Whether the SwitchBot account is linked, for the infrared remotes of its hubs. */
     val switchBot: Boolean = false,
     val switchBotRemotes: List<Remote> = emptyList(),
+    /** The account of Meross and of Tuya / Smart Life linked on the home server; null when not linked. */
+    val meross: String? = null,
+    val tuya: String? = null,
     /** The buttons added by hand to each remote, by remote. See [SwitchBot.buttons]. */
     val remoteButtons: Map<String, List<String>> = emptyMap(),
     val acSettings: Map<String, AcSetting> = emptyMap(),
@@ -493,6 +496,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             notionLists = notionStore.lists(),
             notionNotes = notionStore.notes(),
             switchBot = switchBot.connected,
+            meross = if (ServerSync.active) ServerSync.merossAccount else null,
+            tuya = if (ServerSync.active) ServerSync.tuyaAccount else null,
             switchBotRemotes = switchBot.remotes(),
             remoteButtons = switchBot.buttons(),
             acSettings = switchBot.acSettings(),
@@ -1391,6 +1396,56 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // --- Meross and Tuya / Smart Life, linked on the home server ----------------------------------
+
+    /** Links Meross on the server; null when it went, the reason otherwise. */
+    suspend fun connectMeross(email: String, password: String, mfa: String): String? = serviceCall {
+        ServerSync.call("POST", "/api/meross/connect", JSONObject().put("email", email.trim()).put("password", password).put("mfa", mfa.trim()))
+        _messages.tryEmit(str(R.string.meross_linked_ok))
+    }
+
+    fun disconnectMeross() {
+        viewModelScope.launch { serviceCall { ServerSync.call("POST", "/api/meross/disconnect", JSONObject()) }?.let { _messages.tryEmit(it) } }
+    }
+
+    /** The QR code of a new sign-in to Tuya, as rows of modules ("1" dark); or the reason it failed. */
+    suspend fun tuyaQr(userCode: String): Pair<List<String>?, String?> = try {
+        val rows = ServerSync.call("POST", "/api/tuya/qr", JSONObject().put("userCode", userCode.trim())).getJSONArray("rows")
+        (0 until rows.length()).map(rows::getString) to null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: java.io.IOException) {
+        null to str(R.string.no_connection)
+    } catch (e: Exception) {
+        null to (e.message ?: str(R.string.something_wrong))
+    }
+
+    /** Whether the QR code was scanned and accepted in the Smart Life app. */
+    suspend fun tuyaPoll(): Boolean {
+        var linked = false
+        serviceCall { linked = ServerSync.call("POST", "/api/tuya/poll", JSONObject()).optBoolean("linked") }?.let { _messages.tryEmit(it) }
+        if (linked) _messages.tryEmit(str(R.string.tuya_linked_ok))
+        return linked
+    }
+
+    fun disconnectTuya() {
+        viewModelScope.launch { serviceCall { ServerSync.call("POST", "/api/tuya/disconnect", JSONObject()) }?.let { _messages.tryEmit(it) } }
+    }
+
+    /** Runs [block] on the server, then takes what changed there; null when it went, the reason otherwise. */
+    private suspend fun serviceCall(block: suspend () -> Unit): String? = try {
+        block()
+        ServerSync.pull(force = true)
+        reloadFromPhone()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: java.io.IOException) {
+        str(R.string.no_connection)
+    } catch (e: Exception) {
+        e.message ?: str(R.string.something_wrong)
+    }
+
     fun disconnectSwitchBot() {
         // The buttons and the hiding of the LG TVs are kept with those of SwitchBot, and stay.
         val s = _state.value
@@ -1430,7 +1485,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(tvSearch = (it.tvSearch ?: TvSearch()).copy(searching = false, pairing = address, asking = false)) }
         tvSearchJob = viewModelScope.launch {
             val paired = guarded {
-                val tv = tvRemote.pair(address, str(R.string.lgtv_hello)) {
+                val tv = tvRemote.pair(address) {
                     _state.update { s -> s.copy(tvSearch = s.tvSearch?.copy(asking = true)) }
                 }
                 // The name the user gave the TV says more than its model.

@@ -3,27 +3,10 @@ package app.hommaterial.data
 import android.content.Context
 import app.hommaterial.R
 import app.hommaterial.str
-import java.util.Base64
-import java.util.UUID
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
+import java.io.IOException
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-
-private const val HOST = "https://api.switch-bot.com/v1.1"
-private const val SUCCESS = 100
-
-/** The signature SwitchBot wants on a request: the token, the time and a one-off value, keyed with the secret. */
-internal fun switchBotSign(token: String, secret: String, time: String, nonce: String): String {
-    val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret.toByteArray(), "HmacSHA256")) }
-    return Base64.getEncoder().encodeToString(mac.doFinal("$token$time$nonce".toByteArray())).uppercase()
-}
 
 /** What a remote can do, which decides the buttons the app gives it. */
 enum class RemoteKind { TV, AIR_CONDITIONER, CUSTOM, OTHER }
@@ -67,75 +50,59 @@ data class AcSetting(val temperature: Int = 24, val mode: Int = 2, val fan: Int 
 }
 
 /**
- * The official SwitchBot API, used here for the infrared remotes. The
- * token and the secret come from the SwitchBot app and stay on the phone.
+ * SwitchBot, through the home server: the keys and the calls to the official API stay there.
+ * Without a server there are no remotes. What is kept here is what the server last gave.
  */
-class SwitchBot(context: Context, private val http: OkHttpClient) {
+class SwitchBot(context: Context, @Suppress("UNUSED_PARAMETER") http: OkHttpClient) {
     private val prefs = context.getSharedPreferences("switchbot", Context.MODE_PRIVATE)
 
-    val connected: Boolean get() = if (ServerSync.active) ServerSync.switchBotLinked else prefs.contains("token")
+    val connected: Boolean get() = ServerSync.active && ServerSync.switchBotLinked
 
-    /** Keeps the keys; on the home server they go there, and SwitchBot is asked from there. */
+    private fun server() {
+        if (!ServerSync.active) throw IOException(str(R.string.server_off_now))
+    }
+
+    /** Gives the keys to the home server, which asks SwitchBot from there. */
     suspend fun link(token: String, secret: String): List<Remote> {
-        if (!ServerSync.active) {
-            connect(token, secret)
-            return fetchRemotes()
-        }
+        server()
         ServerSync.call("POST", "/api/switchbot/connect", JSONObject().put("token", token).put("secret", secret))
         ServerSync.pull()
         return remotes()
     }
 
+    /** The same, without waiting, as a backup restores the keys. */
     fun connect(token: String, secret: String) {
-        if (ServerSync.active) {
-            ServerSync.send("POST", "/api/switchbot/connect", JSONObject().put("token", token).put("secret", secret))
-        } else {
-            prefs.edit().putString("token", token).putString("secret", secret).apply()
-        }
+        if (ServerSync.active) ServerSync.send("POST", "/api/switchbot/connect", JSONObject().put("token", token).put("secret", secret))
     }
 
     fun disconnect() {
-        if (ServerSync.active) ServerSync.send("POST", "/api/switchbot/disconnect") else prefs.edit().clear().apply()
+        if (ServerSync.active) ServerSync.send("POST", "/api/switchbot/disconnect")
     }
 
     /** The token and the secret, for the backup; null while not linked. */
     fun keys(): Pair<String, String>? =
         prefs.getString("token", null)?.let { it to prefs.getString("secret", "").orEmpty() }
 
-    /** The remotes as last fetched. */
-    fun remotes(): List<Remote> = runCatching {
+    /** The remotes as the server last gave them. */
+    fun remotes(): List<Remote> = if (!ServerSync.active) emptyList() else runCatching {
         JSONArray(prefs.getString("remotes", "[]")).mapObjects(Remote::fromJson)
     }.getOrDefault(emptyList())
 
     suspend fun fetchRemotes(): List<Remote> {
-        if (ServerSync.active) {
-            ServerSync.call("POST", "/api/switchbot/remotes", JSONObject())
-            ServerSync.pull()
-            return remotes()
-        }
-        val list = call("GET", "/devices").optJSONArray("infraredRemoteList") ?: JSONArray()
-        val remotes = list.mapObjects {
-            Remote(it.getString("deviceId"), it.optString("deviceName"), it.optString("remoteType"))
-        }
-        prefs.edit().putString("remotes", JSONArray(remotes.map { it.toJson() }).toString()).apply()
-        return remotes
+        if (!ServerSync.active) return emptyList()
+        ServerSync.call("POST", "/api/switchbot/remotes", JSONObject())
+        ServerSync.pull()
+        return remotes()
     }
 
     /** Presses a button: one of those SwitchBot knows for the kind of remote, or a [custom] one by its name. */
     suspend fun send(remote: Remote, command: String, parameter: String = "default", custom: Boolean = false) {
-        if (ServerSync.active) {
-            ServerSync.call(
-                "POST",
-                "/api/remotes/send",
-                JSONObject().put("id", remote.id).put("command", command).put("parameter", parameter).put("custom", custom),
-            )
-            return
-        }
-        val body = JSONObject()
-            .put("command", command)
-            .put("parameter", parameter)
-            .put("commandType", if (custom) "customize" else "command")
-        call("POST", "/devices/${remote.id}/commands", body)
+        server()
+        ServerSync.call(
+            "POST",
+            "/api/remotes/send",
+            JSONObject().put("id", remote.id).put("command", command).put("parameter", parameter).put("custom", custom),
+        )
     }
 
     /**
@@ -170,34 +137,4 @@ class SwitchBot(context: Context, private val http: OkHttpClient) {
         for ((key, value) in acSettings() + (id to setting)) json.put(key, value.toJson())
         prefs.edit().putString("ac", json.toString()).apply()
     }
-
-    private suspend fun call(method: String, path: String, body: JSONObject? = null): JSONObject =
-        withContext(Dispatchers.IO) {
-            val token = prefs.getString("token", null) ?: throw Exception(str(R.string.switchbot_not_connected))
-            val secret = prefs.getString("secret", "").orEmpty()
-            // Every request is signed with the secret over the token, the time and a one-off value.
-            val time = System.currentTimeMillis().toString()
-            val nonce = UUID.randomUUID().toString()
-            val sign = switchBotSign(token, secret, time, nonce)
-            val request = Request.Builder()
-                .url(HOST + path)
-                .header("Authorization", token)
-                .header("sign", sign)
-                .header("t", time)
-                .header("nonce", nonce)
-                .method(method, body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-            http.newCall(request).execute().use { response ->
-                val text = response.body?.string().orEmpty()
-                // A wrong token, a wrong secret and the daily limit all come back as unauthorized.
-                if (response.code == 401) throw Exception(str(R.string.switchbot_unauthorized))
-                val json = runCatching { JSONObject(text) }.getOrNull()
-                    ?: throw Exception(str(R.string.switchbot_error, response.code))
-                val status = json.optInt("statusCode", response.code)
-                if (status != SUCCESS) {
-                    throw Exception(str(R.string.switchbot_refused, json.optString("message"), status))
-                }
-                json.optJSONObject("body") ?: JSONObject()
-            }
-        }
 }

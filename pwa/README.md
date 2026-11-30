@@ -19,8 +19,7 @@ backup è lo stesso file: si esporta da una e si importa nell'altra.
 Un sito da solo non può parlare con SwitchBot o i TV LG, e funziona solo finché è aperto.
 Il server di casa fa quello che sul telefono fa l'app Android in sottofondo, e qualcosa in più:
 
-- **parla con i servizi dei dispositivi** (oggi SwitchBot; poi Meross, Tuya / Smart Life e
-  altri), **Notion e Cloudflare** al posto del browser e del telefono: token e chiavi restano sul
+- **parla con i servizi dei dispositivi** (SwitchBot, Meross, Tuya / Smart Life), **Notion e Cloudflare** al posto del browser e del telefono: token e chiavi restano sul
   server, il browser non li vede mai;
 - **esegue timer, azioni programmate, automazioni e avvisi di temperatura 24 ore su 24**, anche
   con l'app chiusa e il telefono spento, e lo dice con una **notifica push** a ogni dispositivo
@@ -69,8 +68,11 @@ accenderli con Wake-on-LAN. Per lo stesso motivo il server deve stare nella stes
 1. Apri l'indirizzo che l'installazione ha stampato e tocca **Creane uno**: nome utente,
    password e codice famiglia.
 2. Accetta le avvertenze.
-3. **Collega i tuoi servizi**: in **Impostazioni → Telecomandi SwitchBot** inserisci token e
-   chiave segreta presi dall'app SwitchBot; compaiono prese, lampade, sensori e telecomandi.
+3. **Collega i tuoi servizi** dalle **Impostazioni**:
+   - **Telecomandi SwitchBot**: token e chiave segreta presi dall'app SwitchBot;
+   - **Meross**: email e password dell'app Meross (il server tiene solo la chiave che riceve);
+   - **Tuya / Smart Life**: il codice utente dell'app Smart Life (Io → impostazioni → Account e
+     sicurezza), poi inquadra con l'app il codice QR che compare e tocca **Fatto**.
 4. **Installala come app**: su Android con Chrome, menu ⋮ → **Installa app**; su iPhone con
    Safari, **Condividi → Aggiungi alla schermata Home** (le notifiche su iPhone arrivano solo
    così, da iOS 16.4).
