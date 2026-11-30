@@ -13,7 +13,7 @@ Material. Il server porta tutto quello che il telefono faceva fuori dalle scherm
 |---|---|---|
 | `ui/OnboardingScreen.kt` | `web/js/ui/screens.js` `OnboardingScreen` | fatto |
 | — (nuovo) account del server | `web/js/ui/account.js` `AccountScreen` | fatto |
-| `ui/LoginScreen.kt` (WebView Amazon) | `screens.js` `LoginScreen`: scheda + indirizzo incollato | fatto |
+| `ui/LoginScreen.kt` (WebView Amazon) | — | rimosso con Alexa (1.91) |
 | `ui/HomeScreen.kt` | `web/js/ui/home.js` | fatto |
 | `ui/Pages.kt`, barra laterale | `home.js` `SideBar`, `shared/model.js` `availablePages` | fatto |
 | `ui/RestScreen.kt`, `ui/Clock.kt` | `screens.js` `RestScreen` | fatto |
@@ -33,7 +33,7 @@ Material. Il server porta tutto quello che il telefono faceva fuori dalle scherm
 | `ui/BottomNav.kt` (barra in basso: Casa, Liste, Calendario e, con note scelte, Note) | `home.js` `BottomBar` | fatto |
 | `ui/Notes.kt`, `data/Notion.kt` (liste e note da Notion, con la chiave dell'integrazione: sul telefono senza server, altrimenti sul server) | `web/js/ui/notes.js`, `server/src/notion.ts`, `/api/notion/*` | fatto; con Notion vero da verificare |
 | tasto «Aggiorna» in alto in liste, calendario e note | `home.js` `RefreshButton` | fatto |
-| `ui/Lists.kt` (pagina delle liste di Alexa) | `web/js/ui/lists.js` `ListsPage`, `/api/lists` | verificato con Amazon |
+| `ui/Lists.kt` (pagina delle liste di Notion) | `web/js/ui/lists.js` `ListsPage`, `/api/notion/lists` | fatto |
 | `ui/NfcTag.kt` | — | non portabile |
 
 ## Dati
@@ -67,14 +67,13 @@ Material. Il server porta tutto quello che il telefono faceva fuori dalle scherm
 
 | Android | Server | Stato |
 |---|---|---|
-| `data/AlexaAuth.kt`, `data/AlexaApi.kt` | `server/src/alexa.ts` | fatto; con Amazon vero da verificare |
+| `data/HomeApi.kt` (dispositivi via server) | `server/src/devices.ts` (provider: `switchbot.ts`) | fatto |
 | `data/SwitchBot.kt` | `server/src/switchbot.ts` (firma provata nei test) | fatto |
 | `data/LgTv.kt` (OkHttp WebSocket, pin del certificato) | `server/src/lgtv.ts` + `websocket.ts` scritto a mano | fatto (TV finto); TV vero da verificare |
 | `data/Assistant.kt` (Workers AI) | `server/src/assistant.ts` | fatto; con Cloudflare vero da verificare |
 | `voice/VoiceParser.kt` | `web/js/voice.js`, correzione con `/api/assistant/correct` | fatto |
 | dettatura di Google (fa da sé da riscontro) | `home.js` `ListeningPanel`: pannello «Ti ascolto» con le parole mentre arrivano, solo sul web | fatto |
-| frasi vocali dei dispositivi personalizzati (`parsePhrase`), voce passata ad Alexa (`AlexaApi.say`, Echo scelto per dispositivo), azione `alexa` | `voice.js` `parsePhrase`, `store.js` `onSpeech`, `server/src/alexa.ts` `echos`/`say`, `/api/alexa/echos`, `/api/alexa/say` | fatto; con Amazon vero da verificare |
-| risposta di Alexa mostrata nell'app, letta dalla cronologia vocale (`AlexaApi.reply`); la voce ad Alexa non passa dall'assistente | `store.js` `sayToAlexa`, `server/src/alexa.ts` `reply`, `/api/alexa/reply` | fatto; con Amazon vero da verificare |
+| frasi vocali dei dispositivi personalizzati (`parsePhrase`) | `voice.js` `parsePhrase`, `store.js` `onSpeech` | fatto |
 | frasi vocali suggerite dall'assistente (`phrasesPrompt`, `WorkersAi.phrases`) | `macros.js` `PhraseSuggestions`, `/api/assistant/phrases` | fatto; con Cloudflare vero da verificare |
 
 ## Non portabili
@@ -94,6 +93,6 @@ Material. Il server porta tutto quello che il telefono faceva fuori dalle scherm
 |---|---|---|
 | Client HTTP e sessione cifrata | `app/.../data/ServerClient.kt` | fatto |
 | Sincronizzazione delle scelte, coda offline | `app/.../data/ServerSync.kt` | fatto |
-| Comandi via server (Alexa, telecomandi, TV LG, dispositivi personalizzati) | `HomeViewModel.kt` | fatto |
+| Comandi via server (dispositivi, telecomandi, TV LG, dispositivi personalizzati) | `HomeViewModel.kt` | fatto |
 | Timer, azioni, automazioni, avvisi lasciati al server | `quick/*` saltati in modalità server | fatto |
 | Schermata di collegamento | `ui/ServerSettings.kt` | fatto |

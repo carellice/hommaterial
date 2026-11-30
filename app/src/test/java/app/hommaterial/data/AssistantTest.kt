@@ -177,11 +177,8 @@ class AssistantTest {
             plan.actions,
         )
         assertTrue(plan.needsConfirm)
-        assertFalse(plan.alexa)
-        // Only a single switch is done without asking; Alexa takes only what has nothing to do.
+        // Only a single switch is done without asking.
         assertFalse(parseAgent(JSONObject("""{"reply":"","actions":[{"do":"power","target":"d1","on":true}]}"""), catalog()).needsConfirm)
-        assertTrue(parseAgent(JSONObject("""{"reply":"","alexa":true,"actions":[]}"""), catalog()).alexa)
-        assertFalse(parseAgent(JSONObject("""{"reply":null,"alexa":true,"actions":[{"do":"power","target":"d1"}]}"""), catalog()).alexa)
         val day = java.time.ZoneOffset.UTC
         val line = historyLine("Termometro", listOf(Reading(0, 20.0, 50), Reading(3_600_000, 22.5, null)), day)
         assertEquals("\"Termometro\" by day (MM-DD min-max): 01-01 20.0-22.5°C 50.0-50.0%", line)

@@ -6,14 +6,11 @@ import org.json.JSONObject
 const val ACTION_POWER = "power"
 const val ACTION_REMOTE = "remote"
 const val ACTION_WAIT = "wait"
-/** Telling Alexa something through an Echo: [MacroAction.target] is the Echo, [MacroAction.value] the words. */
-const val ACTION_ALEXA = "alexa"
 
 /**
  * One thing a custom device does. Switching a device: [target] is its applianceId and [value] is
  * "on" or "off". Pressing a key of a remote: [target] is the remote and [value] the command, one
- * of the keys the user added when [custom]. Waiting: [value] is the seconds. Telling Alexa:
- * [target] is the Echo that answers and [value] the words.
+ * of the keys the user added when [custom]. Waiting: [value] is the seconds.
  */
 data class MacroAction(val type: String, val target: String = "", val value: String = "", val custom: Boolean = false) {
     fun toJson(): JSONObject =

@@ -199,7 +199,7 @@ internal fun MonitorSettings(state: UiState, vm: HomeViewModel) {
         Text(str(R.string.monitor_rest_items), style = MaterialTheme.typography.bodyLarge)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The team, the lists and the calendar only once there is something of them to show.
-            val ready = mapOf(REST_TEAM to (state.team != null), REST_LISTS to state.loggedIn, REST_CALENDAR to state.calendarReady)
+            val ready = mapOf(REST_TEAM to (state.team != null), REST_LISTS to (state.notionLinked && state.notionLists.isNotEmpty()), REST_CALENDAR to state.calendarReady)
             for ((item, label) in REST_LABELS.filter { ready[it.first] != false }) {
                 val shown = item in monitor.restItems
                 AppFilterChip(

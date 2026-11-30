@@ -218,7 +218,7 @@ const TABS = [
   [TAB_MUSIC, 's_music', 'library_music'], [TAB_NOTES, 's_notes', 'description'],
 ];
 
-/** Reads the page again from Alexa, Notion or the calendar, without waiting for a pull. */
+/** Reads the page again from the devices, Notion or the calendar, without waiting for a pull. */
 function RefreshButton({ onRefresh }) {
   const [busy, setBusy] = useState(false);
   return busy
@@ -550,7 +550,6 @@ function DeviceSheet({ device, s, look, onDismiss }) {
   const timer = s.timers[id] > Date.now() ? s.timers[id] : null;
   const favorite = s.favorites.includes(id);
   const hidden = s.hidden.includes(id);
-  const hold = usePress(null, () => store.copyDiagnostics(device));
   const choices = [...(device.hasColorTemperature ? WHITE_CHOICES : []), ...(device.hasColor ? COLOR_CHOICES : [])];
   return html`
     <${Details} onDismiss=${onDismiss}>
@@ -558,7 +557,7 @@ function DeviceSheet({ device, s, look, onDismiss }) {
         <${Icon} name=${iconFor(device)} />
         <div class="grow">
           ${/* Hidden on purpose: holding the name copies the technical data of the device. */ ''}
-          <div class="title-large" ...${hold}>${device.name}</div>
+          <div class="title-large">${device.name}</div>
           <div class="body-medium faint">${statusText(device, st)}</div>
         </div>
       </div>
@@ -812,7 +811,7 @@ let chatLines = [];
 
 /**
  * A chat with the assistant (ui/Assistant.kt): what is typed goes on as a voice command, and every
- * answer, of the assistant, of Alexa or of the app itself, comes back in writing, never aloud.
+ * answer, of the assistant or of the app itself, comes back in writing, never aloud.
  */
 function AssistantChat() {
   const s = useStore();
@@ -822,7 +821,7 @@ function AssistantChat() {
   const end = useRef(null);
   const field = useRef(null);
   // The names of the lists are read once, as the chat opens; the rest comes from the state.
-  useEffect(() => { store.alexaLists().then((l) => setLists((l ?? []).map((it) => it.name)), () => {}); }, []);
+  useEffect(() => { store.allLists().then((l) => setLists((l ?? []).map((it) => it.name)), () => {}); }, []);
   // Tab walks the suggestions as they were when it was first pressed: the third is three Tabs away.
   const [cycle, setCycle] = useState(null);
   const suggestions = cycle?.list ?? completeCommand(typed, store.completionWords(lists));
@@ -850,11 +849,11 @@ function AssistantChat() {
     setLines((l) => [...l, { id: `me${Date.now()}`, mine: true, text }]);
     store.onSpeech([text]);
   };
-  // The answer of the assistant or of Alexa, written in place as it changes.
+  // The answer of the assistant, written in place as it changes.
   useEffect(() => {
     const r = s.reply;
     if (!r) return;
-    const line = { id: r.id, mine: false, text: r.reply, waiting: r.waiting, alexa: r.from === 'alexa', actions: r.actions ?? [], links: r.links ?? [] };
+    const line = { id: r.id, mine: false, text: r.reply, waiting: r.waiting, actions: r.actions ?? [], links: r.links ?? [] };
     setLines((l) => (l.some((it) => it.id === r.id) ? l.map((it) => (it.id === r.id ? line : it)) : [...l, line]));
   }, [s.reply]);
   // What the app says by itself: "Luce accesa", "Non ho capito…".
@@ -875,7 +874,7 @@ function AssistantChat() {
         ${!lines.length && html`<div class="body-large supporting chat-empty">${str('assistant_chat_empty')}</div>`}
         ${lines.map((line) => html`
           <div key=${line.id} class=${`chat-bubble body-large ${line.mine ? 'mine' : ''} ${line.waiting ? 'waiting' : ''}`}>
-            ${line.waiting ? str(line.alexa ? 'alexa_waiting' : 'ai_thinking') : line.text ?? str('alexa_no_reply')}
+            ${line.waiting ? str('ai_thinking') : line.text ?? str('alexa_no_reply')}
             ${!line.waiting && line.links?.length > 0 && html`<${WebLinks} links=${line.links} />`}
             ${!line.waiting && line.actions?.length > 0 && html`
               ${line.actions.map((a, i) => html`<div key=${i} class="body-medium">• ${store.agentLabel(a)}</div>`)}
@@ -923,7 +922,7 @@ function ListeningPanel({ session }) {
   const s = useStore();
   useBack(session.cancel);
   const ready = session.phase === 'listening';
-  const hint = str(s.voiceEcho ? 'voice_prompt_alexa' : 'voice_prompt');
+  const hint = str('voice_prompt');
   return html`
     <div class="listen-scrim" onClick=${session.stop}></div>
     <div class=${`listen-panel ${ready ? 'ready' : ''} ${session.speaking ? 'speaking' : ''}`} role="status" aria-live="polite">
@@ -934,7 +933,6 @@ function ListeningPanel({ session }) {
       </button>
       <div class="title-medium">${str(ready ? 'pwa_voice_listening' : 'pwa_voice_starting')}</div>
       <div class=${`listen-text ${session.text ? 'heard' : ''}`}>${session.text || hint}</div>
-      ${s.voiceEcho && html`<div class="listen-to supporting"><${Icon} name="speaker" />${s.voiceEcho.name}</div>`}
     </div>`;
 }
 
@@ -966,7 +964,6 @@ function OverflowMenu({ s, onSettings, onArrange }) {
     [str('s_automations'), () => guarded(() => setDialog('automations'))],
     [str('s_schedules'), () => guarded(() => setDialog('schedules'))],
     [str('settings'), () => guarded(onSettings)],
-    [str('sign_out'), () => guarded(() => setDialog('signOut'))],
   ];
   const close = () => setDialog(null);
   return html`
@@ -974,7 +971,6 @@ function OverflowMenu({ s, onSettings, onArrange }) {
     ${anchor && html`<${Menu} anchor=${anchor} items=${items} onDismiss=${() => setAnchor(null)} />`}
     ${dialog === 'automations' && html`<${AutomationsDialog} s=${s} onDismiss=${close} />`}
     ${dialog === 'schedules' && html`<${SchedulesDialog} s=${s} onDismiss=${close} />`}
-    ${dialog === 'signOut' && html`<${SignOutDialog} onDismiss=${close} />`}
     ${behindPin && html`<${PinDialog} title=${str('pin_ask_title')} onDismiss=${() => setBehindPin(null)}
       onSubmit=${async (pin) => {
         const ok = await store.checkPin(pin);
@@ -986,10 +982,6 @@ function OverflowMenu({ s, onSettings, onArrange }) {
         return ok;
       }} />`}`;
 }
-
-export const SignOutDialog = ({ onDismiss }) => html`
-  <${ConfirmDialog} title=${str('sign_out_title')} text=${str('sign_out_text')} confirm=${str('sign_out')}
-    onConfirm=${store.logout} onDismiss=${onDismiss} />`;
 
 export { TimerChoices };
 

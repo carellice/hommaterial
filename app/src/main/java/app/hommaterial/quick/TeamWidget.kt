@@ -59,7 +59,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.hommaterial.MainActivity
 import app.hommaterial.R
-import app.hommaterial.data.Alexa
+import app.hommaterial.data.Clients
 import app.hommaterial.data.FavoriteTeam
 import app.hommaterial.data.Football
 import app.hommaterial.data.LEAGUES
@@ -127,7 +127,7 @@ object TeamBoard {
     suspend fun refresh(context: Context): Boolean {
         val app = context.applicationContext
         val team = team(app) ?: run { update(app); return false }
-        return runCatching { save(app, team, Football.team(Alexa.get(app).http, team)) }
+        return runCatching { save(app, team, Football.team(Clients.get(app).http, team)) }
             .onFailure { if (it is CancellationException) throw it }.isSuccess
     }
 

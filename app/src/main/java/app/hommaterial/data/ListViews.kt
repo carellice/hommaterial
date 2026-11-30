@@ -4,8 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * How the lists show in the app only: names given here, lists joined into one, and their order. Alexa and Notion
- * never see it. On the home server it is the same on every device. The web app does the same in
+ * How the lists show in the app only: names given here, lists joined into one, and their order. Notion
+ * never sees it. On the home server it is the same on every device. The web app does the same in
  * pwa/shared/lists.js: keep them alike.
  */
 data class ListViews(
@@ -13,11 +13,9 @@ data class ListViews(
     val names: Map<String, String> = emptyMap(),
     /** The lists joined, each group by the ids of its lists, the first one taking what is added. */
     val merged: List<List<String>> = emptyList(),
-    /** The ids of the lists shown, in the order chosen; those not in it follow, as Alexa gives them. */
+    /** The ids of the lists shown, in the order chosen; those not in it follow, as they come. */
     val order: List<String> = emptyList(),
-    /** Whether the lists of Alexa show; off, only those of Notion. */
-    val alexa: Boolean = true,
-    /** The id of the list things to do go to, and of the one for the shopping; null for those of Alexa. */
+    /** The id of the list things to do go to, and of the one for the shopping; null for none chosen. */
     val todo: String? = null,
     val shopping: String? = null,
 ) {
@@ -25,21 +23,20 @@ data class ListViews(
         .put("names", JSONObject(names))
         .put("merged", JSONArray(merged.map { JSONArray(it) }))
         .put("order", JSONArray(order))
-        .put("alexa", alexa)
         .put("todo", todo ?: JSONObject.NULL)
         .put("shopping", shopping ?: JSONObject.NULL)
 
-    /** The list of [type] (TO_DO or SHOPPING_LIST) among [lists]: the one chosen, else that of Alexa. */
-    fun defaultOf(lists: List<AlexaList>, type: String): AlexaList? {
+    /** The list of [type] (TO_DO or SHOPPING_LIST) among [lists]: the one chosen, else one of that type. */
+    fun defaultOf(lists: List<TodoList>, type: String): TodoList? {
         val chosen = if (type == TO_DO) todo else shopping
         return lists.find { it.id == chosen } ?: lists.find { it.type == type }
     }
 
     /** The lists as shown: renamed, those joined as one in the place of the first of them. */
-    fun apply(lists: List<AlexaList>, nameOf: (AlexaList) -> String): List<AlexaList> {
+    fun apply(lists: List<TodoList>, nameOf: (TodoList) -> String): List<TodoList> {
         val byId = lists.associateBy { it.id }
         val done = mutableSetOf<String>()
-        val out = mutableListOf<AlexaList>()
+        val out = mutableListOf<TodoList>()
         for (list in lists) {
             if (list.id in done) continue
             val group = merged.find { list.id in it }?.filter { it in byId }
@@ -51,7 +48,7 @@ data class ListViews(
             val members = group.map { byId.getValue(it) }
             val id = idOf(group)
             val active = members.map { it.active }.takeIf { counts -> counts.all { it != null } }?.sumOf { it!! }
-            out += AlexaList(id, names[id] ?: members.joinToString(" + ") { nameOf(it) }, MERGED, active)
+            out += TodoList(id, names[id] ?: members.joinToString(" + ") { nameOf(it) }, MERGED, active)
         }
         return out.sortedBy { list -> order.indexOf(list.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
     }
@@ -97,7 +94,6 @@ data class ListViews(
                     merged.optJSONArray(i)?.let { a -> (0 until a.length()).map { a.optString(it) } }?.takeIf { it.size >= 2 }
                 },
                 (0 until order.length()).map { order.optString(it) }.filter { it.isNotBlank() },
-                o.optBoolean("alexa", true),
                 o.optString("todo").takeIf { !o.isNull("todo") && it.isNotBlank() },
                 o.optString("shopping").takeIf { !o.isNull("shopping") && it.isNotBlank() },
             )

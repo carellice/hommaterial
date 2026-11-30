@@ -62,12 +62,10 @@ import androidx.compose.ui.window.DialogProperties
 import app.hommaterial.HomeViewModel
 import app.hommaterial.R
 import app.hommaterial.UiState
-import app.hommaterial.data.ACTION_ALEXA
 import app.hommaterial.data.ACTION_MACRO
 import app.hommaterial.data.ACTION_POWER
 import app.hommaterial.data.ACTION_REMOTE
 import app.hommaterial.data.ACTION_WAIT
-import app.hommaterial.data.Echo
 import app.hommaterial.data.Macro
 import app.hommaterial.data.MacroAction
 import app.hommaterial.data.PhraseSuggestions
@@ -122,7 +120,6 @@ internal fun describe(action: MacroAction, state: UiState): String = when (actio
         state.macros.find { it.id == action.target }?.name ?: str(R.string.macro_gone),
     )
     ACTION_WAIT -> plural(R.plurals.macro_wait, action.value.toIntOrNull() ?: 0)
-    ACTION_ALEXA -> str(R.string.macro_alexa, action.value)
     ACTION_POWER -> {
         val name = state.devices.find { it.applianceId == action.target }?.name ?: str(R.string.macro_gone)
         str(if (action.value == "on") R.string.voice_on else R.string.voice_off, name)
@@ -526,7 +523,7 @@ private fun ActionList(
     onChange: (List<MacroAction>) -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
-    if (adding) ActionPicker(state, vm = vm, onPick = { onChange(actions + it); adding = false }, onDismiss = { adding = false })
+    if (adding) ActionPicker(state, onPick = { onChange(actions + it); adding = false }, onDismiss = { adding = false })
     SectionCard {
         Column(Modifier.padding(bottom = 8.dp)) {
             Text(
@@ -570,13 +567,12 @@ private fun ActionList(
 
 /**
  * Builds an action of one of the [kinds], one question at a time: what kind, on what, and what
- * exactly. Telling Alexa is offered only with [vm], which looks for the Echo devices.
+ * exactly.
  */
 @Composable
 internal fun ActionPicker(
     state: UiState,
-    kinds: List<String> = listOf(ACTION_POWER, ACTION_REMOTE, ACTION_ALEXA, ACTION_WAIT),
-    vm: HomeViewModel? = null,
+    kinds: List<String> = listOf(ACTION_POWER, ACTION_REMOTE, ACTION_WAIT),
     onPick: (MacroAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -591,7 +587,6 @@ internal fun ActionPicker(
                 ACTION_POWER to R.string.macro_kind_power,
                 (ACTION_MACRO to R.string.schedule_kind_macro).takeIf { state.macros.isNotEmpty() },
                 (ACTION_REMOTE to R.string.macro_kind_remote).takeIf { state.remotes.isNotEmpty() },
-                (ACTION_ALEXA to R.string.macro_kind_alexa).takeIf { vm != null },
                 ACTION_WAIT to R.string.macro_kind_wait,
             ).filter { it.first in kinds }
             ListDialog(str(R.string.macro_add_action), offered.map { str(it.second) to null }, onDismiss) {
@@ -603,18 +598,6 @@ internal fun ActionPicker(
             items = state.macros.map { it.name to macroStatus(it, state) },
             onDismiss = onDismiss,
         ) { onPick(MacroAction(ACTION_MACRO, state.macros[it].id)) }
-        kind == ACTION_ALEXA && vm != null && target == null -> EchoDialog(
-            title = str(R.string.macro_pick_echo),
-            state = state,
-            vm = vm,
-            none = null,
-            onPick = { target = it?.serial },
-            onDismiss = onDismiss,
-        )
-        kind == ACTION_ALEXA -> AlexaTextDialog(
-            onDone = { onPick(MacroAction(ACTION_ALEXA, target.orEmpty(), it)) },
-            onDismiss = onDismiss,
-        )
         kind == ACTION_WAIT -> ListDialog(
             title = str(R.string.macro_kind_wait),
             items = WAIT_SECONDS.map { plural(R.plurals.macro_wait, it) to null },
@@ -651,62 +634,6 @@ internal fun ActionPicker(
             }
         }
     }
-}
-
-/**
- * The Echo devices of the account to pick one from, looked for as the dialog opens; with [none],
- * the first entry stands for no Echo and is picked as null.
- */
-@Composable
-internal fun EchoDialog(
-    title: String,
-    state: UiState,
-    vm: HomeViewModel,
-    none: String?,
-    onPick: (Echo?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    LaunchedEffect(Unit) { vm.loadEchos() }
-    val echos = state.echos.orEmpty()
-    val first = if (none == null) 0 else 1
-    ListDialog(
-        title = title,
-        items = listOfNotNull(none?.let { it to null }) +
-            echos.map { (if (it.online) it.name else str(R.string.echo_offline, it.name)) to null },
-        note = when {
-            state.echos == null -> str(R.string.echo_loading)
-            echos.isEmpty() -> str(R.string.echo_none_found)
-            else -> null
-        },
-        onDismiss = onDismiss,
-    ) { index -> onPick(if (index < first) null else echos[index - first]) }
-}
-
-/** Asks for the words to tell Alexa, as they would be said to her. */
-@Composable
-private fun AlexaTextDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(str(R.string.macro_alexa_text)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(str(R.string.macro_alexa_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onDone(text.trim()) }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onDone(text.trim()) }, enabled = text.isNotBlank()) { Text(str(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
-    )
 }
 
 /** A list to pick one entry from; each has a label and may have a line under it. A [note] goes below them. */

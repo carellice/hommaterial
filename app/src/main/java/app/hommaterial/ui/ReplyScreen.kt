@@ -81,7 +81,7 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
- * What was asked of Alexa or of the assistant and the answer, full screen, to read at leisure or to
+ * What was asked of the assistant and the answer, full screen, to read at leisure or to
  * have read aloud; at once when [readAloud]. What the assistant would do waits here for a yes.
  * The question is a bubble, as in a chat; while the answer comes a ring of colors turns.
  */
@@ -96,7 +96,7 @@ fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel) {
         engine = TextToSpeech(context.applicationContext) { status ->
             val tts = engine ?: return@TextToSpeech
             if (status != TextToSpeech.SUCCESS) return@TextToSpeech
-            // The answers of Alexa are in the language of her account, Italian here.
+            // The answers are in Italian here.
             val locale = Locale.ITALIAN
             tts.language = locale
             // The most natural voice installed for it, network ones included: they sound the most human.
@@ -148,9 +148,9 @@ fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = CircleShape, color = colors.secondaryContainer) {
                             Row(Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (reply.fromAlexa) Icons.Filled.Speaker else Icons.Filled.AutoAwesome, null, Modifier.size(18.dp))
+                                Icon(Icons.Filled.AutoAwesome, null, Modifier.size(18.dp))
                                 Text(
-                                    if (reply.fromAlexa) "Alexa" else str(R.string.ai_title),
+                                    str(R.string.ai_title),
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.padding(start = 8.dp),
                                 )
@@ -171,8 +171,8 @@ fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel) {
                         ) { waiting ->
                             if (waiting) {
                                 Thinking(
-                                    if (reply.fromAlexa) Icons.Filled.Speaker else Icons.Filled.AutoAwesome,
-                                    str(if (reply.fromAlexa) R.string.alexa_waiting else R.string.ai_thinking),
+                                    Icons.Filled.AutoAwesome,
+                                    str(R.string.ai_thinking),
                                 )
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

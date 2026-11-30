@@ -55,7 +55,7 @@ data class DeviceState(
     val brightness: Int? = null,
     val temperature: Double? = null,
     val humidity: Int? = null,
-    /** Alexa's name for the current color or shade of white, such as "red" or "cool_white". */
+    /** The name of the current color or shade of white, as in [ColorChoice], such as "red" or "cool_white". */
     val colorName: String? = null,
     val reachable: Boolean = true,
 ) {

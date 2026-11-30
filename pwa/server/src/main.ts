@@ -7,7 +7,7 @@ import { str } from '../../shared/i18n.js'
 import { nextTime } from '../../shared/model.js'
 import * as data from './db.ts'
 import * as accounts from './accounts.ts'
-import * as alexa from './alexa.ts'
+import * as devices from './devices.ts'
 import * as assistant from './assistant.ts'
 import * as calendar from './calendar.ts'
 import * as notion from './notion.ts'
@@ -204,7 +204,6 @@ route('POST', '/api/account/delete', async (req, res, _p, _u, user) => {
 /** Where the accounts stand with the services they use: never the keys themselves. */
 function status() {
   return {
-    alexa: { loggedIn: alexa.isLoggedIn(), marketplace: alexa.marketplace().domain, attempt: alexa.pendingAttempt() != null },
     switchBot: switchBot.connected(),
     assistant: { configured: assistant.configured(), accountId: assistant.keys()?.accountId ?? '', model: assistant.model() },
     calendar: { client: calendar.client() != null, linked: calendar.linked(), account: calendar.account() },
@@ -250,65 +249,16 @@ route('GET', '/api/football/teams', async (_req, res) => json(res, 200, { league
 
 route('GET', '/api/football/team/:league/:id', async (_req, res, [leagueId, id]) => json(res, 200, await football.team(leagueId, id)))
 
-// --- Alexa ---------------------------------------------------------------------------------------
+// --- the devices of the linked services (devices.ts) ---------------------------------------------
 
-route('POST', '/api/alexa/marketplace', async (req, res) => {
-  const { domain } = await readJson<{ domain?: string }>(req)
-  alexa.setMarketplace(text(domain, 40))
-  data.touch()
-  ok(res)
-})
-
-route('POST', '/api/alexa/attempt', (_req, res) => {
-  const attempt = alexa.newLoginAttempt()
-  data.touch()
-  json(res, 200, { url: attempt.url })
-})
-
-route('POST', '/api/alexa/login', async (req, res) => {
-  const { landing } = await readJson<{ landing?: string }>(req)
-  await alexa.completeLogin(text(landing, 20_000))
-  data.touch()
-  // The home comes along at once, as after the sign-in of the Android app.
-  try {
-    await engine.refresh()
-  } catch {
-    // The app asks again by itself.
-  }
-  ok(res)
-})
-
-/** The sign-in made by the Android app, given to the server: the phone keeps using its own page of Amazon. */
-route('POST', '/api/alexa/token', async (req, res) => {
-  const { refreshToken, marketplace } = await readJson<{ refreshToken?: string; marketplace?: string }>(req)
-  const value = text(refreshToken, 5000).trim()
-  if (!value) throw new HttpError(400, str('something_wrong'))
-  await alexa.adoptToken(value, marketplace ? text(marketplace, 40) : null)
-  data.touch()
-  try {
-    await engine.refresh()
-  } catch {
-    // The app asks again by itself.
-  }
-  ok(res)
-})
-
-route('POST', '/api/alexa/logout', (_req, res) => {
-  alexa.logout()
-  // What Amazon gave goes, with the timers, the schedules and the automations that act on it.
-  // SwitchBot, the LG TVs and the assistant are other accounts: they stay.
-  data.clearHome(['remotes', 'remoteButtons', 'hiddenRemotes', 'acSettings', 'lgTvs', 'assistantNotes', 'assistantHouse', 'assistantTaught'])
-  ok(res)
-})
-
-route('POST', '/api/alexa/refresh', async (req, res) => {
+route('POST', '/api/devices/refresh', async (req, res) => {
   const { showHidden } = await readJson<{ showHidden?: boolean }>(req)
   engine.polled()
   await engine.refresh(showHidden === true)
   json(res, 200, { revision: data.revision() })
 })
 
-route('POST', '/api/alexa/poll', async (req, res) => {
+route('POST', '/api/devices/poll', async (req, res) => {
   const { ids } = await readJson<{ ids?: string[] }>(req)
   engine.polled()
   await engine.poll(Array.isArray(ids) ? ids.map(String) : null)
@@ -316,11 +266,11 @@ route('POST', '/api/alexa/poll', async (req, res) => {
 })
 
 /** The states of the devices asked, read now: for the Android app, which shows them at once. */
-route('POST', '/api/alexa/states', async (req, res) => {
+route('POST', '/api/devices/states', async (req, res) => {
   const { ids } = await readJson<{ ids?: string[] }>(req)
   const list = (Array.isArray(ids) ? ids : []).map((it) => text(it, 300))
   const known = new Set(data.get<{ applianceId: string }[]>('devices').map((d) => d.applianceId))
-  const fresh = await alexa.states(list.filter((id) => known.has(id)))
+  const fresh = await devices.states(list.filter((id) => known.has(id)))
   engine.received(fresh)
   json(res, 200, { states: fresh })
 })
@@ -334,7 +284,7 @@ function requireDevice(id: string) {
   return device
 }
 
-route('POST', '/api/alexa/control', async (req, res) => {
+route('POST', '/api/devices/control', async (req, res) => {
   const body = await readJson<{ applianceId?: string; action?: string; on?: boolean; brightness?: number; color?: string; white?: boolean }>(req)
   const device = requireDevice(text(body.applianceId, 200))
   switch (body.action) {
@@ -343,15 +293,13 @@ route('POST', '/api/alexa/control', async (req, res) => {
       break
     case 'brightness': {
       const brightness = Math.round(Math.min(100, Math.max(0, Number(body.brightness) || 0)))
-      await alexa.control(device, { action: 'setBrightness', brightness })
+      await devices.control(device, { action: 'brightness', brightness })
       engine.noteState(device.applianceId, { brightness })
       break
     }
     case 'color': {
       const name = text(body.color, 40)
-      await alexa.control(device, body.white
-        ? { action: 'setColorTemperature', colorTemperatureName: name }
-        : { action: 'setColor', colorName: name })
+      await devices.control(device, { action: 'color', color: name, white: body.white === true })
       // Lamps switch on when asked for a color.
       engine.noteState(device.applianceId, { colorName: name, power: true })
       break
@@ -360,62 +308,6 @@ route('POST', '/api/alexa/control', async (req, res) => {
       throw new HttpError(400, str('something_wrong'))
   }
   json(res, 200, { revision: data.revision() })
-})
-
-route('GET', '/api/alexa/echos', async (_req, res) => json(res, 200, { echos: await alexa.echos() }))
-
-route('POST', '/api/alexa/say', async (req, res) => {
-  const body = await readJson<{ echo?: string; text?: string; quiet?: boolean }>(req)
-  const said = text(body.text, 300).trim()
-  if (!said) throw new HttpError(400, str('something_wrong'))
-  await alexa.say(text(body.echo, 200), said, body.quiet === true)
-  ok(res)
-})
-
-route('POST', '/api/alexa/volume', async (req, res) => {
-  const body = await readJson<{ echo?: string; value?: number }>(req)
-  if (!Number.isFinite(body.value)) throw new HttpError(400, str('something_wrong'))
-  await alexa.volume(text(body.echo, 200), Number(body.value))
-  ok(res)
-})
-
-route('GET', '/api/alexa/reply', async (_req, res, _p, url) => {
-  const query = url.searchParams
-  const since = Number(query.get('since'))
-  if (!Number.isFinite(since)) throw new HttpError(400, str('something_wrong'))
-  json(res, 200, { text: await alexa.reply(text(query.get('echo'), 200), since) })
-})
-
-route('GET', '/api/alexa/diagnostics/:id', async (_req, res, [id]) => {
-  json(res, 200, { text: await alexa.diagnostics(requireDevice(decodeURIComponent(id))) })
-})
-
-// --- the lists of Alexa: to-do, shopping and those made by the user ---------------------------------
-
-route('GET', '/api/lists', async (_req, res) => json(res, 200, { lists: await alexa.lists() }))
-
-route('GET', '/api/lists/:id/items', async (_req, res, [id]) =>
-  json(res, 200, { items: await alexa.listItems(decodeURIComponent(id)) }))
-
-route('POST', '/api/lists/:id/items', async (req, res, [id]) => {
-  const { name } = await readJson<{ name?: string }>(req)
-  const value = text(name, 500).trim()
-  if (!value) throw new HttpError(400, str('something_wrong'))
-  json(res, 200, { item: await alexa.addListItem(decodeURIComponent(id), value) })
-})
-
-route('PUT', '/api/lists/:id/items/:item', async (req, res, [id, item]) => {
-  const body = await readJson<{ version?: number; name?: string; completed?: boolean }>(req)
-  await alexa.updateListItem(decodeURIComponent(id), decodeURIComponent(item), Number(body.version) || 1, {
-    name: body.name == null ? undefined : text(body.name, 500).trim(),
-    completed: typeof body.completed === 'boolean' ? body.completed : undefined,
-  })
-  ok(res)
-})
-
-route('DELETE', '/api/lists/:id/items/:item', async (_req, res, [id, item], url) => {
-  await alexa.deleteListItem(decodeURIComponent(id), decodeURIComponent(item), Number(url.searchParams.get('version')) || 1)
-  ok(res)
 })
 
 route('GET', '/api/history/:id',(_req, res, [id]) => json(res, 200, { readings: data.readings(decodeURIComponent(id)) }))
@@ -548,15 +440,18 @@ route('POST', '/api/switchbot/connect', async (req, res) => {
   const remotes = await switchBot.fetchRemotes(keys)
   switchBot.connect(keys.token, keys.secret)
   data.set('remotes', remotes)
+  // Its plugs, lamps and sensors come along with the remotes.
+  await engine.refresh().catch(() => {})
   json(res, 200, { count: remotes.length })
 })
 
-route('POST', '/api/switchbot/disconnect', (_req, res) => {
+route('POST', '/api/switchbot/disconnect', async (_req, res) => {
   switchBot.disconnect()
   // The buttons and the hiding of the LG TVs are kept with those of SwitchBot, and stay.
   const tv = (id: string) => id.startsWith(lgtv.LG_PREFIX)
   const buttons = Object.fromEntries(Object.entries(data.get<Record<string, string[]>>('remoteButtons')).filter(([id]) => tv(id)))
   data.edit({ remotes: [], remoteButtons: buttons, acSettings: {}, hiddenRemotes: data.get<string[]>('hiddenRemotes').filter(tv) })
+  await engine.refresh().catch(() => {})
   ok(res)
 })
 

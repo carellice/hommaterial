@@ -1,19 +1,19 @@
-// The page of the lists of Alexa, as in its app and on the Echo devices (ui/Lists.kt): a segmented
+// The page of the lists of Notion chosen in the settings (ui/Lists.kt): a segmented
 // control to choose the list, the list under it, and a swipe sideways to move to the next one.
 import { html, useState, useEffect, useRef } from '../lib.js';
-import { Icon, IconButton, Spinner, Dialog, Details, Setting, Field, ConfirmDialog, Toggle, ListDialog } from './common.js';
+import { Icon, IconButton, Spinner, Dialog, Details, Setting, Field, ConfirmDialog, ListDialog } from './common.js';
 import { applyViews, members, merge, split, rename, move, MERGED, defaultOf, TO_DO, SHOPPING } from '/shared/lists.js';
 import * as store from '../store.js';
 import { listName } from '../store.js';
 import { str } from '/shared/i18n.js';
 
-// Items added and not yet confirmed by Alexa carry an id of their own until the list is read again.
+// Items added and not yet confirmed by Notion carry an id of their own until the list is read again.
 const ADDING = 'adding:';
 let added = 0;
 
 /**
  * The lists and their items, kept while the app is open so that moving between the pages shows
- * them at once: read from Alexa when the page first opens, on a pull and after every change.
+ * them at once: read from Notion when the page first opens, on a pull and after every change.
  */
 const model = { lists: null, items: {}, loading: false, failed: false, pending: [], removing: [] };
 const listeners = new Set();
@@ -36,10 +36,10 @@ function useModel() {
 export async function reloadLists() {
   if (model.loading) return;
   set({ loading: true });
-  const found = await store.alexaLists();
+  const found = await store.allLists();
   if (found) {
     // Every list at once, so that moving to the next one has nothing to wait for.
-    const read = await Promise.all(found.map((l) => store.alexaListItems(l.id)));
+    const read = await Promise.all(found.map((l) => store.listItems(l.id)));
     const items = { ...model.items };
     found.forEach((l, i) => read[i] && (items[l.id] = read[i]));
     set({ lists: found, items });
@@ -48,7 +48,7 @@ export async function reloadLists() {
 }
 
 async function refresh(listId) {
-  const read = await store.alexaListItems(listId);
+  const read = await store.listItems(listId);
   if (read) set({ items: { ...model.items, [listId]: read } });
 }
 
@@ -71,9 +71,9 @@ function add(shownId, name) {
   const listId = home(shownId);
   const item = { id: `${ADDING}${added++}`, name, completed: false, version: 0 };
   set({ items: { ...model.items, [listId]: [item, ...(model.items[listId] ?? [])] } });
-  store.addAlexaListItem(listId, name).then(async () => {
+  store.addListItem(listId, name).then(async () => {
     await refresh(listId);
-    // What Alexa did not take goes away with the list read again; if that failed too, now.
+    // What Notion did not take goes away with the list read again; if that failed too, now.
     set({ items: { ...model.items, [listId]: (model.items[listId] ?? []).filter((it) => it.id !== item.id) } });
   });
 }
@@ -82,7 +82,7 @@ async function toggle(shownId, item) {
   const listId = home(shownId, item);
   if (item.id.startsWith(ADDING) || model.pending.includes(item.id)) return;
   set({ pending: [...model.pending, item.id] });
-  await store.setAlexaListItemDone(listId, item, !item.completed);
+  await store.setListItemDone(listId, item, !item.completed);
   await refresh(listId);
   set({ pending: model.pending.filter((id) => id !== item.id) });
 }
@@ -92,11 +92,11 @@ async function renameItem(shownId, item, name) {
   if (item.id.startsWith(ADDING) || name === item.name) return;
   // Shown at once with the new name; the list read again says how it went.
   set({ items: { ...model.items, [listId]: (model.items[listId] ?? []).map((it) => (it.id === item.id ? { ...it, name } : it)) } });
-  await store.renameAlexaListItem(listId, item, name);
+  await store.renameListItem(listId, item, name);
   await refresh(listId);
 }
 
-/** Deletes every item done of the list shown, one after the other: Alexa wants each with its version. */
+/** Deletes every item done of the list shown, one after the other. */
 async function clearDone(shownId) {
   for (const item of (itemsOf(shownId) ?? []).filter((it) => it.completed)) await remove(shownId, item);
 }
@@ -105,18 +105,18 @@ async function remove(shownId, item) {
   const listId = home(shownId, item);
   if (item.id.startsWith(ADDING)) return;
   set({ removing: [...model.removing, item.id] });
-  await store.deleteAlexaListItem(listId, item);
+  await store.deleteListItem(listId, item);
   await refresh(listId);
   set({ removing: model.removing.filter((id) => id !== item.id) });
 }
 
-/** How many items are still to do: counted from those read, or as Alexa last said. */
+/** How many items are still to do: counted from those read, or as last said. */
 const active = (list) => itemsOf(list.id)?.filter((it) => !it.completed).length ?? list.active;
 
 export function ListsPage({ s }) {
   const m = useModel();
-  // The lists chosen of Notion, and those of Alexa, come and go with the settings: read again when they change.
-  const notion = JSON.stringify([s.notion.linked, s.notionLists, s.listViews?.alexa !== false]);
+  // The lists chosen of Notion come and go with the settings: read again when they change.
+  const notion = JSON.stringify([s.notion.linked, s.notionLists]);
   const [seen, setSeen] = useState(notion);
   useEffect(() => {
     if (notion === seen) return;
@@ -364,7 +364,7 @@ function EmptyState({ title, text }) {
 }
 
 /**
- * The names the lists have in the app and the lists joined into one: Alexa and Notion keep theirs
+ * The names the lists have in the app and the lists joined into one: Notion keeps its own
  * (ui/Lists.kt). A tap renames a list, the button joins a few, a joined list can be parted again.
  */
 export function ListsEditDialog({ s, onDismiss }) {
@@ -453,26 +453,24 @@ export function RestLists({ s }) {
   </div>`)}</div>`;
 }
 
-/** The lists in the settings: those of Alexa shown or not, and the ones for what is to do and to buy. */
+/** The lists in the settings: the ones for what is to do and to buy. */
 export function ListsSettings({ s }) {
   const views = s.listViews ?? {};
   const [lists, setLists] = useState([]);
   const [choosing, setChoosing] = useState(null);
-  const key = JSON.stringify([views.alexa !== false, s.notion.linked, s.notionLists]);
+  const key = JSON.stringify([s.notion.linked, s.notionLists]);
   useEffect(() => {
     let live = true;
-    store.alexaLists().then((found) => live && setLists(found ?? []), () => {});
+    store.allLists().then((found) => live && setLists(found ?? []), () => {});
     return () => { live = false; };
   }, [key]);
   const title = (type) => str(type === TO_DO ? 'lists_default_todo' : 'lists_default_shopping');
   return html`
-    <${Toggle} title=${str('lists_alexa')} text=${str('lists_alexa_text')} checked=${views.alexa !== false}
-      onChange=${(alexa) => store.setListViews({ ...views, alexa })} />
     ${[TO_DO, SHOPPING].map((type) => html`
       <${Setting} key=${type} title=${title(type)} text=${(() => { const l = defaultOf(lists, views, type); return l ? listName(l) : str('lists_default_none'); })()}
         onClick=${() => setChoosing(type)} />`)}
     ${choosing && html`<${ListDialog} title=${title(choosing)} empty=${str('lists_none')} note=${str('lists_default_note')}
-      items=${lists.map((l) => [listName(l), l.type === store.LIST_NOTION ? 'Notion' : 'Alexa'])}
+      items=${lists.map((l) => [listName(l), 'Notion'])}
       onDismiss=${() => setChoosing(null)} onPick=${(i) => {
         store.setListViews({ ...views, [choosing === TO_DO ? 'todo' : 'shopping']: lists[i].id });
         setChoosing(null);

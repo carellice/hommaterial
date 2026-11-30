@@ -51,23 +51,6 @@ class NotionTest {
     }
 
     @Test
-    fun `the answer of Alexa is the latest record of that Echo since it was spoken to`() {
-        val history = JSONObject(
-            """{"customerHistoryRecords":[
-            {"recordKey":"a#b#TYPE#ECHO1","timestamp":1000,"voiceHistoryRecordItems":[{"recordItemType":"ALEXA_RESPONSE","transcriptText":"Vecchia"}]},
-            {"recordKey":"a#b#TYPE#ECHO2","timestamp":5000,"voiceHistoryRecordItems":[{"recordItemType":"ALEXA_RESPONSE","transcriptText":"Altro Echo"}]},
-            {"recordKey":"a#b#TYPE#ECHO1","timestamp":5000,"voiceHistoryRecordItems":[
-              {"recordItemType":"CUSTOMER_TRANSCRIPT","transcriptText":"che tempo fa"},
-              {"recordItemType":"ALEXA_RESPONSE","transcriptText":"Oggi c'è il sole."}]},
-            {"recordKey":"a#b#TYPE#ECHO3","timestamp":5000,"voiceHistoryRecordItems":[{"recordItemType":"ALEXA_RESPONSE","transcriptText":"null"}]}]}""",
-        )
-        assertEquals("Oggi c'è il sole.", replyIn(history, "ECHO1", 4000))
-        // Only a chime: nothing to show.
-        assertNull(replyIn(history, "ECHO3", 4000))
-        assertNull(replyIn(history, "ECHO1", 9000))
-    }
-
-    @Test
     fun `the suggested phrases leave out those already taken`() {
         val answer = JSONObject("""{"short":["Buonanotte","“Film”."," "],"medium":["Accendi la luce del film"],"long":[]}""")
         val found = parsePhrases(answer, listOf("buonanotte"))

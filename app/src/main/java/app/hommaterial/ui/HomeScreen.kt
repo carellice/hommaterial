@@ -147,6 +147,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -156,6 +157,7 @@ import app.hommaterial.HomeViewModel
 import app.hommaterial.LAYOUT_LIST
 import app.hommaterial.R
 import app.hommaterial.data.Offline
+import app.hommaterial.data.ServerSync
 import app.hommaterial.UiState
 import app.hommaterial.data.ACTION_POWER
 import app.hommaterial.data.COLOR_CHOICES
@@ -316,7 +318,7 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
                 },
                 actions = {
                     if (tab == TAB_LISTS || tab == TAB_CALENDAR || tab == TAB_NOTES || tab == TAB_MUSIC) {
-                        // Reads the page again from Alexa, Notion or the calendar, without waiting for a pull.
+                        // Reads the page again from the devices, Notion or the calendar, without waiting for a pull.
                         val loading = when (tab) {
                             TAB_LISTS -> lists.loading
                             TAB_CALENDAR -> calendar.loading
@@ -744,7 +746,13 @@ private fun PageGrid(page: String, state: UiState, vm: HomeViewModel, top: (@Com
     val running = timers.isNotEmpty() || due.isNotEmpty() || repeating.isNotEmpty() || automations.isNotEmpty()
     if (sections.isEmpty() && !running && !state.refreshing && top == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(str(R.string.no_devices), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The devices come from the home server only.
+            Text(
+                str(if (ServerSync.active) R.string.no_devices else R.string.no_devices_no_server),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(32.dp),
+            )
         }
     }
     LazyVerticalGrid(
@@ -1378,7 +1386,7 @@ private fun rememberVoiceCommand(vm: HomeViewModel): () -> Unit {
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             .putExtra(
                 RecognizerIntent.EXTRA_PROMPT,
-                str(if (vm.state.value.voiceEcho != null) R.string.voice_prompt_alexa else R.string.voice_prompt),
+                str(R.string.voice_prompt),
             )
         try {
             speech.launch(intent)
@@ -1435,8 +1443,6 @@ internal fun VoiceDialog(ask: VoiceResult.Ask, vm: HomeViewModel) {
 @Composable
 private fun OverflowMenu(state: UiState, vm: HomeViewModel, onSettings: () -> Unit, onArrange: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    if (confirmSignOut) SignOutDialog(onConfirm = vm::logout, onDismiss = { confirmSignOut = false })
     var automating by remember { mutableStateOf(false) }
     if (automating) AutomationsDialog(state, vm, onDismiss = { automating = false })
     var scheduling by remember { mutableStateOf(false) }
@@ -1477,10 +1483,6 @@ private fun OverflowMenu(state: UiState, vm: HomeViewModel, onSettings: () -> Un
             onClick = { open = false; guarded { scheduling = true } },
         )
         DropdownMenuItem(text = { Text(str(R.string.settings)) }, onClick = { open = false; guarded(onSettings) })
-        DropdownMenuItem(
-            text = { Text(str(R.string.sign_out)) },
-            onClick = { open = false; guarded { confirmSignOut = true } },
-        )
     }
 }
 
@@ -1575,17 +1577,7 @@ private fun DeviceSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(iconFor(device), contentDescription = null, modifier = Modifier.size(28.dp))
                 Column(Modifier.padding(start = 16.dp)) {
-                    // Hidden on purpose: holding the name copies the technical data of the device.
-                    Text(
-                        device.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.combinedClickable(
-                            interactionSource = null,
-                            indication = null,
-                            onClick = {},
-                            onLongClick = { vm.copyDiagnostics(device) },
-                        ),
-                    )
+                    Text(device.name, style = MaterialTheme.typography.titleLarge)
                     Text(
                         statusText(device, state),
                         style = MaterialTheme.typography.bodyMedium,

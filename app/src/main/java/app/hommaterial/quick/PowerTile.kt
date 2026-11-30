@@ -12,7 +12,7 @@ import android.service.quicksettings.TileService
 import android.widget.Toast
 import app.hommaterial.MainActivity
 import app.hommaterial.R
-import app.hommaterial.data.Alexa
+import app.hommaterial.data.Clients
 import app.hommaterial.data.Cache
 import app.hommaterial.data.Device
 import app.hommaterial.data.Macro
@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-// Alexa can take a few seconds to report a state it has just been asked to change.
+// A device can take a few seconds to report a state it has just been asked to change.
 private const val SETTLE_MS = 5_000L
 
 /**
@@ -47,9 +47,9 @@ abstract class PowerTile(private val slot: Int) : TileService() {
         fetch = Quick.scope.launch { refresh(device) }
     }
 
-    /** Asks Alexa for the state of [device] and shows it; says whether an answer came. */
+    /** Asks for the state of [device] and shows it; says whether an answer came. */
     private suspend fun refresh(device: Device): Boolean {
-        val fresh = runCatching { Alexa.get(applicationContext).api.states(listOf(device)) }.getOrNull()
+        val fresh = runCatching { Clients.get(applicationContext).api.states(listOf(device)) }.getOrNull()
         if (fresh.isNullOrEmpty()) return false
         if (System.currentTimeMillis() - lastCommandAt >= SETTLE_MS) {
             val cache = Cache(this)

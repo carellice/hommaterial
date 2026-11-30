@@ -70,7 +70,6 @@ import app.hommaterial.ui.SkeuoShapes
 import app.hommaterial.ui.skeuoScheme
 import app.hommaterial.ui.HomeScreen
 import app.hommaterial.ui.LocalHaptics
-import app.hommaterial.ui.LoginScreen
 import app.hommaterial.ui.OnboardingScreen
 import app.hommaterial.ui.ProvideHaptics
 import app.hommaterial.ui.ReplyScreen
@@ -116,7 +115,7 @@ class MainActivity : ComponentActivity() {
             }
             // A panel on a wall stays lit, uses the whole screen and never comes back to the app:
             // it asks for the states by itself.
-            val monitor = state.monitor.takeIf { it.enabled && state.loggedIn }
+            val monitor = state.monitor.takeIf { it.enabled }
             LaunchedEffect(monitor?.keepOn) {
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 if (monitor?.keepOn == true) window.addFlags(flag) else window.clearFlags(flag)
@@ -152,8 +151,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var settings by rememberSaveable { mutableStateOf(false) }
-            // A new sign-in starts from the list, not from where the previous one left.
-            if (!state.loggedIn) settings = false
             var resting by remember { mutableStateOf(false) }
             val rests = monitor?.rest == true
             LaunchedEffect(touches, rests, monitor?.restMinutes) {
@@ -229,12 +226,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The screen the app is on: the first-run notice, the sign-in, the home or its settings. */
+/** The screen the app is on: the first-run notice, the home or its settings. */
 @Composable
 private fun Screens(state: UiState, vm: HomeViewModel, settings: Boolean, onSettings: (Boolean) -> Unit) {
     when {
         !state.onboarded -> OnboardingScreen(onAccept = vm::acceptOnboarding)
-        state.loggedIn -> {
+        else -> {
             AnimatedContent(
                 targetState = settings,
                 // The settings slide in over the list from the right and leave the same way.
@@ -260,7 +257,6 @@ private fun Screens(state: UiState, vm: HomeViewModel, settings: Boolean, onSett
             // In the chat the answer is written there, and never read aloud.
             if (!chatOpen.value) state.reply?.let { ReplyScreen(it, state.readAloud, vm) }
         }
-        else -> LoginScreen(state, vm)
     }
 }
 

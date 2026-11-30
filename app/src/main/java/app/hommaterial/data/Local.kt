@@ -2,31 +2,56 @@ package app.hommaterial.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.hommaterial.quick.Alerts
 import app.hommaterial.quick.PowerTile
+import app.hommaterial.quick.Quick
+import app.hommaterial.quick.Schedules
+import app.hommaterial.quick.Timers
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One client for the whole process, so that the app and what runs outside it share the session. */
-class Alexa private constructor(context: Context) {
+/** One client for the whole process, so that the app and what runs outside it share the connections. */
+class Clients private constructor() {
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
-    val auth = AlexaAuth(context, http)
-    val api = AlexaApi(auth, http)
+    val api = HomeApi()
     // Shared as well: a connection kept open for the keys serves the app and the shortcuts alike.
     val lgTv = LgTvClient(http)
 
     companion object {
         @Volatile
-        private var instance: Alexa? = null
+        private var instance: Clients? = null
 
-        fun get(context: Context): Alexa = instance ?: synchronized(this) {
-            instance ?: Alexa(context.applicationContext).also { instance = it }
+        @Suppress("UNUSED_PARAMETER")
+        fun get(context: Context): Clients = instance ?: synchronized(this) {
+            instance ?: Clients().also { instance = it }
         }
     }
+}
+
+/**
+ * Once, after the update that left Alexa: its sign-in goes and, without a home server, so do its
+ * devices and what acts on them (rooms, groups, timers, schedules, automations, history). With a
+ * server the server does the same, and the phone takes what it has.
+ */
+fun forgetAlexa(context: Context) {
+    val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    if (settings.getBoolean("alexaGone", false)) return
+    val auth = context.getSharedPreferences("auth", Context.MODE_PRIVATE)
+    if (!ServerSync.active && (auth.contains("refreshToken") || Cache(context).devices().isNotEmpty())) {
+        Timers.cancelAll(context)
+        Schedules.cancelAll(context)
+        Cache(context).prefs.edit().clear().apply()
+        Alerts.schedule(context)
+        History(context).clear()
+        Quick.refresh(context)
+    }
+    auth.edit().clear().apply()
+    settings.edit().putBoolean("alexaGone", true).remove("askAlexa").remove("voiceEcho").apply()
 }
 
 /** What is remembered on the phone about the account: devices, last known states, choices. */
@@ -48,7 +73,7 @@ class Cache(context: Context) {
 
     /**
      * The room the user moved each device to, by applianceId: a name, or an empty text for no room.
-     * Devices that are not here stay in their Alexa room.
+     * Devices that are not here stay in the room their service gives them.
      */
     fun rooms(): Map<String, String> = runCatching {
         val json = JSONObject(prefs.getString("rooms", "{}")!!)

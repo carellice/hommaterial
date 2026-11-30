@@ -22,7 +22,7 @@ private const val RETRY_WINDOW_MS = 10 * 60_000L
 private const val COMMAND_TIMEOUT_MS = 45_000L
 
 /**
- * Switch-off timers. Alexa is asked to switch the device off by the phone when the time comes,
+ * Switch-off timers. The device is asked to switch off by the phone when the time comes,
  * so the phone has to be on and connected at that moment.
  */
 object Timers {

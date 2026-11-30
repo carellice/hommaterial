@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { rmSync } from 'node:fs'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
-import { closeUser, dataDir, userDir } from './db.ts'
+import { closeUser, dataDir, setMeta, userDir, withUser } from './db.ts'
 
-// Family accounts: each one has its own Hommaterial (its own Amazon account, rooms, groups,
+// Family accounts: each one has its own Hommaterial (its own linked services, rooms, groups,
 // timers...), reached with a username and a password. No email: the server lives at home. A new
 // account needs the family code chosen at install time (INVITE_CODE), when there is one.
 
@@ -85,6 +85,8 @@ export function register(rawUsername: string, password: string, invite = ''): Us
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new AccountError('Nome utente già usato, scegline un altro.')
   const id = Number(db.prepare('INSERT INTO users (username, hash, createdAt) VALUES (?, ?, ?)')
     .run(username, hashPassword(password), Date.now()).lastInsertRowid)
+  // A new account never had Alexa: nothing of it to forget (db.ts, forgetAlexa).
+  withUser(id, () => setMeta('alexa_gone', '1'))
   return { id, username }
 }
 
@@ -102,7 +104,7 @@ export function changePassword(userId: number, current: string, password: string
   db.prepare('UPDATE users SET hash = ? WHERE id = ?').run(hashPassword(password), userId)
 }
 
-/** Removes the account with all its data: the Amazon session, the choices, the history. */
+/** Removes the account with all its data: the keys of its services, the choices, the history. */
 export function deleteAccount(userId: number, password: string) {
   const row = userRow(userId)
   if (!row || !passwordMatches(password, row.hash)) throw new AccountError('La password non è corretta.')

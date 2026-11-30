@@ -46,8 +46,8 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import app.hommaterial.MainActivity
 import app.hommaterial.R
-import app.hommaterial.data.Alexa
-import app.hommaterial.data.AlexaList
+import app.hommaterial.data.Clients
+import app.hommaterial.data.TodoList
 import app.hommaterial.data.CalendarEvent
 import app.hommaterial.data.CalendarSource
 import app.hommaterial.data.LIST_NOTION
@@ -110,22 +110,20 @@ object Boards {
         ListViews.fromJson(org.json.JSONObject(context.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("listViews", "{}")!!))
     }.getOrDefault(ListViews())
 
-    /** The lists of Alexa as kept, unless left out in the settings, then those chosen of Notion. */
-    fun lists(context: Context): List<AlexaList> {
+    /** The lists of Notion chosen in the settings. */
+    fun lists(context: Context): List<TodoList> {
         val notion = NotionStore(context)
-        val fromNotion = if (notion.linked) notion.lists().map { AlexaList(it.listId, it.name, LIST_NOTION, null) } else emptyList()
-        return (if (views(context).alexa) Offline.lists().orEmpty() else emptyList()) + fromNotion
+        return if (notion.linked) notion.lists().map { TodoList(it.listId, it.name, LIST_NOTION, null) } else emptyList()
     }
 
     /** The list the widget shows: the one chosen with its title, else the to-do list of the settings. */
-    fun shownList(context: Context): AlexaList? {
+    fun shownList(context: Context): TodoList? {
         val all = lists(context)
         val chosen = prefs(context).getString("list", null)
         return all.find { it.id == chosen } ?: views(context).defaultOf(all, ListViews.TO_DO) ?: all.firstOrNull()
     }
 
-    fun items(list: AlexaList): List<ListItem>? =
-        Offline.items(list.id)?.let { if (list.type == LIST_NOTION) it else Offline.withPending(list.id, it) }
+    fun items(list: TodoList): List<ListItem>? = Offline.items(list.id)
 
     /** Moves the widget on to the next list. */
     fun nextList(context: Context) {
@@ -136,35 +134,25 @@ object Boards {
         update(context)
     }
 
-    /** Reads the lists and the items of the one shown again, from Alexa and Notion. */
+    /** Reads the items of the list shown again, from Notion. */
     suspend fun refreshLists(context: Context): Boolean {
         val app = context.applicationContext
-        val alexa = Alexa.get(app)
         val ok = runCatching {
-            Offline.flush()
-            if (alexa.auth.isLoggedIn) Offline.putLists(alexa.api.lists())
             val list = shownList(app) ?: return@runCatching
-            val source = NotionSource.ofList(list.id)
-            val fresh = if (source != null) Notion(alexa.http, NotionStore(app)).items(source) else alexa.api.listItems(list.id)
-            Offline.putItems(list.id, fresh)
+            val source = NotionSource.ofList(list.id) ?: return@runCatching
+            Offline.putItems(list.id, Notion(Clients.get(app).http, NotionStore(app)).items(source))
         }.onFailure { if (it is CancellationException) throw it }.isSuccess
         update(app)
         return ok
     }
 
-    /** Ticks [itemId] of the list shown: Alexa gets it when it can, Notion at once. */
+    /** Ticks [itemId] of the list shown, on Notion at once. */
     suspend fun tick(context: Context, itemId: String): Boolean {
         val app = context.applicationContext
         val list = shownList(app) ?: return false
         val item = items(list)?.find { it.id == itemId } ?: return false
-        val source = NotionSource.ofList(list.id)
-        if (source == null) {
-            Offline.setItemDone(list.id, item, !item.completed)
-            update(app)
-            Quick.scope.launch { refreshLists(app) }
-            return true
-        }
-        val ok = runCatching { Notion(Alexa.get(app).http, NotionStore(app)).setDone(source, item, !item.completed) }
+        val source = NotionSource.ofList(list.id) ?: return false
+        val ok = runCatching { Notion(Clients.get(app).http, NotionStore(app)).setDone(source, item, !item.completed) }
             .onFailure { if (it is CancellationException) throw it }.isSuccess
         if (ok) Offline.putItems(list.id, Offline.items(list.id).orEmpty().map { if (it.id == itemId) it.copy(completed = !it.completed) else it })
         update(app)
@@ -249,7 +237,7 @@ private fun Note(text: String, tap: androidx.glance.action.Action) {
     }
 }
 
-/** A list of Alexa or Notion: what is still to do, ticked with a touch; its name moves to the next list. */
+/** A list of Notion: what is still to do, ticked with a touch; its name moves to the next list. */
 class ListsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {

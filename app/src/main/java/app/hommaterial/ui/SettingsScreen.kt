@@ -174,7 +174,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // Every visit looks for a newer release, whatever the automatic check is set to.
     LaunchedEffect(Unit) { vm.checkForUpdate(manual = true, quiet = true) }
-    var confirmSignOut by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmRooms by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<Device?>(null) }
@@ -211,7 +210,7 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
             members = placed.filter { old != null && it.room == old }.map { it.applianceId }.toSet() +
                 extras.filter { old != null && state.placeOf(it.key) == old }.map { it.key },
             onSave = { name, members -> vm.saveRoom(old, name, members); editingRoom = null },
-            // Only the rooms made here can go: those of Alexa come back as long as devices are in them.
+            // Only the rooms made here can go: those of the services come back as long as devices are in them.
             onDelete = if (room in state.roomList) { { vm.deleteRoom(room); editingRoom = null } } else null,
             onDismiss = { editingRoom = null },
         )
@@ -264,7 +263,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
             onDismiss = { confirmRooms = false },
         )
     }
-    if (confirmSignOut) SignOutDialog(onConfirm = vm::logout, onDismiss = { confirmSignOut = false })
     if (state.askBackupRestore) {
         var selected by remember { mutableStateOf(BackupSection.entries.filter { it != BackupSection.MONITOR }.toSet()) }
         AlertDialog(
@@ -600,29 +598,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
 
             Group(R.string.settings_group_voice)
             Section(R.string.s_voice, R.string.voice_settings_text) {
-                var picking by remember { mutableStateOf(false) }
-                if (picking) {
-                    EchoDialog(
-                        title = str(R.string.voice_echo_pick),
-                        state = state,
-                        vm = vm,
-                        none = str(R.string.voice_echo_off),
-                        onPick = { vm.setVoiceEcho(it); picking = false },
-                        onDismiss = { picking = false },
-                    )
-                }
-                Setting(
-                    title = str(R.string.voice_echo),
-                    text = state.voiceEcho?.name ?: str(R.string.voice_echo_off),
-                    onClick = { picking = true },
-                )
-                Text(
-                    str(R.string.voice_echo_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                Toggle(R.string.ask_alexa, R.string.ask_alexa_text, state.askAlexa, vm::setAskAlexa)
                 Toggle(R.string.read_aloud, R.string.read_aloud_text, state.readAloud, vm::setReadAloud)
                 Toggle(R.string.assist_on_lock, R.string.assist_on_lock_text, state.assistOnLock, vm::setAssistOnLock)
                 Toggle(R.string.navigate_at_once, R.string.navigate_at_once_text, state.navigateAtOnce, vm::setNavigateAtOnce)
@@ -665,7 +640,7 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
                 }
 
                 Section(R.string.s_devices, R.string.devices_text) {
-                    // Listed in their rooms as shown in the app, but moved as the devices Alexa knows.
+                    // Listed in their rooms as shown in the app.
                     for (device in state.devices) {
                         val room = placed.first { it.applianceId == device.applianceId }.room
                         DeviceRow(device, room, state, vm, onClick = { moving = device })
@@ -841,14 +816,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
                 Setting(title = str(R.string.history_clear), onClick = { confirmClear = true })
             }
 
-            Section(R.string.s_account) {
-                Setting(
-                    title = str(R.string.sign_out),
-                    text = str(R.string.account_marketplace, state.marketplace.domain),
-                    onClick = { confirmSignOut = true },
-                )
-            }
-
             Section(R.string.s_hints, R.string.hints_text) {
                 for (hint in TileHint.entries) {
                     ListItem(
@@ -928,7 +895,6 @@ private fun sectionKeys(@StringRes title: Int): Int? = when (title) {
     R.string.s_alerts -> R.string.settings_keys_alerts
     R.string.s_backup -> R.string.settings_keys_backup
     R.string.s_data -> R.string.settings_keys_data
-    R.string.s_account -> R.string.settings_keys_account
     R.string.s_hints -> R.string.settings_keys_hints
     R.string.s_about -> R.string.settings_keys_about
     else -> null
@@ -1031,7 +997,6 @@ private fun sectionIcon(@StringRes title: Int): ImageVector? = when (title) {
     R.string.s_alerts -> Icons.Outlined.WarningAmber
     R.string.s_backup -> Icons.Outlined.Backup
     R.string.s_data -> Icons.Outlined.Storage
-    R.string.s_account -> Icons.Outlined.AccountCircle
     R.string.s_hints -> Icons.Outlined.TipsAndUpdates
     R.string.s_about -> Icons.Outlined.Info
     else -> null

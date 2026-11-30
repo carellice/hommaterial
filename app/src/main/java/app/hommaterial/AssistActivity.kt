@@ -145,11 +145,6 @@ class AssistActivity : ComponentActivity() {
         setContent {
             val vm: HomeViewModel = viewModel()
             val state by vm.state.collectAsStateWithLifecycle()
-            // Without an Amazon account there is nothing to command: the app asks to sign in.
-            if (!state.loggedIn) {
-                LaunchedEffect(Unit) { openApp() }
-                return@setContent
-            }
             val dark = state.look == app.hommaterial.ui.LOOK_DUEFFE || when (state.theme) {
                 1 -> false
                 2 -> true
@@ -283,7 +278,7 @@ private fun AssistPanel(state: UiState, vm: HomeViewModel, onOpenApp: () -> Unit
             }
         }
     }
-    // A choice between devices, or an answer of Alexa or of the assistant: once closed, so is the panel.
+    // A choice between devices, or an answer of the assistant: once closed, so is the panel.
     var asked by remember { mutableStateOf(false) }
     LaunchedEffect(asking) {
         if (asking) asked = true else if (asked && phase != Phase.DONE) close()
@@ -328,8 +323,7 @@ private fun AssistPanel(state: UiState, vm: HomeViewModel, onOpenApp: () -> Unit
                 phase = phase,
                 heard = heard,
                 outcome = outcome,
-                prompt = str(if (state.voiceEcho != null) R.string.voice_prompt_alexa else R.string.voice_prompt),
-                toAlexa = state.voiceEcho != null,
+                prompt = str(R.string.voice_prompt),
                 level = level,
                 onMic = { if (phase == Phase.LISTENING) listener.stop() else listen() },
                 onType = {
@@ -352,7 +346,6 @@ private fun Panel(
     heard: String,
     outcome: String,
     prompt: String,
-    toAlexa: Boolean,
     level: Float,
     onMic: () -> Unit,
     onType: () -> Unit,
@@ -395,13 +388,13 @@ private fun Panel(
             Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (toAlexa) Icons.Filled.Speaker else Icons.Filled.AutoAwesome,
+                        Icons.Filled.AutoAwesome,
                         null,
                         tint = colors.primary,
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        if (toAlexa) "Alexa" else str(R.string.app_name),
+                        str(R.string.app_name),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp),

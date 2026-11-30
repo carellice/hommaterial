@@ -3,8 +3,9 @@
 La versione web di Hommaterial, da installare su un server di casa con
 [CasaOS](https://casaos.zimaspace.com/) (o qualsiasi computer Linux con Docker): la stessa app,
 da aprire nel browser o da installare sulla schermata Home di qualsiasi telefono, tablet o
-computer, iPhone compresi. Le avvertenze dell'app Android valgono anche qui: **app non
-ufficiale, non affiliata ad Amazon, uso a proprio rischio**.
+computer, iPhone compresi. Le avvertenze dell'app Android valgono anche qui: **uso a proprio
+rischio**. È anche il cuore della domotica: l'app Android comanda i dispositivi solo attraverso
+questo server, senza Alexa né account Amazon.
 
 Le parole sono quelle dell'app Android (`tools/strings.py` le prende da `app/src/main/res`), e il
 backup è lo stesso file: si esporta da una e si importa nell'altra.
@@ -15,10 +16,11 @@ backup è lo stesso file: si esporta da una e si importa nell'altra.
 
 ## Perché un server
 
-Un sito da solo non può parlare con Alexa, SwitchBot o i TV LG, e funziona solo finché è aperto.
+Un sito da solo non può parlare con SwitchBot o i TV LG, e funziona solo finché è aperto.
 Il server di casa fa quello che sul telefono fa l'app Android in sottofondo, e qualcosa in più:
 
-- **parla con Amazon, SwitchBot e Cloudflare** al posto del browser: token e chiavi restano sul
+- **parla con i servizi dei dispositivi** (oggi SwitchBot; poi Meross, Tuya / Smart Life e
+  altri), **Notion e Cloudflare** al posto del browser e del telefono: token e chiavi restano sul
   server, il browser non li vede mai;
 - **esegue timer, azioni programmate, automazioni e avvisi di temperatura 24 ore su 24**, anche
   con l'app chiusa e il telefono spento, e lo dice con una **notifica push** a ogni dispositivo
@@ -28,7 +30,7 @@ Il server di casa fa quello che sul telefono fa l'app Android in sottofondo, e q
   Wake-on-LAN, anche quando sei fuori casa;
 - **tiene l'assistente AI**: le chiavi di Cloudflare restano sul server e la correzione dei
   comandi vocali vale anche nel browser;
-- **un account per persona**: ognuno ha il suo accesso ad Amazon, le sue stanze, i suoi timer e
+- **un account per persona**: ognuno ha i suoi servizi collegati, le sue stanze, i suoi timer e
   le sue automazioni, separati da quelli degli altri.
 
 ## Installazione su CasaOS
@@ -67,10 +69,8 @@ accenderli con Wake-on-LAN. Per lo stesso motivo il server deve stare nella stes
 1. Apri l'indirizzo che l'installazione ha stampato e tocca **Creane uno**: nome utente,
    password e codice famiglia.
 2. Accetta le avvertenze.
-3. **Accedi ad Amazon**: tocca **Apri la pagina di accesso**, entra con il tuo account
-   (verifica in due passaggi compresa). Alla fine Amazon mostra una pagina vuota o di errore: è
-   normale. Copia l'indirizzo completo dalla barra del browser (contiene `maplanding`), torna in
-   Hommaterial, incollalo e tocca **Completa l'accesso**. La password resta tra te e Amazon.
+3. **Collega i tuoi servizi**: in **Impostazioni → Telecomandi SwitchBot** inserisci token e
+   chiave segreta presi dall'app SwitchBot; compaiono prese, lampade, sensori e telecomandi.
 4. **Installala come app**: su Android con Chrome, menu ⋮ → **Installa app**; su iPhone con
    Safari, **Condividi → Aggiungi alla schermata Home** (le notifiche su iPhone arrivano solo
    così, da iOS 16.4).
@@ -79,7 +79,7 @@ accenderli con Wake-on-LAN. Per lo stesso motivo il server deve stare nella stes
 6. **Le scelte dell'app Android**: esporta il backup da Android (**Impostazioni → Backup →
    Esporta**) e importalo da **Impostazioni → Backup → Importa**, scegliendo le categorie.
 
-Ogni persona della famiglia crea il suo account e accede al suo Amazon: i dati restano separati.
+Ogni persona della famiglia crea il suo account e collega i suoi servizi: i dati restano separati.
 
 ## L'app Android sullo stesso server
 
@@ -87,12 +87,13 @@ Nell'app Android, **Impostazioni → Server di casa** collega il telefono allo s
 server: stanze, gruppi, preferiti, dispositivi personalizzati, telecomandi, azioni programmate,
 automazioni e avvisi sono gli stessi nell'app e nel browser, e i timer, le azioni e le
 automazioni li esegue il server (il telefono smette di farlo da sé, per non farli due volte).
-È spento finché non lo accendi: senza, l'app Android resta com'era.
+È spento finché non lo accendi: senza, l'app Android non ha dispositivi da comandare, ma liste,
+note, calendario, meteo, musica e assistente funzionano lo stesso.
 
 - Senza rete le modifiche restano sul telefono e partono appena il server torna raggiungibile;
   se nel frattempo la stessa cosa è stata cambiata altrove, vale l'ultima modifica arrivata.
-- In modalità server l'app comanda i dispositivi Alexa e i TV LG attraverso il server: l'accesso
-  ad Amazon è quello dell'account del server.
+- In modalità server l'app comanda i dispositivi e i TV LG attraverso il server, con i servizi
+  collegati all'account del server.
 - Le notifiche push arrivano ai browser; l'app Android mostra le sue da sé.
 - Per l'HTTPS in casa installa sul telefono il certificato del server, come per il browser.
 
@@ -131,8 +132,7 @@ pubblicato su `main`. Senza quel cambio i server non si aggiornano.
 | Timer, azioni programmate, automazioni, avvisi fatti dal telefono | Li fa il server, anche con l'app chiusa; notifiche push |
 | Storico dei sensori raccolto quando il telefono legge gli stati | Il server legge gli stati ogni 2–10 minuti da solo |
 | TV LG solo con il telefono nella rete di casa | Il server li comanda sempre; il telefono può essere fuori |
-| Token di Amazon, chiavi di SwitchBot e Cloudflare sul telefono | Sul server, per account; il browser non li vede |
-| Accesso ad Amazon nella pagina dentro l'app | La pagina si apre in una scheda e l'indirizzo finale si incolla |
+| Chiavi di SwitchBot e Cloudflare sul telefono | Sul server, per account; il browser non li vede |
 | Riconoscimento vocale del telefono | Quello del browser, dove c'è (Chrome, Edge, Safari) |
 | Widget, riquadri delle Impostazioni rapide, scorciatoie dell'icona, tag NFC | Non esistono sul web; le scelte restano nel backup |
 | Luminosità dello schermo nella schermata di riposo | Si attenua il testo; lo schermo resta acceso col Wake Lock |
@@ -142,11 +142,11 @@ pubblicato su `main`. Senza quel cambio i server non si aggiornano.
 ## Dati e privacy
 
 - I dati stanno solo sul server, nella cartella scelta all'installazione: `accounts.db` con
-  gli account e le sessioni, e `users/<numero>/hommaterial.db` per ogni account, con l'accesso ad
-  Amazon, le scelte, le chiavi di SwitchBot, Cloudflare e dei TV LG, lo storico dei sensori.
+  gli account e le sessioni, e `users/<numero>/hommaterial.db` per ogni account, con i servizi
+  collegati, le scelte, le chiavi di SwitchBot, Cloudflare e dei TV LG, lo storico dei sensori.
 - Le password degli account sono salvate come hash (scrypt), mai in chiaro.
-- Il server parla con Amazon e, solo se li colleghi, con SwitchBot e Cloudflare; con GitHub per
-  gli aggiornamenti. Non ci sono statistiche né pubblicità.
+- Il server parla solo con i servizi che colleghi (SwitchBot, Notion, Cloudflare…) e con
+  GitHub per gli aggiornamenti. Non ci sono statistiche né pubblicità.
 - Il backup in JSON contiene le chiavi di SwitchBot e Cloudflare e dei TV LG: custodiscilo.
 - **Non esporre il server su Internet** senza protezione: con Tailscale lo raggiungono solo i
   tuoi dispositivi.
@@ -165,7 +165,7 @@ e si apre `http://localhost:8096`. Le cartelle:
 
 - `web/`: l'app (Preact con htm, senza build), il service worker e il manifest;
 - `shared/`: il modello, i testi e il backup, usati sia dall'app sia dal server;
-- `server/`: account, database per account, Alexa, SwitchBot, TV LG, assistente, lavori in
+- `server/`: account, database per account, dispositivi dei servizi (`devices.ts`), SwitchBot, TV LG, assistente, lavori in
   sottofondo e notifiche push;
 - `casaos/`: installazione guidata, aggiornamento con ripristino e certificati HTTPS;
 - `PORTING.md`: cosa dell'app Android è dove nella versione web.

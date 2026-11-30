@@ -25,7 +25,7 @@ internal const val NFC_MACRO = "macro"
 internal const val NFC_ON = "on"
 internal const val NFC_OFF = "off"
 
-// Marks a short code in place of the id: Alexa ids run to hundreds of characters, too many for small tags.
+// Marks a short code in place of the id: device ids can run to hundreds of characters, too many for small tags.
 private const val CODE = "~"
 
 /** The short code a tag holds for [id]: 40 bits of its hash, plenty to tell one home's devices apart. */

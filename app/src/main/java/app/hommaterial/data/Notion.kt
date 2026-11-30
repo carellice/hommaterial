@@ -20,17 +20,17 @@ import org.json.JSONObject
 private const val NOTION_API = "https://api.notion.com/v1"
 private const val NOTION_VERSION = "2022-06-28"
 
-/** The id of a list of Notion among those of Alexa: its kind and id after a prefix of its own. */
+/** The id of a list of Notion among the lists: its kind and id after a prefix of its own. */
 const val NOTION_LIST = "notion:"
 
-/** The type of such a list, where Alexa says TO_DO or SHOPPING_LIST. */
+/** The type of such a list, where others say TO_DO or SHOPPING_LIST. */
 const val LIST_NOTION = "NOTION"
 
 /** A page or a database of Notion the integration can read, chosen as a to-do list or as notes. */
 data class NotionSource(val id: String, val kind: String, val name: String) {
     val isDatabase: Boolean get() = kind == KIND_DATABASE
 
-    /** The id it takes among the lists of Alexa. */
+    /** The id it takes among the lists. */
     val listId: String get() = "$NOTION_LIST$kind:$id"
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("name", name)
@@ -41,7 +41,7 @@ data class NotionSource(val id: String, val kind: String, val name: String) {
 
         fun fromJson(o: JSONObject) = NotionSource(o.getString("id"), o.optString("kind", KIND_PAGE), o.optString("name"))
 
-        /** The source behind the id of a list, or null when the list is of Alexa. */
+        /** The source behind the id of a list, or null when it is not one of Notion. */
         fun ofList(listId: String): NotionSource? {
             if (!listId.startsWith(NOTION_LIST)) return null
             val rest = listId.removePrefix(NOTION_LIST)
@@ -106,7 +106,7 @@ class NotionStore(context: Context) {
 
     fun disconnect() = prefs.edit().remove("token").remove("workspace").remove("lists").remove("notes").apply()
 
-    /** The pages and databases shown as to-do lists, after those of Alexa. */
+    /** The pages and databases shown as to-do lists. */
     fun lists(): List<NotionSource> = read("lists")
 
     fun putLists(sources: List<NotionSource>) = write("lists", sources)

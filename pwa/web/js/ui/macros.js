@@ -4,7 +4,7 @@ import { Icon, IconButton, Dialog, FullDialog, ListDialog, ConfirmDialog, Card, 
 import * as store from '../store.js';
 import { str, plural } from '/shared/i18n.js';
 import {
-  ACTION_ALEXA, ACTION_MACRO, ACTION_POWER, ACTION_REMOTE, ACTION_WAIT, macroKey, macroStatus, describe, placed, placeOf,
+  ACTION_MACRO, ACTION_POWER, ACTION_REMOTE, ACTION_WAIT, macroKey, macroStatus, describe, placed, placeOf,
   allRooms, standardCommands, commandLabel, commandName,
 } from '/shared/model.js';
 import { TileFace, HINTS } from './home.js';
@@ -190,37 +190,8 @@ function ActionList({ title, actions, s, onChange }) {
     }} />`}`;
 }
 
-/**
- * The Echo devices of the account to pick one from, looked for as the dialog opens; with [none],
- * the first entry stands for no Echo and is picked as null.
- */
-export function EchoDialog({ title, s, none, onPick, onDismiss }) {
-  useEffect(() => {
-    store.loadEchos();
-  }, []);
-  const echos = s.echos ?? [];
-  const first = none ? 1 : 0;
-  const note = s.echos == null ? str('echo_loading') : !echos.length ? str('echo_none_found') : null;
-  return html`<${ListDialog} title=${title} note=${note} onDismiss=${onDismiss}
-    items=${[...(none ? [[none]] : []), ...echos.map((e) => [e.online ? e.name : str('echo_offline', e.name)])]}
-    onPick=${(i) => onPick(i < first ? null : { serial: echos[i - first].serial, name: echos[i - first].name })} />`;
-}
-
-/** Asks for the words to tell Alexa, as they would be said to her. */
-function AlexaTextDialog({ onDone, onDismiss }) {
-  const [text, setText] = useState('');
-  const done = () => text.trim() && onDone(text.trim());
-  return html`
-    <${Dialog} title=${str('macro_alexa_text')} onDismiss=${onDismiss} actions=${html`
-      <button class="text-btn" onClick=${onDismiss}>${str('cancel')}</button>
-      <button class="text-btn" disabled=${!text.trim()} onClick=${done}>${str('save')}</button>`}>
-      <p class="body-medium supporting">${str('macro_alexa_hint')}</p>
-      <${Field} label=${str('macro_alexa_text')} value=${text} onInput=${setText} onEnter=${done} autofocus />
-    <//>`;
-}
-
 /** Builds an action of one of the [kinds], one question at a time: what kind, on what, and what exactly. */
-export function ActionPicker({ s, kinds = [ACTION_POWER, ACTION_REMOTE, ACTION_ALEXA, ACTION_WAIT], onPick, onDismiss }) {
+export function ActionPicker({ s, kinds = [ACTION_POWER, ACTION_REMOTE, ACTION_WAIT], onPick, onDismiss }) {
   const [kind, setKind] = useState(null);
   const [target, setTarget] = useState(null);
   const switchable = placed(s).filter((d) => d.hasPower);
@@ -232,7 +203,6 @@ export function ActionPicker({ s, kinds = [ACTION_POWER, ACTION_REMOTE, ACTION_A
       [ACTION_POWER, 'macro_kind_power'],
       s.macros.length > 0 && [ACTION_MACRO, 'schedule_kind_macro'],
       s.remotes.length > 0 && [ACTION_REMOTE, 'macro_kind_remote'],
-      [ACTION_ALEXA, 'macro_kind_alexa'],
       [ACTION_WAIT, 'macro_kind_wait'],
     ].filter((it) => it && kinds.includes(it[0]));
     return html`<${ListDialog} title=${str('macro_add_action')} items=${offered.map(([, label]) => [str(label)])}
@@ -241,12 +211,6 @@ export function ActionPicker({ s, kinds = [ACTION_POWER, ACTION_REMOTE, ACTION_A
   if (kind === ACTION_MACRO) {
     return html`<${ListDialog} title=${str('schedule_pick_macro')} items=${s.macros.map((m) => [m.name, macroStatus(m, s)])}
       onDismiss=${onDismiss} onPick=${(i) => onPick(action(ACTION_MACRO, s.macros[i].id))} />`;
-  }
-  if (kind === ACTION_ALEXA && target == null) {
-    return html`<${EchoDialog} title=${str('macro_pick_echo')} s=${s} onDismiss=${onDismiss} onPick=${(echo) => setTarget(echo.serial)} />`;
-  }
-  if (kind === ACTION_ALEXA) {
-    return html`<${AlexaTextDialog} onDismiss=${onDismiss} onDone=${(text) => onPick(action(ACTION_ALEXA, target, text))} />`;
   }
   if (kind === ACTION_WAIT) {
     return html`<${ListDialog} title=${str('macro_kind_wait')} items=${WAIT_SECONDS.map((n) => [plural('macro_wait', n)])}

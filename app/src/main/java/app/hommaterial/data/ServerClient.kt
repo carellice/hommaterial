@@ -26,7 +26,7 @@ data class ServerConfig(val url: String, val username: String, val token: String
 
 /**
  * A failure of the server, told with its own words when it [answered]; [code] is what the server
- * says it is about, such as "alexa_login" or "offline".
+ * says it is about, such as "offline".
  */
 class ServerException(
     message: String,
@@ -103,7 +103,7 @@ class ServerStore(context: Context) {
         get() = prefs.getLong(KEY_NOTICE, -1)
         set(value) = prefs.edit().putLong(KEY_NOTICE, value).apply()
 
-    /** What the server said last of the accounts it uses: Amazon, SwitchBot, the assistant. */
+    /** What the server said last of the accounts it uses: SwitchBot, the assistant, Notion. */
     var status: JSONObject
         get() = runCatching { JSONObject(prefs.getString(KEY_STATUS, "{}")!!) }.getOrDefault(JSONObject())
         set(value) = prefs.edit().putString(KEY_STATUS, value.toString()).apply()

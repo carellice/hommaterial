@@ -6,7 +6,7 @@ import { str } from '/shared/i18n.js';
 import { accentCss } from '/shared/accents.js';
 import { HomeScreen } from './home.js';
 import { SettingsScreen } from './settings.js';
-import { OnboardingScreen, LoginScreen, RestScreen } from './screens.js';
+import { OnboardingScreen, RestScreen } from './screens.js';
 import { AccountScreen } from './account.js';
 import { WebLinks } from './assistant.js';
 
@@ -65,7 +65,7 @@ function useWakeLock(on) {
 }
 
 /** Every return to the app shows fresh states, as on the phone. */
-function useResume(account, loggedIn) {
+function useResume(account) {
   useEffect(() => {
     if (!account) return undefined;
     const resume = () => {
@@ -78,7 +78,7 @@ function useResume(account, loggedIn) {
     store.startSync();
     document.addEventListener('visibilitychange', resume);
     return () => document.removeEventListener('visibilitychange', resume);
-  }, [account, loggedIn]);
+  }, [account]);
 }
 
 export function App() {
@@ -88,25 +88,25 @@ export function App() {
   const touches = useRef(0);
   const [touched, setTouched] = useState(0);
   useTheme(s.theme, s.accent, s.look);
-  useResume(s.account, s.loggedIn);
+  useResume(s.account);
   useEffect(() => {
     store.checkSession();
   }, []);
 
   // A panel on a wall stays lit, uses the whole screen and asks for the states by itself.
-  const monitor = s.monitor.enabled && s.loggedIn ? s.monitor : null;
+  const monitor = s.monitor.enabled ? s.monitor : null;
   useWakeLock(monitor?.keepOn === true);
   // Without a monitor the server reads the states by itself; a panel on a wall wants them fresher.
   const every = monitor ? monitor.refreshSeconds * 1000 : null;
   useEffect(() => {
-    if (!every || !s.loggedIn) return undefined;
+    if (!every) return undefined;
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       store.poll();
       if (monitor) store.checkForUpdate(false);
     }, every);
     return () => clearInterval(timer);
-  }, [every, s.loggedIn]);
+  }, [every]);
 
   // Fullscreen needs a touch to be granted: the first one on the panel asks for it.
   useEffect(() => {
@@ -142,16 +142,10 @@ export function App() {
   const now = useNow(30_000);
   const night = monitor?.night === true && isNight(now, monitor.nightFrom, monitor.nightTo);
 
-  // A new sign-in starts from the list, not from where the previous one left.
-  useEffect(() => {
-    if (!s.loggedIn) setSettings(false);
-  }, [s.loggedIn]);
-
   let screen;
   if (s.account == null) screen = html`<div class="screen"></div>`;
   else if (s.account === false) screen = html`<${AccountScreen} s=${s} />`;
   else if (!s.onboarded) screen = html`<${OnboardingScreen} />`;
-  else if (!s.loggedIn) screen = html`<${LoginScreen} s=${s} />`;
   else if (settings) screen = html`<${SettingsScreen} onBack=${() => setSettings(false)} />`;
   else screen = html`<${HomeScreen} onSettings=${() => setSettings(true)} />`;
 
@@ -171,7 +165,7 @@ function italianVoice() {
 }
 
 /**
- * What was asked of Alexa or of the assistant and the answer, full screen, to read at leisure or
+ * What was asked of the assistant and the answer, full screen, to read at leisure or
  * to have read aloud; at once when [readAloud]. What the assistant would do waits here for a yes.
  */
 function ReplyScreen({ reply, readAloud }) {
@@ -196,20 +190,18 @@ function ReplyScreen({ reply, readAloud }) {
     if (text && readAloud && canSpeak) read();
   }, [reply.id, text]);
   useBack(store.dismissReply);
-  const alexa = reply.from === 'alexa';
-  const waiting = str(alexa ? 'alexa_waiting' : 'ai_thinking');
   return html`
-    <div class="reply-screen" role="dialog" aria-modal="true" aria-label=${alexa ? 'Alexa' : str('ai_title')}>
+    <div class="reply-screen" role="dialog" aria-modal="true" aria-label=${str('ai_title')}>
       <div class=${`reply-glow ${reply.waiting ? 'busy' : ''}`}></div>
       <div class="reply-top">
-        <span class="reply-source label-large"><${Icon} name=${alexa ? 'speaker' : 'auto_awesome'} filled />${alexa ? 'Alexa' : str('ai_title')}</span>
+        <span class="reply-source label-large"><${Icon} name="auto_awesome" filled />${str('ai_title')}</span>
         <span class="grow"></span>
         <${IconButton} icon="close" label=${str('close')} onClick=${store.dismissReply} />
       </div>
       <div class="reply-body">
         <div class="reply-said body-large"><span class="label-medium">${str('reply_you')}</span>${reply.said}</div>
         ${reply.waiting
-          ? html`<${Thinking} icon=${alexa ? 'speaker' : 'auto_awesome'} label=${waiting} />`
+          ? html`<${Thinking} icon="auto_awesome" label=${str('ai_thinking')} />`
           : html`<div class=${`reply-answer ${text ? 'headline-small' : 'title-large faint'}`} key=${reply.id}>${text ?? str('alexa_no_reply')}</div>`}
         ${!reply.waiting && reply.links?.length > 0 && html`<${WebLinks} links=${reply.links} />`}
         ${!reply.waiting && reply.actions?.length > 0 && html`

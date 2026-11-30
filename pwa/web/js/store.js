@@ -1,8 +1,8 @@
 // The state of the app and everything that changes it: the view model of the Android app. What
 // there runs outside the screens (timers, schedules, automations, alerts, the history of the
-// sensors) here runs on the server of the home, which also speaks to Alexa, SwitchBot and the TVs.
+// sensors) here runs on the server of the home, which also speaks to SwitchBot, the TVs and the other services.
 import { Prefs } from './prefs.js';
-import { api, get, post, del, onSessionLost, NotLoggedInError, OfflineError, SessionError } from './net.js';
+import { api, get, post, del, onSessionLost, OfflineError, SessionError } from './net.js';
 import { str, plural, lang, clock, setLanguage as applyLanguage } from '/shared/i18n.js';
 import { parseVoice, parseExtras, parsePhrase, parseWebSearch } from './voice.js';
 import {
@@ -22,16 +22,6 @@ const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // How often what the server knows is asked again while the app is in sight.
 const SYNC_MS = 30_000;
 const LG_TYPE = 'LG webOS';
-
-/** The national Amazon sites an Alexa account can belong to. */
-export const MARKETPLACES = [
-  { domain: 'amazon.it', locale: 'it-IT' },
-  { domain: 'amazon.de', locale: 'de-DE' },
-  { domain: 'amazon.fr', locale: 'fr-FR' },
-  { domain: 'amazon.es', locale: 'es-ES' },
-  { domain: 'amazon.co.uk', locale: 'en-GB' },
-  { domain: 'amazon.com', locale: 'en-US' },
-];
 
 export const DEFAULT_MONITOR = {
   enabled: false,
@@ -92,15 +82,12 @@ const EMPTY_DATA = {
 };
 
 const EMPTY_STATUS = {
-  alexa: { loggedIn: false, marketplace: 'amazon.it', attempt: false },
   switchBot: false,
   assistant: { configured: false, accountId: '', model: '' },
   calendar: { client: false, linked: false, account: '' },
   notion: { linked: false, workspace: '' },
   webSearch: false,
 };
-
-const marketOf = (domain) => MARKETPLACES.find((m) => m.domain === domain) ?? MARKETPLACES[0];
 
 /** The LG TVs among the remotes, next to those of SwitchBot, as the Android app lists them. */
 const lgRemote = (tv) => ({ id: tv.id, name: tv.name, type: LG_TYPE });
@@ -114,9 +101,6 @@ function fromServer(data, status) {
     ...rest,
     switchBotRemotes: rest.remotes,
     remotes: [...data.remotes, ...data.lgTvs.map(lgRemote)],
-    loggedIn: status.alexa.loggedIn,
-    marketplace: marketOf(status.alexa.marketplace),
-    loginPending: status.alexa.attempt,
     switchBot: status.switchBot,
     calendar: { ...EMPTY_STATUS.calendar, ...status.calendar },
     notion: { ...EMPTY_STATUS.notion, ...status.notion },
@@ -137,8 +121,6 @@ function initialState() {
     serverVersion: null,
     invite: false,
     onboarded: settings.get('onboarded', false),
-    loginMessage: null,
-    signingIn: false,
     ...fromServer(EMPTY_DATA, EMPTY_STATUS),
     busy: [],
     showHidden: false,
@@ -153,15 +135,11 @@ function initialState() {
     refreshing: false,
     voice: null,
     correcting: false,
-    // What was last asked of Alexa or of the assistant and the answer, shown full screen until closed:
-    // { id, from: 'alexa' | 'ai', said, reply, waiting, actions to confirm }.
+    // What was last asked of the assistant and the answer, shown full screen until closed:
+    // { id, from: 'ai', said, reply, waiting, actions to confirm }.
     reply: null,
     // Whether those answers are read aloud at once: this browser only.
     readAloud: settings.get('readAloud', false),
-    // The Echo that what is said to the microphone goes to, as if said to it: this browser only.
-    voiceEcho: settings.get('voiceEcho', null),
-    // The Echo devices of the account, once asked for in the settings; null while they are looked for.
-    echos: null,
     // The calendars chosen in this browser, by id; null until the user chooses, showing those Google shows.
     calendarShown: settings.get('calendarShown', null),
     notionLists: settings.get('notionLists', []),
@@ -323,14 +301,13 @@ function put(values) {
 
 // ——— Failures ———
 
-/** Runs [block], turning failures into a message, unless [quiet], or a return to the sign-in screen. */
+/** Runs [block], turning failures into a message, unless [quiet]. */
 async function guarded(block, quiet = false) {
   try {
     await block();
     return true;
   } catch (e) {
-    if (e instanceof NotLoggedInError) update({ loggedIn: false, loginMessage: e.message });
-    else if (e instanceof SessionError) return false;
+    if (e instanceof SessionError) return false;
     else if (!quiet) say(e instanceof OfflineError ? e.message || str('no_connection') : e.message || str('something_wrong'));
     return false;
   }
@@ -439,48 +416,11 @@ export async function testNotification() {
   await guarded(() => post('/api/push/test'));
 }
 
-// ——— First run, sign-in to Amazon ———
+// ——— First run ———
 
 export function acceptOnboarding() {
   settings.set('onboarded', true);
   update({ onboarded: true });
-}
-
-export function setMarketplace(domain) {
-  update({ marketplace: marketOf(domain) });
-  guarded(() => post('/api/alexa/marketplace', { domain }));
-}
-
-/** Prepares a new sign-in on the server, returning the address of Amazon's page. */
-export async function newLoginAttempt() {
-  try {
-    const { url } = await post('/api/alexa/attempt');
-    update({ loginPending: true, loginMessage: null });
-    return url;
-  } catch (e) {
-    update({ loginMessage: e.message });
-    return null;
-  }
-}
-
-export const pendingLoginAttempt = () => state.loginPending;
-
-/** Completes the sign-in with the address Amazon landed on, or with the code alone. */
-export async function completeLogin(landing) {
-  update({ signingIn: true, loginMessage: null });
-  try {
-    await post('/api/alexa/login', { landing });
-    update({ signingIn: false });
-    await sync(true);
-  } catch (e) {
-    update({ signingIn: false, loginMessage: e.message || str('login_failed') });
-  }
-}
-
-/** Signs out of Amazon: the home it gave goes, with its timers, schedules and automations. */
-export async function logout() {
-  await guarded(() => post('/api/alexa/logout'));
-  await sync(true);
 }
 
 // ——— Devices and their states ———
@@ -488,12 +428,12 @@ export async function logout() {
 let refreshing = null;
 
 export function refresh() {
-  if (!state.account || !state.loggedIn || refreshing) return;
+  if (!state.account || refreshing) return;
   // The remotes change rarely and have no state: they are fetched on the side, without a word.
   if (state.switchBot) guarded(() => post('/api/switchbot/remotes'), true).then(() => sync());
   update({ refreshing: true });
   refreshing = guarded(async () => {
-    await post('/api/alexa/refresh', { showHidden: state.showHidden });
+    await post('/api/devices/refresh', { showHidden: state.showHidden });
     await sync();
   }).finally(() => {
     refreshing = null;
@@ -506,22 +446,22 @@ export function refresh() {
  * asks again shortly. The list of devices rarely changes and waits for a real [refresh].
  */
 export function poll() {
-  if (!state.account || !state.loggedIn || refreshing) return;
+  if (!state.account || refreshing) return;
   if (!state.devices.length) return refresh();
   refreshing = guarded(async () => {
-    await post('/api/alexa/poll', {});
+    await post('/api/devices/poll', {});
     await sync();
   }, true).finally(() => {
     refreshing = null;
   });
 }
 
-/** Applies [optimistic] right away and rolls it back if Alexa refuses the command. */
+/** Applies [optimistic] right away and rolls it back if the device refuses the command. */
 async function command(device, optimistic, body) {
   const id = device.applianceId;
   const before = state.states[id];
   update((s) => ({ states: { ...s.states, [id]: optimistic(before ?? emptyState()) }, busy: withItem(s.busy, id) }));
-  const ok = await guarded(() => post('/api/alexa/control', { applianceId: id, ...body }));
+  const ok = await guarded(() => post('/api/devices/control', { applianceId: id, ...body }));
   update((s) => {
     let states = s.states;
     if (!ok) {
@@ -545,7 +485,7 @@ export function setPower(device, on) {
   return command(device, (st) => ({ ...st, power: on }), { action: 'power', on });
 }
 
-/** Sets a color or a shade of white, by the name Alexa gives it. Lamps switch on when asked for one. */
+/** Sets a color or a shade of white, by its name in shared/model.js. Lamps switch on when asked for one. */
 export function setColor(device, choice) {
   return command(device, (st) => ({ ...st, colorName: choice.alexaName, power: true }),
     { action: 'color', color: choice.alexaName, white: choice.white });
@@ -588,15 +528,6 @@ export function toggleShowHidden() {
   if (state.showHidden) refresh();
 }
 
-/** Copies to the clipboard everything Alexa says about [device], for writing support for it. */
-export async function copyDiagnostics(device) {
-  const copied = await guarded(async () => {
-    const { text } = await get(`/api/alexa/diagnostics/${encodeURIComponent(device.applianceId)}`);
-    await navigator.clipboard.writeText(text);
-  });
-  if (copied) say(str('diagnostics_copied'));
-}
-
 // ——— Timers, schedules, automations, alerts: the server carries them out ———
 
 /** Switches [device] off in [minutes] minutes. */
@@ -621,7 +552,7 @@ export async function addSchedule(action, label, at, days) {
   sync();
 }
 
-/** Sets [action] to happen once, in [minutes] minutes: the timer of what is not a device of Alexa. */
+/** Sets [action] to happen once, in [minutes] minutes: the timer of what is not a device. */
 export const addTimer = (action, label, minutes) => addSchedule(action, label, Date.now() + minutes * 60_000, []);
 
 /** Switches a repeating schedule off, or on again from its next time. */
@@ -682,7 +613,7 @@ export async function clearHistory() {
   if (await guarded(() => del('/api/history'))) say(str('history_cleared'));
 }
 
-// ——— The lists of Alexa, asked every time: they change from the Echo devices and the Alexa app too ———
+// ——— The lists: those of Notion chosen, asked every time ———
 
 /** Runs [block] for the lists screen, telling a failure as the rest of the app does; null when it failed. */
 async function onList(block) {
@@ -693,17 +624,10 @@ async function onList(block) {
   return ok ? result ?? true : null;
 }
 
-/** The lists of Alexa, then those chosen of Notion; those of Notion alone when Alexa has none to give. */
-export async function alexaLists() {
-  const fromNotion = state.notion.linked
-    ? state.notionLists.map((it) => ({ id: `${NOTION_LIST}${it.kind}:${it.id}`, name: it.name, type: LIST_NOTION, active: null }))
-    : [];
-  // The lists of Alexa can be left out in the settings, for those of Notion alone.
-  if (state.listViews?.alexa === false) return fromNotion;
-  if (!state.loggedIn && fromNotion.length) return fromNotion;
-  const fromAlexa = await onList(async () => (await get('/api/lists')).lists);
-  if (!fromAlexa && !fromNotion.length) return null;
-  return [...(fromAlexa || []), ...fromNotion];
+/** The lists of Notion chosen in the settings. */
+export async function allLists() {
+  if (!state.notion.linked) return [];
+  return state.notionLists.map((it) => ({ id: `${NOTION_LIST}${it.kind}:${it.id}`, name: it.name, type: LIST_NOTION, active: null }));
 }
 
 // ——— Notion: to-do lists and notes, through the home server (server/src/notion.ts) ———
@@ -711,9 +635,8 @@ export async function alexaLists() {
 export const NOTION_LIST = 'notion:';
 export const LIST_NOTION = 'NOTION';
 
-/** The path of a list of Notion on the server, or null for a list of Alexa. */
+/** The path of a list of Notion on the server. */
 function notionPath(listId) {
-  if (!listId.startsWith(NOTION_LIST)) return null;
   const rest = listId.slice(NOTION_LIST.length);
   return `/api/notion/lists/${rest.slice(0, rest.indexOf(':'))}/${encodeURIComponent(rest.slice(rest.indexOf(':') + 1))}`;
 }
@@ -778,36 +701,21 @@ export async function addToNote(id, text) {
   return (await onList(() => post(`/api/notion/notes/${encodeURIComponent(id)}/blocks`, { text }))) != null;
 }
 
-export const alexaListItems = (listId) =>
-  onList(async () => (await get(`${notionPath(listId) ?? `/api/lists/${encodeURIComponent(listId)}`}/items`)).items);
+export const listItems = (listId) => onList(async () => (await get(`${notionPath(listId)}/items`)).items);
 
-export async function addAlexaListItem(listId, name) {
+export async function addListItem(listId, name) {
   navigator.vibrate?.(12);
-  const path = `${notionPath(listId) ?? `/api/lists/${encodeURIComponent(listId)}`}/items`;
-  return (await onList(() => post(path, { name }))) != null;
+  return (await onList(() => post(`${notionPath(listId)}/items`, { name }))) != null;
 }
 
-export async function setAlexaListItemDone(listId, item, completed) {
-  const notion = notionPath(listId);
-  if (notion) return (await onList(() => api('PUT', `${notion}/items/${encodeURIComponent(item.id)}`, { completed }))) != null;
-  navigator.vibrate?.(12);
-  const path = `/api/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(item.id)}`;
-  return (await onList(() => api('PUT', path, { version: item.version, completed }))) != null;
-}
+export const setListItemDone = async (listId, item, completed) =>
+  (await onList(() => api('PUT', `${notionPath(listId)}/items/${encodeURIComponent(item.id)}`, { completed }))) != null;
 
-export async function renameAlexaListItem(listId, item, name) {
-  const notion = notionPath(listId);
-  if (notion) return (await onList(() => api('PUT', `${notion}/items/${encodeURIComponent(item.id)}`, { name }))) != null;
-  const path = `/api/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(item.id)}`;
-  return (await onList(() => api('PUT', path, { version: item.version, name }))) != null;
-}
+export const renameListItem = async (listId, item, name) =>
+  (await onList(() => api('PUT', `${notionPath(listId)}/items/${encodeURIComponent(item.id)}`, { name }))) != null;
 
-export async function deleteAlexaListItem(listId, item) {
-  const notion = notionPath(listId);
-  if (notion) return (await onList(() => del(`${notion}/items/${encodeURIComponent(item.id)}`))) != null;
-  const path = `/api/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(item.id)}?version=${item.version}`;
-  return (await onList(() => del(path))) != null;
-}
+export const deleteListItem = async (listId, item) =>
+  (await onList(() => del(`${notionPath(listId)}/items/${encodeURIComponent(item.id)}`))) != null;
 
 // ——— Rooms and groups ———
 
@@ -817,14 +725,14 @@ const omit = (map, key) => {
   return copy;
 };
 
-/** Moves a device to [room]: a name, an empty text for no room, or null to follow Alexa again. */
+/** Moves a device to [room]: a name, an empty text for no room, or null to follow its service again. */
 export function setRoom(device, room) {
   put({ rooms: room == null ? omit(state.rooms, device.applianceId) : { ...state.rooms, [device.applianceId]: room } });
 }
 
 /**
  * Creates the room [name] or edits the room [old]: gives it the name [name] and puts in it
- * exactly the devices in [members]. Those taken out go back to their Alexa room.
+ * exactly the devices in [members]. Those taken out go back to the room their service gives them.
  */
 export function saveRoom(old, name, members) {
   const rooms = { ...state.rooms };
@@ -833,7 +741,7 @@ export function saveRoom(old, name, members) {
     const wasIn = old != null && (id in rooms ? rooms[id] : device.room) === old;
     if (members.includes(id) && device.room === name) delete rooms[id];
     else if (members.includes(id)) rooms[id] = name;
-    // Out of its own Alexa room a device can only go to no room at all.
+    // Out of the room of its service a device can only go to no room at all.
     else if (wasIn && device.room === old) rooms[id] = '';
     else if (wasIn) delete rooms[id];
   }
@@ -851,7 +759,7 @@ export function setPlace(key, room) {
   put({ rooms: room ? { ...state.rooms, [key]: room } : omit(state.rooms, key) });
 }
 
-/** Removes a room created in the app; its devices go back to their Alexa room. */
+/** Removes a room created in the app; its devices go back to the room of their service. */
 export function deleteRoom(room) {
   put({ rooms: Object.fromEntries(Object.entries(state.rooms).filter(([, v]) => v !== room)), roomList: without(state.roomList, room) });
 }
@@ -887,8 +795,7 @@ export async function runMacro(macro) {
   await guarded(async () => {
     outcome = await post(`/api/macros/${macro.id}/run`);
   });
-  if (outcome && !outcome.loginExpired) say(outcome.message);
-  if (outcome?.loginExpired) update({ loggedIn: false, loginMessage: str('login_expired') });
+  if (outcome) say(outcome.message);
   update((s) => ({ busy: without(s.busy, macro.id) }));
   sync();
 }
@@ -918,7 +825,7 @@ function act(heard) {
     runVoice(result.command);
     return true;
   }
-  // What Alexa does not know is tried when no device of hers was clearly meant.
+  // What is not a device is tried when no device was clearly meant.
   // A remote learnt key by key has no power key to be told about.
   const remotes = shownRemotes(state).filter((r) => remoteKind(r) !== 'CUSTOM');
   const extra = parseExtras(heard, state.macros.map((m) => [m.id, m.name]), remotes.map((r) => [r.id, r.name]),
@@ -948,16 +855,6 @@ function act(heard) {
 function answer(result) {
   if (result.type === 'ask') update({ voice: result });
   else if (result.type !== 'run') say(result.heard.trim() ? str('voice_not_understood', result.heard) : str('voice_nothing_heard'));
-}
-
-/** Looks for the Echo devices of the account, for the settings to offer them. */
-export async function loadEchos() {
-  update({ echos: null });
-  let echos = [];
-  await guarded(async () => {
-    ({ echos } = await get('/api/alexa/echos'));
-  });
-  update({ echos: echos ?? [] });
 }
 
 // ——— The calendar: Google Calendar through the home server (server/src/calendar.ts) ———
@@ -1148,56 +1045,10 @@ export async function unlinkGoogle() {
   await sync(true);
 }
 
-/** Sends what is said to the microphone to [echo], or, with null, has the app understand it by itself. */
-export function setVoiceEcho(echo) {
-  settings.set('voiceEcho', echo);
-  update({ voiceEcho: echo });
-}
-
-/** Tells Alexa [said] through [echo], which answers aloud; what she answers is shown full screen too. */
-// The volume the Echo goes back to after answering in silence.
-const ECHO_VOLUME = 40;
-
-async function sayToAlexa(echo, said) {
-  const asked = { id: Date.now(), from: 'alexa', said, reply: null, waiting: true, actions: [] };
-  update({ reply: asked });
-  // Closed meanwhile, or replaced by a newer question: nothing to show.
-  const show = (reply) => update((s) => (s.reply?.id === asked.id ? { reply: { ...asked, reply, waiting: false } } : {}));
-  const since = Date.now();
-  // The Echo answers with its volume at zero, not to startle who is at home: the answer is read here.
-  if (!(await guarded(() => post('/api/alexa/say', { echo: echo.serial, text: said, quiet: true })))) {
-    show(null);
-    return restoreVolume(echo, 0);
-  }
-  // The answer reaches the voice history of Amazon some seconds later, if at all.
-  let text = null;
-  for (const wait of [3000, 3000, 4000, 5000]) {
-    await new Promise((done) => setTimeout(done, wait));
-    try {
-      ({ text } = await get(`/api/alexa/reply?echo=${encodeURIComponent(echo.serial)}&since=${since}`));
-    } catch {
-      // Without the history Alexa has still answered.
-      break;
-    }
-    if (text) break;
-  }
-  show(text);
-  // Long answers take a while to be said: the volume comes back once it is likely over.
-  restoreVolume(echo, text ? Math.min(20_000, Math.max(1500, text.length * 60)) : 0);
-}
-
-/** Brings the volume of the Echo back, [after] ms from now. */
-async function restoreVolume(echo, after) {
-  await new Promise((done) => setTimeout(done, after));
-  await post('/api/alexa/volume', { echo: echo.serial, value: ECHO_VOLUME }).catch(() => {});
-}
-
-
 /**
  * Acts on what the speech recognizer [heard], its guesses best first. A voice phrase of a custom
  * device runs it; a device, group, custom device or remote of the app named without doubt is
- * switched here. Anything else goes to the assistant, when there is one, which acts on it or answers;
- * what is about nothing of the app goes on to Alexa, when an Echo was chosen for it.
+ * switched here. Anything else goes to the assistant, when there is one, which acts on it or answers.
  */
 export async function onSpeech(heard) {
   const phrase = parsePhrase(heard, state.macros.map((m) => [m.id, m.phrases ?? []]));
@@ -1210,20 +1061,14 @@ export async function onSpeech(heard) {
   if (!said) return answer({ type: 'unknown', heard: '' });
   const query = parseWebSearch(heard);
   if (query) return webSearch(query);
-  // What the app knows without doubt is done here: Alexa does not know the groups of the app, for one.
+  // What the app knows without doubt is done here, without asking the assistant.
   if (act(heard)) return;
   if (state.assistant.configured) {
     const others = heard.filter((it) => it.trim() && it !== said);
     const request = others.length ? `${said}
 (Other guesses of the speech recognizer: ${others.join(' | ')})` : said;
-    const plan = await askAssistant(request, { said });
-    // What is about nothing of the app, or what the assistant could not answer, goes on to Alexa.
-    if (plan && !plan.alexa) return;
-    if (state.voiceEcho) return sayToAlexa(state.voiceEcho, said);
-    if (!plan) return;
-    dismissReply();
-  } else if (state.voiceEcho) {
-    return sayToAlexa(state.voiceEcho, said);
+    await askAssistant(request, { said });
+    return;
   }
   answer(parseVoice(heard, voiceDevices()));
 }
@@ -1262,7 +1107,7 @@ export function listsContext(lists) {
   return `Lists, with what is still to do in each:\n${lists.map(line).join('\n')}`;
 }
 
-/** What a list is called: the two of Alexa by their name in the app, the others by the one the user gave them. */
+/** What a list is called: by the name the user gave it, the to-do and shopping ones by their name in the app when they have none. */
 export function listName(list) {
   if (list.type === 'TO_DO' && !list.name) return str('list_todo');
   if (list.type === 'SHOPPING_LIST' && !list.name) return str('list_shopping');
@@ -1278,15 +1123,15 @@ export function closestList(lists, said) {
   const wanted = key(said);
   if (!wanted) return null;
   const holding = lists.filter((l) => { const n = key(listName(l)); return n && (n.includes(wanted) || wanted.includes(n)); });
-  // The name shown in the app: the shopping list of Alexa has none of its own.
+  // The name shown in the app.
   return lists.find((l) => listName(l).trim().toLowerCase() === said.trim().toLowerCase())
     ?? lists.find((l) => key(listName(l)) === wanted)
     ?? (holding.length === 1 ? holding[0] : null);
 }
 
 /**
- * The list meant by [said]. The to-do and shopping lists of Alexa, or their names, mean the ones chosen
- * in the settings: those of Notion, say, or Alexa's own when none was chosen (as listFor in HomeViewModel.kt).
+ * The list meant by [said]. The words for the to-do and shopping lists mean the ones chosen in the
+ * settings (as listFor in HomeViewModel.kt).
  */
 export function listFor(lists, said, views = state.listViews) {
   const found = closestList(lists, said);
@@ -1302,11 +1147,11 @@ async function agentContext() {
   const today = new Date(new Date().setHours(0, 0, 0, 0));
   const [lists, events] = await Promise.all([
     // Each list with what is left to do in it, read at once; a list that is slow or fails says so.
-    quiet(async () => Promise.all(((await alexaLists()) ?? []).map(async (l) => ({
+    quiet(async () => Promise.all(((await allLists()) ?? []).map(async (l) => ({
       list: l,
       name: listName(l),
       items: await Promise.race([
-        alexaListItems(l.id).then((items) => Array.isArray(items) ? items.filter((it) => !it.completed).map((it) => it.name) : null, () => null),
+        listItems(l.id).then((items) => Array.isArray(items) ? items.filter((it) => !it.completed).map((it) => it.name) : null, () => null),
         new Promise((done) => setTimeout(() => done(null), 4000)),
       ]),
     })))),
@@ -1394,10 +1239,10 @@ async function doAgent(actions) {
       if (device && action) await addAutomation(device, a.when, a.threshold, action, conditionText(device.name, a.when, a.threshold), describe(action, state));
       else ok = false;
     } else if (a.do === 'list') {
-      const lists = await alexaLists();
+      const lists = await allLists();
       const list = listFor(lists ?? [], a.list);
       if (!list) ok = false;
-      else for (const item of a.items) ok = (await addAlexaListItem(list.id, item)) && ok;
+      else for (const item of a.items) ok = (await addListItem(list.id, item)) && ok;
     } else if (a.do === 'event') {
       const all = (await calendars()) ?? [];
       const writable = all.filter((c) => c.writable);
@@ -1438,7 +1283,6 @@ export async function askAssistant(request, { said = request, extra = '' } = {})
     show({ reply: e instanceof OfflineError ? str('no_connection') : e.message || str('something_wrong') });
     return null;
   }
-  if (plan.alexa) return plan;
   const confirm = plan.actions.length > 1 || plan.actions.some((a) => ['automation', 'list', 'event'].includes(a.do));
   if (confirm) {
     show({ reply: plan.reply || str('ai_confirm_text'), actions: plan.actions });
@@ -1626,7 +1470,6 @@ export async function suggestPhrases({ name, does, condition, otherwise, phrases
   try {
     return await post('/api/assistant/phrases', { name, does, condition, otherwise, phrases, taken });
   } catch (e) {
-    if (e instanceof NotLoggedInError) update({ loggedIn: false, loginMessage: e.message });
     throw e instanceof OfflineError ? new Error(e.message || str('no_connection')) : e;
   }
 }
@@ -1916,8 +1759,7 @@ export function startSync() {
     // The states are read anew too: switched from elsewhere (the Android app, the voice), the server
     // would not know until its next reading, which may never come without automations or sensors.
     if (document.visibilityState !== 'visible') return;
-    if (state.loggedIn) poll();
-    else sync();
+    poll();
   }, SYNC_MS);
   // A notification of the server comes with fresh states and timers to show.
   navigator.serviceWorker?.addEventListener('message', (event) => {

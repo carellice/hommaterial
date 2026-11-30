@@ -1,9 +1,8 @@
-// The first-run notice, the sign-in and the rest screen of the monitor.
+// The first-run notice and the rest screen of the monitor.
 import { html, useState } from '../lib.js';
-import { Icon, Field, Spinner, Menu, useNow } from './common.js';
+import { Icon, useNow } from './common.js';
 import * as store from '../store.js';
 import { str, plural, clock, dateText } from '/shared/i18n.js';
-import { MARKETPLACES } from '../store.js';
 import {
   REST_CLOCK, REST_DATE, REST_POWER, REST_SENSORS, REST_TIMERS, REST_TEAM, REST_LISTS, REST_CALENDAR, placed, statusText, countdown,
 } from '/shared/model.js';
@@ -16,12 +15,11 @@ const FEATURES = [
   ['thermostat', 'feature_4'], ['bolt', 'feature_5'],
 ];
 const WARNINGS = [
-  ['warning_1_title', 'warning_1_text'], ['warning_2_title', 'warning_2_text'], ['warning_3_title', 'warning_3_text'],
-  ['warning_4_title', 'pwa_warning_4_text'], ['pwa_warning_7_title', 'pwa_warning_7_text'],
+  ['warning_2_title', 'warning_2_text'], ['pwa_warning_7_title', 'pwa_warning_7_text'],
   ['warning_5_title', 'warning_5_text'], ['warning_6_title', 'warning_6_text'],
 ];
 
-/** Shown once, before the sign-in: what the app is for and what using it implies. */
+/** Shown once, at the first start: what the app is for and what using it implies. */
 export function OnboardingScreen() {
   const [accepted, setAccepted] = useState(false);
   return html`
@@ -49,64 +47,6 @@ export function OnboardingScreen() {
     </div>`;
 }
 
-/**
- * The sign-in. Amazon's page cannot be shown inside a web app as the Android app shows it: it
- * opens in a tab of its own, and the address it lands on, which carries the code, is pasted back.
- */
-export function LoginScreen({ s }) {
-  const [anchor, setAnchor] = useState(null);
-  const [landing, setLanding] = useState('');
-  const [opened, setOpened] = useState(!!store.pendingLoginAttempt());
-  const open = async () => {
-    // The tab is opened on the touch, as browsers want, and sent to Amazon once the server answers.
-    const tab = window.open('about:blank', '_blank');
-    const url = await store.newLoginAttempt();
-    if (!url) {
-      tab?.close();
-      return;
-    }
-    if (tab) {
-      tab.opener = null;
-      tab.location.href = url;
-    } else {
-      location.href = url;
-    }
-    setOpened(true);
-  };
-  return html`
-    <div class="screen">
-      <div class="top-bar">
-        <div class="title"><div class="title-large">${str('login_title')}</div></div>
-        ${!s.signingIn && html`<button class="text-btn" onClick=${(e) => setAnchor(e.currentTarget.getBoundingClientRect())}>${s.marketplace.domain}</button>`}
-      </div>
-      ${anchor && html`<${Menu} anchor=${anchor} onDismiss=${() => setAnchor(null)}
-        items=${MARKETPLACES.map((m) => [m.domain, () => store.setMarketplace(m.domain)])} />`}
-      ${s.loginMessage && html`<div class="banner">${s.loginMessage}</div>`}
-      ${s.signingIn
-        ? html`<div class="empty" style="flex-direction:column;gap:16px;height:100%"><${Spinner} big /><span>${str('login_connecting')}</span></div>`
-        : html`
-          <div class="scroll"><div class="narrow">
-            <div class="steps">
-              <div class="step"><div>
-                <div class="title-medium">${str('pwa_login_open_title')}</div>
-                <div class="body-medium faint">${str('pwa_login_open_text', s.marketplace.domain)}</div>
-                <div><button class=${opened ? 'tonal-btn' : 'filled-btn'} onClick=${open}>${str('pwa_login_open')}</button></div>
-              </div></div>
-              <div class="step"><div>
-                <div class="title-medium">${str('pwa_login_paste_title')}</div>
-                <div class="body-medium faint">${str('pwa_login_paste_text')}</div>
-                <${Field} label=${str('pwa_login_paste_label')} value=${landing} onInput=${setLanding} type="url"
-                  onEnter=${() => landing.trim() && store.completeLogin(landing)} />
-                <div><button class="filled-btn" disabled=${!landing.trim()}
-                  onClick=${() => store.completeLogin(landing)}>${str('pwa_login_finish')}</button></div>
-              </div></div>
-            </div>
-            <div class="body-small faint" style="margin-top:8px">${str('pwa_login_note')}</div>
-          </div></div>`}
-    </div>`;
-}
-
-// How bright what the rest screen writes is, for each choice of brightness: a page cannot dim the screen.
 const REST_LEVELS = { 0: 0.87, 1: 0.3, 15: 0.55, 40: 0.75 };
 
 /**
@@ -136,7 +76,7 @@ export function RestScreen({ s, night, onWake }) {
         ${items.includes(REST_DATE) && html`<div class="headline-small">${dateText(now)}</div>`}
         ${items.includes(REST_TEAM) && html`<${RestTeam} s=${s} />`}
         ${items.includes(REST_CALENDAR) && s.calendar.linked && html`<${RestAgenda} s=${s} />`}
-        ${items.includes(REST_LISTS) && s.loggedIn && html`<${RestLists} s=${s} />`}
+        ${items.includes(REST_LISTS) && s.notion.linked && html`<${RestLists} s=${s} />`}
         ${items.includes(REST_SENSORS) && html`<div class="sensors">${sensors.map((sensor) => html`
           <div><div class="headline-medium">${statusText(sensor, s.states[sensor.applianceId])}</div>
             ${/* The room tells apart sensors with the same name. */ ''}

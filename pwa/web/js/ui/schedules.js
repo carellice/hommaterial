@@ -1,4 +1,4 @@
-// Actions carried out at a time, and the timers of what is not a device of Alexa.
+// Actions carried out at a time, and the timers of what is not a device.
 import { html, useState } from '../lib.js';
 import { Icon, IconButton, Switch, Dialog, FullDialog, Card, Setting, Field } from './common.js';
 import * as store from '../store.js';

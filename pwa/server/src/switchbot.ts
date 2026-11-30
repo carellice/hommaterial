@@ -1,10 +1,13 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { str } from '../../shared/i18n.js'
+import { COLOR_CHOICES, WHITE_CHOICES, emptyState } from '../../shared/model.js'
 import { getSecret, setSecret } from './db.ts'
+import type { Command, Device, DeviceState, Provider } from './devices.ts'
 import { HttpError, request } from './errors.ts'
 
-// The official SwitchBot API (SwitchBot.kt), used only for the infrared remotes, which Alexa
-// barely knows. The token and the secret come from the SwitchBot app and stay on the server.
+// The official SwitchBot API: the infrared remotes, and the devices of the account (plugs, lamps,
+// sensors) as a provider of devices.ts. The token and the secret come from the SwitchBot app and
+// stay on the server.
 
 const HOST = 'https://api.switch-bot.com/v1.1'
 const SUCCESS = 100
@@ -71,4 +74,82 @@ export function send(remote: Remote, command: string, parameter = 'default', cus
     parameter,
     commandType: custom ? 'customize' : 'command',
   })
+}
+
+// --- the devices of the account, as a provider ---------------------------------------------------
+
+/** The SwitchBot device types the app knows, by what they can do. */
+const PLUGS = ['Plug', 'Plug Mini (US)', 'Plug Mini (JP)', 'Plug Mini (EU)', 'Relay Switch 1', 'Relay Switch 1PM', 'Bot']
+const COLOR_LAMPS = ['Color Bulb', 'Strip Light', 'Strip Light 3', 'Floor Lamp']
+const WHITE_LAMPS = ['Ceiling Light', 'Ceiling Light Pro', 'Color Bulb', 'Floor Lamp']
+const SENSORS = ['Meter', 'MeterPlus', 'Meter Pro', 'Meter Pro(CO2)', 'WoIOSensor', 'Hub 2', 'Hub 3']
+
+// The shades of white of the app as color temperatures, in kelvin.
+const KELVIN: Record<string, number> = { warm_white: 2700, soft_white: 3000, white: 4000, daylight_white: 5500, cool_white: 6500 }
+
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(':')
+
+/** A device of the list SwitchBot gives as the app shows it; null for one it cannot drive. */
+export function toDevice(it: { deviceId: string; deviceName?: string; deviceType?: string }): Device | null {
+  const type = it.deviceType ?? ''
+  const lamp = COLOR_LAMPS.includes(type) || WHITE_LAMPS.includes(type)
+  const sensor = SENSORS.includes(type)
+  if (!lamp && !sensor && !PLUGS.includes(type)) return null
+  return {
+    applianceId: it.deviceId,
+    entityId: it.deviceId,
+    name: it.deviceName || type,
+    category: lamp ? 'LIGHT' : sensor ? 'TEMPERATURE_SENSOR' : type === 'Bot' ? 'SWITCH' : 'SMARTPLUG',
+    room: null,
+    hasPower: !sensor,
+    hasBrightness: lamp,
+    isSensor: sensor,
+    hasColor: COLOR_LAMPS.includes(type),
+    hasColorTemperature: WHITE_LAMPS.includes(type),
+  }
+}
+
+/** The state of a device from what SwitchBot says of it. */
+export function toState(body: Record<string, any>): DeviceState {
+  const state: DeviceState = emptyState()
+  if (body.power != null) state.power = body.power === 'on'
+  if (Number.isFinite(body.brightness)) state.brightness = body.brightness
+  if (Number.isFinite(body.temperature)) state.temperature = body.temperature
+  if (Number.isFinite(body.humidity)) state.humidity = Math.trunc(body.humidity)
+  if (typeof body.color === 'string') state.colorName = COLOR_CHOICES.find((c) => rgbOf(c.rgb) === body.color)?.alexaName ?? null
+  if (body.onlineStatus === 'offline') state.reachable = false
+  return state
+}
+
+export const provider: Provider = {
+  id: 'switchbot',
+  linked: connected,
+  async devices() {
+    const body = await call('GET', '/devices')
+    return (body.deviceList || []).map(toDevice).filter((d: Device | null) => d != null)
+  },
+  async states(ids) {
+    const out: Record<string, DeviceState> = {}
+    await Promise.all(ids.map(async (id) => {
+      try {
+        out[id] = toState(await call('GET', `/devices/${id}/status`))
+      } catch {
+        out[id] = { ...emptyState(), reachable: false }
+      }
+    }))
+    return out
+  },
+  async control(id, command: Command) {
+    const send = (name: string, parameter: unknown = 'default') =>
+      call('POST', `/devices/${id}/commands`, { command: name, parameter, commandType: 'command' })
+    switch (command.action) {
+      case 'power': return void await send(command.on ? 'turnOn' : 'turnOff')
+      case 'brightness': return void await send('setBrightness', Math.max(1, command.brightness))
+      case 'color': {
+        if (command.white) return void await send('setColorTemperature', KELVIN[command.color] ?? 4000)
+        const choice = COLOR_CHOICES.find((c) => c.alexaName === command.color) ?? WHITE_CHOICES[2]
+        return void await send('setColor', rgbOf(choice.rgb))
+      }
+    }
+  },
 }

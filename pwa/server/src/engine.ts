@@ -1,12 +1,12 @@
 import { str, clock, degrees } from '../../shared/i18n.js'
-import { ACTION_ALEXA, ACTION_MACRO, ACTION_POWER, ACTION_REMOTE, ACTION_WAIT, holds, cleared, nextTime } from '../../shared/model.js'
+import { ACTION_MACRO, ACTION_POWER, ACTION_REMOTE, ACTION_WAIT, holds, cleared, nextTime } from '../../shared/model.js'
 import { userIds } from './accounts.ts'
-import * as alexa from './alexa.ts'
+import * as devices from './devices.ts'
 import * as assistant from './assistant.ts'
 import * as football from './football.ts'
-import { type Device, type DeviceState, emptyState } from './alexa.ts'
-import { currentUserId, edit, get, getSecret, record, setSecret, withUser } from './db.ts'
-import { HttpError, NotLoggedInError, OfflineError } from './errors.ts'
+import { type Device, type DeviceState, emptyState } from './devices.ts'
+import { currentUserId, edit, forgetAlexa, get, getSecret, record, setSecret, withUser } from './db.ts'
+import { HttpError, OfflineError } from './errors.ts'
 import * as lgtv from './lgtv.ts'
 import { send as push } from './push.ts'
 import * as switchBot from './switchbot.ts'
@@ -32,7 +32,7 @@ type Action = { type: string; target: string; value: string; custom?: boolean }
 type Schedule = { id: string; action: Action; label: string; at: number; hour: number; minute: number; days: number[]; enabled: boolean }
 type Automation = { id: string; device: string; trigger: string; threshold: number; action: Action; title: string; label: string; enabled: boolean }
 type Macro = { id: string; name: string; condition: string | null; steps: Action[]; otherwise: Action[]; phrases?: string[] }
-export type Outcome = { ok: boolean; message: string; noConnection?: boolean; loginExpired?: boolean }
+export type Outcome = { ok: boolean; message: string; noConnection?: boolean }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const withTimeout = <T>(promise: Promise<T>, ms: number) =>
@@ -82,13 +82,13 @@ export function received(states: Record<string, DeviceState>, now = Date.now()) 
   edit({ states: { ...get<Record<string, DeviceState>>('states'), ...states }, updatedAt: now })
 }
 
-/** Notes a device as switched, as Alexa was told, without waiting for the next reading. */
+/** Notes a device as switched, as it was told, without waiting for the next reading. */
 export function noteSwitched(applianceId: string, on: boolean) {
   const states = get<Record<string, DeviceState>>('states')
   edit({ states: { ...states, [applianceId]: { ...(states[applianceId] ?? emptyState()), power: on, reachable: true } } })
 }
 
-/** Notes [change] on the state of a device that Alexa just took. */
+/** Notes [change] on the state of a device that just took it. */
 export function noteState(applianceId: string, change: Partial<DeviceState>) {
   const states = get<Record<string, DeviceState>>('states')
   edit({ states: { ...states, [applianceId]: { ...(states[applianceId] ?? emptyState()), ...change, reachable: true } } })
@@ -100,13 +100,13 @@ export async function refresh(showHidden = false) {
   const queryable = (list: Device[]) => list.filter((d) => showHidden || !hidden.has(d.applianceId)).map((d) => d.applianceId)
   // States of the already known devices are fetched alongside the device list.
   const known = queryable(get<Device[]>('devices'))
-  const early = known.length ? alexa.states(known) : null
+  const early = known.length ? devices.states(known) : null
   early?.catch(() => {})
-  const devices = await alexa.devices()
-  edit({ devices })
+  const list = await devices.devices(get<Device[]>('devices'))
+  edit({ devices: list })
   const states = { ...(early ? await early : {}) }
-  const missing = queryable(devices).filter((id) => !(id in states))
-  if (missing.length) Object.assign(states, await alexa.states(missing))
+  const missing = queryable(list).filter((id) => !(id in states))
+  if (missing.length) Object.assign(states, await devices.states(missing))
   received(states)
 }
 
@@ -118,7 +118,7 @@ export async function poll(ids: string[] | null = null) {
   const wanted = ids ?? all.filter((id) => !hidden.has(id))
   const list = [...new Set([...wanted, ...watched])].filter((id) => all.includes(id))
   if (!list.length) return
-  received(await alexa.states(list))
+  received(await devices.states(list))
 }
 
 /** How a command sent by the server on its own ended, with the sentence to show for it. */
@@ -126,7 +126,6 @@ async function attempt(block: () => Promise<Outcome>): Promise<Outcome> {
   try {
     return await block()
   } catch (e) {
-    if (e instanceof NotLoggedInError) return { ok: false, message: str('login_expired'), loginExpired: true }
     if (e instanceof OfflineError) return { ok: false, message: str('no_connection'), noConnection: true }
     return { ok: false, message: (e as Error).message || str('something_wrong') }
   }
@@ -143,7 +142,7 @@ export function cancelTimer(applianceId: string) {
 export async function switchDevice(target: Device, on: boolean) {
   // A device switched off by hand no longer needs its timer.
   if (!on) cancelTimer(target.applianceId)
-  await alexa.setPower(target, on)
+  await devices.setPower(target, on)
   noteSwitched(target.applianceId, on)
 }
 
@@ -186,7 +185,7 @@ async function pressRemote(remoteId: string, command: string, custom = false): P
 
 /**
  * Runs the actions of a custom device, one after the other, and stops at the first that fails.
- * The device it depends on is asked to Alexa first: what was read before may be old.
+ * The device it depends on is asked first: what was read before may be old.
  */
 export async function runMacro(macroId: string): Promise<Outcome> {
   const macro = get<Macro[]>('macros').find((m) => m.id === macroId)
@@ -200,7 +199,7 @@ export async function runMacro(macroId: string): Promise<Outcome> {
     let actions = macro.steps
     if (macro.condition) {
       const watched = need(macro.condition)
-      const st = (await alexa.states([watched.applianceId]))[watched.applianceId]
+      const st = (await devices.states([watched.applianceId]))[watched.applianceId]
       if (!st?.reachable || st.power == null) throw new HttpError(409, str('quick_unknown_state', watched.name))
       actions = st.power ? macro.steps : macro.otherwise
     }
@@ -213,8 +212,6 @@ export async function runMacro(macroId: string): Promise<Outcome> {
         const target = remote(action.target)
         if (!target) throw new HttpError(404, str('macro_gone'))
         await sendRemote(target, action.value, 'default', action.custom === true)
-      } else if (action.type === ACTION_ALEXA) {
-        await alexa.say(action.target, action.value)
       }
     }
     return { ok: true, message: str('macro_done', macro.name) }
@@ -454,7 +451,6 @@ export function polled() {
 
 function step(userId: number) {
   remindTeam(userId).catch((e) => console.warn(`Promemoria della partita non riuscito (account ${userId}):`, (e as Error).message))
-  if (!alexa.isLoggedIn()) return
   tick()
   const every = watchEvery()
   const now = Date.now()
@@ -462,11 +458,12 @@ function step(userId: number) {
   polling.add(userId)
   lastPoll.set(userId, now)
   poll().catch((e) => {
-    if (!(e instanceof OfflineError) && !(e instanceof NotLoggedInError)) console.warn(`Lettura degli stati non riuscita (account ${userId}):`, (e as Error).message)
+    if (!(e instanceof OfflineError)) console.warn(`Lettura degli stati non riuscita (account ${userId}):`, (e as Error).message)
   }).finally(() => polling.delete(userId))
 }
 
 export function start() {
+  for (const id of userIds()) withUser(id, forgetAlexa)
   const run = () => {
     for (const id of userIds()) {
       try {

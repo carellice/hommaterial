@@ -348,7 +348,6 @@ const SCHEMA_AGENT = {
   type: 'object',
   properties: {
     reply: { type: 'string' },
-    alexa: { type: 'boolean' },
     actions: {
       type: 'array',
       items: {
@@ -379,7 +378,7 @@ ${catalog.describe(true)}${context.trim() ? `\n${context.trim()}` : ''}`.trim()
 
 /** Kept word for word the same as AGENT_RULES in Assistant.kt. */
 const AGENT_RULES = `You are the assistant of a smart home app. Answer in {language}. Now it is {now}.
-Return JSON {"reply": text for the user, "alexa": boolean, "actions": [...]}. Actions, by the ids below:
+Return JSON {"reply": text for the user, "actions": [...]}. Actions, by the ids below:
 - {"do":"power","target":id,"on":true|false}: switch a device (d...), a group (g...) or a remote (r...) on or off.
 - {"do":"run","target":id}: run a custom device (m...).
 - {"do":"later","target":id,"on":true|false,"minutes":n}: the same, in n minutes from now ("tra 20 minuti", "alle 23").
@@ -398,8 +397,8 @@ A list may be said loosely (no dashes or spaces, singular for plural, another wo
 Questions about the home (what is on, temperatures, how a sensor went, the agenda, what is in a list) are answered
 in the reply from the data below, with no actions. A brief of the day: greet, then what is on, the temperatures,
 the events of today and tomorrow, the timers; six sentences at most. A note given below is summed up in a few sentences.
-Set "alexa" true, with no actions and an empty reply, only when the request is about nothing of this app
-(weather, music, news, general knowledge, Alexa routines): it is then passed to Alexa.
+What is about nothing of this app (general knowledge, advice, conversation, a question of any kind) is answered
+by you in the reply, in a few sentences, with no actions. For what you cannot know (the weather now, today's news), say so briefly.
 The reply is read aloud: short plain sentences, no lists, no markdown, never the ids. When acting, say briefly what you do.
 Use only what is listed; when something asked for is not there, say so and do nothing about it.`
 
@@ -477,7 +476,7 @@ export function parseAgent(answer: any, catalog: Catalog) {
       }
     }
   }
-  return { reply: String(answer?.reply ?? '').trim(), alexa: answer?.alexa === true && !actions.length, actions }
+  return { reply: String(answer?.reply ?? '').trim(), actions }
 }
 
 export const agent = (system: string, request: string) => askJson(account(), [['system', system], ['user', request]], SCHEMA_AGENT, 1200, 0.2)

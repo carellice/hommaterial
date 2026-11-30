@@ -60,7 +60,7 @@ import app.hommaterial.R
 import app.hommaterial.str
 
 /**
- * The pages of the app the bottom bar moves between: the home, the lists of Alexa, the calendar
+ * The pages of the app the bottom bar moves between: the home, the lists, the calendar
  * ([TAB_CALENDAR]) and, once some are chosen, the notes of Notion ([TAB_NOTES]) and the music of the
  * phone ([TAB_MUSIC]).
  */

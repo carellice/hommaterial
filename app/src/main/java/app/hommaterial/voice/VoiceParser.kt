@@ -58,7 +58,7 @@ private fun score(said: List<String>, name: List<String>, room: List<String>): D
     return named.toDouble() / name.size * explained / said.size
 }
 
-/** What a sentence asks of what Alexa does not know: a custom device to run, a remote or group to switch. */
+/** What a sentence asks of what is not a device: a custom device to run, a remote or group to switch. */
 sealed interface ExtraCommand {
     data class Run(val macroId: String) : ExtraCommand
 

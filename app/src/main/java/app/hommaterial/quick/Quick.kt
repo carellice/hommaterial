@@ -6,18 +6,16 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.glance.appwidget.updateAll
 import app.hommaterial.R
-import app.hommaterial.data.ACTION_ALEXA
 import app.hommaterial.data.ACTION_POWER
 import app.hommaterial.data.ACTION_REMOTE
 import app.hommaterial.data.ACTION_WAIT
-import app.hommaterial.data.Alexa
+import app.hommaterial.data.Clients
 import app.hommaterial.data.Cache
 import app.hommaterial.data.Device
 import app.hommaterial.data.DeviceState
 import app.hommaterial.data.History
 import app.hommaterial.data.LG_PREFIX
 import app.hommaterial.data.LgTvs
-import app.hommaterial.data.NotLoggedInException
 import app.hommaterial.data.ServerSync
 import app.hommaterial.data.SwitchBot
 import app.hommaterial.str
@@ -42,7 +40,6 @@ class Outcome(
     val ok: Boolean,
     val message: String,
     val noConnection: Boolean = false,
-    val loginExpired: Boolean = false,
 )
 
 /** Commands for the surfaces that live outside the app: shortcuts, quick settings tile, widget. */
@@ -64,28 +61,28 @@ object Quick {
     /** Presses a key of a remote, one of those the user added by name when [custom]. */
     suspend fun pressRemote(context: Context, remoteId: String, command: String, custom: Boolean): Outcome {
         val known = remoteId.startsWith(LG_PREFIX) && LgTvs(context).all().any { it.id == remoteId } ||
-            SwitchBot(context, Alexa.get(context).http).remotes().any { it.id == remoteId }
+            SwitchBot(context, Clients.get(context).http).remotes().any { it.id == remoteId }
         if (!known) return Outcome(false, str(R.string.quick_not_found))
         return attempt { Outcome(true, press(context, remoteId, command, custom)) }
     }
 
     /** Presses a key of the remote [remoteId], of SwitchBot or an LG TV, and returns its name. */
     private suspend fun press(context: Context, remoteId: String, command: String, custom: Boolean): String {
-        val alexa = Alexa.get(context)
+        val clients = Clients.get(context)
         if (remoteId.startsWith(LG_PREFIX)) {
             val tv = LgTvs(context).all().find { it.id == remoteId } ?: throw Exception(str(R.string.macro_gone))
-            alexa.lgTv.send(tv, command)
+            clients.lgTv.send(tv, command)
             return tv.name
         }
-        val switchBot = SwitchBot(context, alexa.http)
+        val switchBot = SwitchBot(context, clients.http)
         val remote = switchBot.remotes().find { it.id == remoteId } ?: throw Exception(str(R.string.macro_gone))
         switchBot.send(remote, command, custom = custom)
         return remote.name
     }
 
-    /** Inverts the power of a device, asking Alexa for its real state first. */
+    /** Inverts the power of a device, asking for its real state first. */
     suspend fun toggle(context: Context, applianceId: String): Outcome = command(context, applianceId) { device ->
-        val state = Alexa.get(context).api.states(listOf(device))[applianceId]
+        val state = Clients.get(context).api.states(listOf(device))[applianceId]
         if (state == null || !state.reachable) throw Exception(str(R.string.device_unreachable, device.name))
         // Without a reported state a toggle would be a guess.
         val on = state.power ?: throw Exception(str(R.string.quick_unknown_state, device.name))
@@ -105,7 +102,7 @@ object Quick {
             ?: return Outcome(false, str(R.string.quick_not_found))
         return attempt {
             val on = target(device)
-            Alexa.get(context).api.setPower(device, on)
+            Clients.get(context).api.setPower(device, on)
             val known = cache.states()
             val state = (known[applianceId] ?: DeviceState()).copy(power = on, reachable = true)
             cache.putStates(known + (applianceId to state))
@@ -115,8 +112,8 @@ object Quick {
     }
 
     /**
-     * Switches a whole group to [power], or without it off if any of its devices is on, according
-     * to Alexa, and on otherwise.
+     * Switches a whole group to [power], or without it off if any of its devices is on, as read
+     * now, and on otherwise.
      */
     suspend fun toggleGroup(context: Context, groupId: String, power: Boolean? = null): Outcome {
         val cache = Cache(context)
@@ -127,7 +124,7 @@ object Quick {
         }
         if (group == null || devices.isEmpty()) return Outcome(false, str(R.string.quick_group_not_found))
         return attempt {
-            val api = Alexa.get(context).api
+            val api = Clients.get(context).api
             val fresh = api.states(devices)
             val on = power ?: devices.none { fresh[it.applianceId]?.power == true }
             val switched = HashMap<String, DeviceState>()
@@ -138,8 +135,6 @@ object Quick {
                     api.setPower(device, on)
                     switched[device.applianceId] = (fresh[device.applianceId] ?: DeviceState()).copy(power = on)
                 } catch (e: IOException) {
-                    throw e
-                } catch (e: NotLoggedInException) {
                     throw e
                 } catch (e: Exception) {
                     refused = e
@@ -154,7 +149,7 @@ object Quick {
 
     /**
      * Runs the actions of a custom device, one after the other, and stops at the first that fails.
-     * The device it depends on is asked to Alexa first: what the phone remembers may be old.
+     * The device it depends on is asked first: what the phone remembers may be old.
      */
     suspend fun runMacro(context: Context, macroId: String): Outcome {
         val cache = Cache(context)
@@ -162,10 +157,10 @@ object Quick {
         val devices = cache.devices()
         fun device(id: String) = devices.find { it.applianceId == id } ?: throw Exception(str(R.string.macro_gone))
         val outcome = attempt {
-            val alexa = Alexa.get(context)
+            val api = Clients.get(context).api
             val actions = if (macro.condition == null) macro.steps else {
                 val watched = device(macro.condition)
-                val on = alexa.api.states(listOf(watched))[watched.applianceId]?.takeIf { it.reachable }?.power
+                val on = api.states(listOf(watched))[watched.applianceId]?.takeIf { it.reachable }?.power
                     ?: throw Exception(str(R.string.quick_unknown_state, watched.name))
                 if (on) macro.steps else macro.otherwise
             }
@@ -177,13 +172,12 @@ object Quick {
                         val on = action.value == "on"
                         // A device switched off no longer needs its timer.
                         if (!on) Timers.cancel(context, target.applianceId)
-                        alexa.api.setPower(target, on)
+                        api.setPower(target, on)
                         val known = cache.states()
                         val state = (known[target.applianceId] ?: DeviceState()).copy(power = on, reachable = true)
                         cache.putStates(known + (target.applianceId to state))
                     }
                     ACTION_REMOTE -> press(context, action.target, action.value, action.custom)
-                    ACTION_ALEXA -> alexa.api.say(action.target, action.value)
                 }
             }
             Outcome(true, str(R.string.macro_done, macro.name))
@@ -192,7 +186,7 @@ object Quick {
         refresh(context)
         if (outcome.ok) return outcome
         val message = str(R.string.macro_failed, macro.name, outcome.message)
-        return Outcome(false, message, outcome.noConnection, outcome.loginExpired)
+        return Outcome(false, message, outcome.noConnection)
     }
 
     private suspend fun attempt(block: suspend () -> Outcome): Outcome =
@@ -200,8 +194,6 @@ object Quick {
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: NotLoggedInException) {
-            Outcome(false, str(R.string.login_expired_open_app), loginExpired = true)
         } catch (e: IOException) {
             Outcome(false, str(R.string.no_connection), noConnection = true)
         } catch (e: Exception) {
@@ -238,7 +230,7 @@ object Quick {
         }
         if (devices.isEmpty()) return
         val fresh = try {
-            Alexa.get(context).api.states(devices)
+            Clients.get(context).api.states(devices)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

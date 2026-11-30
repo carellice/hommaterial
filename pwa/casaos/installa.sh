@@ -198,7 +198,7 @@ if [ "$UPDATE" = 0 ]; then
   TZ="$REPLY"
 
   echo
-  info "Ogni persona della famiglia crea il suo account, con il suo accesso ad Amazon."
+  info "Ogni persona della famiglia crea il suo account, con i suoi servizi collegati."
   info "Per crearlo serve un codice famiglia: chi non lo conosce non può entrare."
   default_invite="${INVITE_CODE:-$(tr -dc 'a-z0-9' </dev/urandom 2>/dev/null | head -c 8 || echo casa1234)}"
   while true; do
@@ -340,11 +340,11 @@ x-casaos:
     en_us: "Hommaterial"
     it_it: "Hommaterial"
   tagline:
-    en_us: "Control your Alexa smart home, no frills."
-    it_it: "Comanda la tua smart home Alexa, senza fronzoli."
+    en_us: "Control your smart home, self-hosted and private."
+    it_it: "Comanda la tua smart home, sul tuo server e senza cedere i tuoi dati."
   description:
-    en_us: "Unofficial app to control Alexa devices, SwitchBot remotes and LG TVs, with timers, schedules, automations and alerts the server runs even with the app closed."
-    it_it: "App non ufficiale per comandare i dispositivi Alexa, i telecomandi SwitchBot e i TV LG, con timer, azioni programmate, automazioni e avvisi che il server esegue anche ad app chiusa."
+    en_us: "Open-source, self-hosted app to control your SwitchBot devices and remotes and LG TVs, with timers, schedules, automations and alerts the server runs even with the app closed."
+    it_it: "App open source sul tuo server per comandare dispositivi e telecomandi SwitchBot e i TV LG, con timer, azioni programmate, automazioni e avvisi che il server esegue anche ad app chiusa."
   port_map: "$PORT"
   scheme: http
   index: /
@@ -472,8 +472,7 @@ fi
 info "${B}Crea il tuo account:${R} apri Hommaterial, tocca \"Creane uno\" e usa il codice famiglia:"
 info "  ${B}${INVITE_CODE:-}${R}"
 info "Ogni persona della famiglia può crearne uno: i dati di ognuno restano separati."
-info "Poi accedi ad Amazon come nell'app Android: la pagina di Amazon si apre in una scheda,"
-info "e l'indirizzo finale (quello con \"maplanding\") va incollato in Hommaterial."
+info "Poi collega i tuoi servizi da Impostazioni (per esempio SwitchBot, con token e chiave segreta)."
 echo
 info "${B}TV LG:${R} il server li cerca nella sua rete. Accendi il TV e aggiungilo da"
 info "Impostazioni → TV LG: sullo schermo del TV accetta la richiesta."

@@ -48,15 +48,12 @@ private val FEATURES = listOf(
 )
 
 private val WARNINGS = listOf(
-    R.string.warning_1_title to R.string.warning_1_text,
     R.string.warning_2_title to R.string.warning_2_text,
-    R.string.warning_3_title to R.string.warning_3_text,
-    R.string.warning_4_title to R.string.warning_4_text,
     R.string.warning_5_title to R.string.warning_5_text,
     R.string.warning_6_title to R.string.warning_6_text,
 )
 
-/** Shown once, before the sign-in: what the app is for and what using it implies. */
+/** Shown once, at the first start: what the app is for and what using it implies. */
 @Composable
 fun OnboardingScreen(onAccept: () -> Unit) {
     var accepted by rememberSaveable { mutableStateOf(false) }

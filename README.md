@@ -4,7 +4,7 @@
 
 <h1 align="center">Hommaterial</h1>
 
-<p align="center"><b>Comanda la tua smart home Alexa, senza fronzoli.</b></p>
+<p align="center"><b>Comanda la tua smart home, sul tuo server e senza cedere i tuoi dati.</b></p>
 
 <p align="center">Android · Server di casa (CasaOS) · Gratuita · Open source</p>
 
@@ -23,42 +23,32 @@ Per pubblicare una nuova versione da questo PC usa `release.bat`: [guida al rila
 
 <p align="center">🎬 Il video di presentazione, con l'audio: <a href="docs/video/hommaterial-promo.mp4"><b>orizzontale 16:9</b></a> · <a href="docs/video/hommaterial-promo-verticale.mp4"><b>verticale 9:16</b></a></p>
 
-Un'app Android nativa, veloce e minimale per comandare i dispositivi smart home
-collegati al proprio account Alexa.
+Un'app Android nativa, veloce e minimale, open source e attenta alla privacy.
+La domotica passa dal **server di casa** che installi tu (per esempio su CasaOS):
+lì colleghi i servizi dei tuoi dispositivi (oggi SwitchBot; poi Meross, Tuya /
+Smart Life e altri) e l'app comanda tutto attraverso di lui. Niente Alexa,
+niente account Amazon. Senza server l'app funziona lo stesso per liste,
+note, calendario, meteo, musica e assistente.
 
 ---
 
 # ⚠️ ATTENZIONE ⚠️
 
-# APP NON UFFICIALE
-
-# NON AFFILIATA AD AMAZON
-
 # USO A PROPRIO RISCHIO
 
 > ## Leggi prima di installare
 >
-> - **Hommaterial non è un prodotto Amazon.** Non è affiliata, sponsorizzata,
->   approvata né supportata in alcun modo da Amazon.com, Inc. o dalle sue
->   società collegate. "Amazon", "Alexa" ed "Echo" sono marchi di Amazon.com,
->   Inc. o delle sue affiliate, citati qui solo per descrivere con cosa l'app
->   è compatibile.
-> - **Usa API non ufficiali e non documentate.** L'app comunica con i server
->   di Amazon presentandosi come l'app Alexa ufficiale. Questo con ogni
->   probabilità **viola le condizioni d'uso di Amazon**.
-> - **Il tuo account è a rischio.** Amazon può limitare, sospendere o chiudere
->   gli account che usano client non autorizzati. Può anche cambiare le sue API
->   in qualsiasi momento e l'app può **smettere di funzionare senza preavviso**.
-> - **L'app gestisce l'accesso al tuo account Amazon.** Il login avviene sulla
->   pagina di Amazon mostrata dentro l'app; sul telefono resta salvato un token
->   che dà accesso al tuo account Alexa. Installa solo build che hai compilato
->   tu o di cui ti fidi, e **non installare mai versioni modificate da
->   sconosciuti**.
+> - **Alcuni servizi usano API non ufficiali.** Per certi produttori il server
+>   usa API che non documentano: possono cambiare in qualsiasi momento e
+>   l'integrazione può **smettere di funzionare senza preavviso**.
+> - **Il server di casa conserva chiavi e token dei servizi collegati.**
+>   Proteggilo come proteggi la casa: raggiungibile solo dalla tua rete o da
+>   Tailscale. Installa solo build che hai compilato tu o di cui ti fidi.
 > - **Comanda dispositivi reali.** Prese, stufe, climatizzatori: un errore
 >   dell'app o un tocco sbagliato accende o spegne cose vere in casa tua.
 > - **Nessuna garanzia.** Il software è fornito "così com'è", senza garanzie
 >   di alcun tipo. Gli autori non rispondono di danni, perdite di dati, blocchi
->   dell'account o qualsiasi altra conseguenza derivante dal suo uso.
+>   o qualsiasi altra conseguenza derivante dal suo uso.
 >
 > ## Se non accetti tutto questo, non usare l'app.
 
@@ -66,7 +56,8 @@ collegati al proprio account Alexa.
 
 ## Cosa fa
 
-- Mostra i dispositivi raggruppati per stanza, come configurati in Alexa.
+- Mostra i dispositivi dei servizi collegati al server di casa, raggruppati
+  per stanza.
 - Un tocco accende o spegne.
 - Nell'angolo di ogni riquadro un simbolo dice come risponde: se un tocco
   accende e spegne, esegue delle azioni o apre il pannello, e se tenendolo
@@ -100,12 +91,12 @@ collegati al proprio account Alexa.
 - Lo stesso widget si può mettere anche sulla schermata di blocco, dove
   Android lo consente: Android 16 QPR2 e successivi, e i tablet con l'hub
   dei widget.
-- Altri due widget: una lista di cose da fare (di Alexa o di Notion), dove un
+- Altri due widget: una lista di cose da fare di Notion, dove un
   tocco spunta una voce e il nome passa alla lista successiva, e l'agenda dei
   prossimi giorni dai calendari mostrati nell'app.
 - Liste e note da Notion: nelle Impostazioni, in **Notion**, si collega
   un'integrazione e si scelgono pagine e database. Le liste scelte compaiono
-  accanto a quelle di Alexa; le note hanno una quarta pagina nella barra in
+  nella pagina **Liste**; le note hanno una quarta pagina nella barra in
   basso.
 - Nelle pagine delle liste, del calendario e delle note, l'icona in alto a
   destra le legge di nuovo subito.
@@ -123,7 +114,7 @@ collegati al proprio account Alexa.
   un'app del telefono la apre: «apri telefono», «apri impostazioni», «apri
   WhatsApp». Il nome va detto per intero; se è solo una parte, vale quando
   corrisponde a una sola app («apri maps» apre Google Maps). Senza un'app
-  riconosciuta la frase prosegue come sempre (assistente AI o Alexa).
+  riconosciuta la frase prosegue come sempre (assistente AI).
 - Su Android, a voce o nella chat, «cerca su internet chi ha vinto Sanremo»
   cerca sul web con [Tavily](https://tavily.com) e mostra una risposta breve,
   letta come le altre, con le pagine trovate da aprire. Serve una chiave
@@ -191,10 +182,10 @@ collegati al proprio account Alexa.
   riquadri, timer e avvisi attivi, e il backup su file delle proprie scelte.
   Prima di importare un backup si scelgono le categorie da ripristinare:
   per esempio gruppi e dispositivi personalizzati senza cambiare i preferiti.
-  Le categorie escluse conservano i dati locali; i dispositivi Alexa arrivano
-  dall’account Amazon, non dal backup.
+  Le categorie escluse conservano i dati locali; i dispositivi arrivano dai
+  servizi collegati al server, non dal backup.
 - Le stanze si possono riorganizzare dentro l'app, creandone quante se ne
-  vuole e scegliendo i dispositivi di ognuna, senza cambiare niente in Alexa.
+  vuole e scegliendo i dispositivi di ognuna, senza cambiare niente nei servizi.
 - I gruppi accendono o spengono insieme più dispositivi di stanze diverse.
   Tenendo premuto un gruppo si apre il suo pannello: i dispositivi si
   comandano uno per uno e il timer, che spegne o accende, vale per tutto il
@@ -225,7 +216,8 @@ collegati al proprio account Alexa.
   all'importazione chiede se ripristinarla.
 
 - Collegando l'account SwitchBot dalle Impostazioni compaiono i telecomandi a
-  infrarossi creati sull'hub: TV (accensione, volume, canali), condizionatore
+  infrarossi creati sull'hub e, con il server di casa, anche prese, lampade,
+  Bot e sensori di temperatura dell'account. Telecomandi: TV (accensione, volume, canali), condizionatore
   (temperatura, modalità, ventola) e i tasti dei telecomandi fai da te, da
   aggiungere scrivendone il nome com'è nell'app SwitchBot. Passano dall'API
   ufficiale di SwitchBot, con il token e la chiave segreta presi dalla sua
@@ -253,9 +245,6 @@ collegati al proprio account Alexa.
   collegamento chiede a parole cosa sono le cose dai nomi poco chiari; le
   risposte, che aiutano a riconoscere i soprannomi, si correggono in «Cosa sa
   l'assistente».
-- In **Impostazioni → Comandi vocali**, spegnendo «Passa ad Alexa quello che
-  l'assistente non sa», l'assistente vocale non parla più con Alexa: a tutto
-  risponde l'assistente AI configurato.
 - All'assistente, a voce o scrivendo, si chiede anche cosa c'è in una lista:
   «cosa c'è nella to do list?», «cosa devo comprare?». Il nome non deve essere
   esatto: trattini, spazi o accenti mancanti vanno bene, e vale anche per
@@ -281,10 +270,8 @@ collegati al proprio account Alexa.
   una temperatura o un'umidità, oppure quando un dispositivo si accende o si
   spegne, l'app accende o spegne un dispositivo, esegue un dispositivo
   personalizzato o preme un tasto di un telecomando.
-- Dal menu, **Liste** apre le liste di Alexa, le stesse dell'app Alexa e degli
-  Echo: cose da fare, spesa e quelle create da te. Si aggiungono voci, si
-  spuntano e si cancellano. Passano da un'API di Amazon non ufficiale, che può
-  cambiare o smettere di funzionare senza preavviso.
+- **Liste** apre le liste di Notion scelte nelle Impostazioni: si aggiungono
+  voci, si spuntano e si cancellano.
 - Dal menu si impostano le azioni programmate: accendere o spegnere un
   dispositivo, eseguire un dispositivo personalizzato o premere un tasto di
   un telecomando a una certa ora, una volta sola o nei giorni scelti, oppure
@@ -293,19 +280,10 @@ collegati al proprio account Alexa.
 Non fa altro, di proposito: niente routine, niente musica. La voce la
 trascrive il riconoscimento vocale del telefono, non l'app.
 
-Anche le azioni programmate le fa scattare il telefono, come i timer: all'ora
-stabilita deve essere acceso e connesso, e senza rete riprova per dieci minuti.
-
-Il timer di spegnimento lo fa scattare il telefono: all'ora stabilita deve
-essere acceso e connesso. Una notifica dice com'è andata: dispositivo spento,
-oppure timer non riuscito. Se non c'è rete riprova per dieci minuti prima di
-rinunciare.
-
-Le automazioni seguono gli stessi tempi degli avvisi di temperatura: scattano
-quando il telefono legge lo stato, non nell'istante in cui cambia.
-
-Gli avvisi di temperatura li controlla il telefono, circa ogni 15 minuti e
-più di rado quando è fermo da un po': non sono un allarme in tempo reale.
+Timer, azioni programmate, automazioni e avvisi dei dispositivi li esegue il
+server di casa, 24 ore su 24, e una notifica dice com'è andata. Le automazioni
+e gli avvisi scattano quando il server legge lo stato, non nell'istante in cui
+cambia: non sono un allarme in tempo reale.
 
 ## Versione web, sul server di casa
 
@@ -317,19 +295,19 @@ qualsiasi telefono, iPhone compreso:
 curl -fsSL https://raw.githubusercontent.com/carellice/hommaterial/main/pwa/casaos/installa.sh | sudo bash
 ```
 
-Il server parla con Amazon, SwitchBot, Cloudflare e i TV LG al posto del browser, esegue timer,
+Il server parla con SwitchBot, Cloudflare, Notion e i TV LG al posto del browser, esegue timer,
 azioni programmate, automazioni e avvisi anche ad app chiusa con notifiche push, raccoglie lo
 storico dei sensori e ha un account per ogni persona della famiglia. Si aggiorna da solo ogni
-notte. Anche l'app Android può usarlo, da **Impostazioni → Server di casa**: stessi dati
-nell'app e nel browser. Le istruzioni sono in [`pwa/README.md`](pwa/README.md).
+notte. L'app Android lo collega da **Impostazioni → Server di casa**, ed è
+obbligatorio per la domotica: stessi dati nell'app e nel browser. Le istruzioni sono in [`pwa/README.md`](pwa/README.md).
 
 ## Limiti noti
 
 - L'interfaccia è in italiano e in inglese e segue la lingua del telefono; con
   le altre lingue è in inglese.
-- È stata provata solo con un account **amazon.it**. Alla schermata di accesso
-  si possono scegliere altri marketplace (amazon.de, .fr, .es, .co.uk, .com),
-  ma **non sono stati verificati**.
+- Servizi supportati per ora: SwitchBot (prese, Bot, lampade, sensori e
+  telecomandi a infrarossi) e i TV LG. Meross e Tuya / Smart Life arrivano
+  nelle prossime versioni.
 - Sono gestiti accensione/spegnimento, luminosità, colore delle luci (da un
   elenco fisso di colori e bianchi) e sensori di temperatura. Termostati,
   tapparelle e scene non sono ancora supportati.
@@ -337,9 +315,9 @@ nell'app e nel browser. Le istruzioni sono in [`pwa/README.md`](pwa/README.md).
 
 ## Dati e privacy
 
-- L'app parla con i server di Amazon e, solo per cercare e scaricare gli
+- L'app parla con il tuo server di casa e, solo per cercare e scaricare gli
   aggiornamenti, con GitHub, a cui non invia alcun dato dell'account. Non ci
-  sono server intermedi, statistiche né pubblicità.
+  sono server di terzi intermedi, statistiche né pubblicità.
 - Solo se colleghi SwitchBot, l'app parla anche con i server di SwitchBot, per
   elencare i telecomandi e inviare i loro comandi.
 - Solo se aggiungi la chiave di Tavily, quello che chiedi di cercare su internet va a Tavily.
@@ -352,13 +330,9 @@ nell'app e nel browser. Le istruzioni sono in [`pwa/README.md`](pwa/README.md).
   chiave data dal TV quando accetti la richiesta resta sul telefono, insieme
   all'impronta del suo certificato, e va nel backup per non rifare
   l'abbinamento: custodisci il file.
-- La password viene inserita nella pagina di Amazon e non viene letta né
-  salvata dall'app.
-- Sul telefono, nell'area privata dell'app, restano il token di accesso,
-  l'elenco dei dispositivi e il loro ultimo stato. "Esci" dal menu cancella
-  tutto.
-- Per revocare l'accesso anche lato Amazon, rimuovi "Hommaterial" dai
-  dispositivi registrati nel tuo account Amazon.
+- Sul telefono, nell'area privata dell'app, restano l'accesso al server di
+  casa, l'elenco dei dispositivi e il loro ultimo stato. Le chiavi dei servizi
+  collegati restano sul server.
 
 ## Compilazione
 
@@ -373,11 +347,7 @@ L'APK si trova in `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Crediti
 
-Il funzionamento dell'accesso e delle chiamate ad Alexa è stato ricavato
-studiando [alexa-cookie](https://github.com/Apollon77/alexa-cookie) e
-[alexa-remote](https://github.com/Apollon77/alexa-remote) di Ingo Fischer
-(Apollon77), entrambi con licenza MIT. L'elenco completo è in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+L'elenco completo è in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licenza
 

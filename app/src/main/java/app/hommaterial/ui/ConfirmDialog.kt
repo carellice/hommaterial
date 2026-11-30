@@ -18,14 +18,3 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
         dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
-
-@Composable
-fun SignOutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ConfirmDialog(
-        title = str(R.string.sign_out_title),
-        text = str(R.string.sign_out_text),
-        confirm = str(R.string.sign_out),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-    )
-}

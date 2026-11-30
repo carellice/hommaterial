@@ -10,7 +10,7 @@ process.env.DATA_DIR = (await import('node:fs')).mkdtempSync((await import('node
 
 const { setLanguage } = await import('../shared/i18n.js');
 setLanguage('it');
-const { switchBotSign } = await import('../server/src/switchbot.ts');
+const { switchBotSign, toDevice, toState } = await import('../server/src/switchbot.ts');
 const { parseVoice, parseExtras, parsePhrase, completeCommand, parseWebSearch } = await import('../web/js/voice.js');
 const { parseTavily, webSearchScope } = await import('../server/src/websearch.ts');
 const model = await import('../shared/model.js');
@@ -26,6 +26,18 @@ async function test(name, body) {
     console.log(`FAIL ${name}\n     ${e.message.split('\n').join('\n     ')}`);
   }
 }
+
+await test('the devices of SwitchBot are read as the app shows them', async () => {
+  assert.equal(toDevice({ deviceId: 'h', deviceType: 'Hub Mini' }), null);
+  const bulb = toDevice({ deviceId: 'b1', deviceName: 'Lampada', deviceType: 'Color Bulb' });
+  assert.deepEqual([bulb.category, bulb.hasPower, bulb.hasBrightness, bulb.hasColor, bulb.hasColorTemperature], ['LIGHT', true, true, true, true]);
+  const meter = toDevice({ deviceId: 'm1', deviceType: 'Meter' });
+  assert.deepEqual([meter.name, meter.isSensor, meter.hasPower], ['Meter', true, false]);
+  assert.equal(toDevice({ deviceId: 'p', deviceType: 'Plug Mini (EU)' }).category, 'SMARTPLUG');
+  const st = toState({ power: 'on', brightness: 40, color: '255:0:0', temperature: 21.5, humidity: 48.7 });
+  assert.deepEqual([st.power, st.brightness, st.colorName, st.temperature, st.humidity, st.reachable], [true, 40, 'red', 21.5, 48, true]);
+  assert.equal(toState({ onlineStatus: 'offline' }).reachable, false);
+});
 
 await test('requests are signed as SwitchBot asks', async () => {
   assert.equal(await switchBotSign('token-abc', 'secret-key', '1700000000000', 'nonce-1'),
@@ -280,6 +292,24 @@ await test('the answer of the model is found in its words', () => {
 
 const { withUser } = await import('../server/src/db.ts');
 
+await test('what came from Alexa goes once, the remotes and the other choices stay', async () => {
+  const db = await import('../server/src/db.ts');
+  withUser(99, () => {
+    db.setMeta('alexa_refresh', '"token"');
+    db.setMeta('language', 'it');
+    db.edit({ devices: [{ applianceId: 'AAA' }], rooms: { AAA: 'Cucina' }, remotes: [{ id: 'r1' }], weather: { name: 'Roma' } });
+    db.record('AAA', 20, 50);
+    db.forgetAlexa();
+    assert.deepEqual([db.get('devices'), db.get('rooms'), db.readings('AAA')], [[], {}, []]);
+    assert.deepEqual([db.get('remotes'), db.get('weather')], [[{ id: 'r1' }], { name: 'Roma' }]);
+    assert.deepEqual([db.getMeta('alexa_refresh'), db.getMeta('language'), db.getMeta('alexa_gone')], [null, 'it', '1']);
+    // Once only: the devices of the services linked later stay.
+    db.edit({ devices: [{ applianceId: 'switchbot:p1' }] });
+    db.forgetAlexa();
+    assert.equal(db.get('devices').length, 1);
+  });
+});
+
 await test('the assistant knows the home by short ids and asks only about what exists', () => {
   withUser(1, () => {
     const catalog = new ai.Catalog({
@@ -315,7 +345,6 @@ await test('the agent keeps only what names things of the home, by their key', (
     assert.deepEqual(plan.actions.map((a) => [a.do, a.key ?? a.list ?? a.title]), [
       ['power', 'group:g'], ['later', 'lamp'], ['automation', 'macro:m'], ['list', 'Spesa'], ['event', 'Dentista'],
     ]);
-    assert.equal(ai.parseAgent({ reply: '', alexa: true, actions: [] }, catalog).alexa, true);
     // The end time wins over minutes; past midnight goes on to the next day.
     assert.equal(ai.parseAgent({ reply: '', actions: [{ do: 'event', title: 'Lavoro', start: '2026-11-15T20:00', end: '22:00', minutes: 60 }] }, catalog).actions[0].minutes, 120);
     assert.equal(ai.eventMinutes('2026-11-15T23:00', '01:00'), 120);

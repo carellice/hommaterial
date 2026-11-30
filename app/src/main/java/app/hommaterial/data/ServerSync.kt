@@ -34,7 +34,7 @@ data class SyncStatus(val syncedAt: Long? = null, val error: String? = null, val
  * and the shortcuts read the same SharedPreferences as before, which [pull] fills with what the
  * server has. A choice made on the phone is written there as always and sent to the server, the
  * changed names only; without a connection it waits and goes with the next sync, and on a
- * conflict the last change to arrive wins. Commands to Alexa, SwitchBot and the TVs go through
+ * conflict the last change to arrive wins. Commands to the devices, SwitchBot and the TVs go through
  * the server, and the server alone runs timers, schedules, automations and alerts: the phone shows
  * what happened as its own notifications ([notices]). The favorites and the monitor mode stay on
  * each device, so that every one of them can have its own.
@@ -75,7 +75,6 @@ object ServerSync {
 
     // --- what the server says of the accounts it uses ---------------------------------------------
 
-    val alexaLoggedIn: Boolean get() = store.status.optJSONObject("alexa")?.optBoolean("loggedIn") == true
     val switchBotLinked: Boolean get() = store.status.optBoolean("switchBot")
     val assistantLinked: Boolean get() = store.status.optJSONObject("assistant")?.optBoolean("configured") == true
     val assistantAccount: String get() = store.status.optJSONObject("assistant")?.optString("accountId").orEmpty()
@@ -91,14 +90,12 @@ object ServerSync {
 
     /**
      * One request to the server, with its failures as the app knows them: no connection as an
-     * [IOException], the Amazon sign-in gone as a [NotLoggedInException], the rest with the words
-     * of the server.
+     * [IOException], the rest with the words of the server.
      */
     suspend fun call(method: String, path: String, body: JSONObject? = null): JSONObject = try {
         client.request(config, method, path, body)
     } catch (e: ServerException) {
         throw when {
-            e.code == "alexa_login" -> NotLoggedInException(e.message ?: str(R.string.login_expired))
             e.offline -> IOException(e.message)
             else -> Exception(e.message)
         }
@@ -406,18 +403,10 @@ object ServerSync {
         pull(force = true)
     }
 
-    /**
-     * Starts from what the phone has: its choices, as a backup, replace those of the account. The
-     * Amazon sign-in of the phone goes along, when the server has none.
-     */
-    suspend fun usePhoneData(backup: JSONObject, refreshToken: String?, marketplace: String?) {
+    /** Starts from what the phone has: its choices, as a backup, replace those of the account. */
+    suspend fun usePhoneData(backup: JSONObject) {
         store.dirty = emptySet()
         call("POST", "/api/backup/import", backup)
-        val status = call("GET", "/api/state").optJSONObject("status")
-        val signedIn = status?.optJSONObject("alexa")?.optBoolean("loggedIn") == true
-        if (!signedIn && refreshToken != null) {
-            runCatching { call("POST", "/api/alexa/token", JSONObject().put("refreshToken", refreshToken).put("marketplace", marketplace)) }
-        }
         pull(force = true)
     }
 

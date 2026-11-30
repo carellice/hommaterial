@@ -1,16 +1,9 @@
-// The server of the home, which speaks to Alexa, SwitchBot and the TVs in place of the browser.
+// The server of the home, which speaks to SwitchBot, the TVs and the other services in place of the browser.
 import { str } from '/shared/i18n.js';
 
-/** No network, or the server cannot reach Amazon, SwitchBot or the TV: what the app calls having no connection. */
+/** No network, or the server cannot reach SwitchBot, the TV or another service: what the app calls having no connection. */
 export class OfflineError extends Error {
   constructor(message = str('no_connection')) {
-    super(message);
-  }
-}
-
-/** Thrown when the Amazon sign-in is missing or no longer accepted. */
-export class NotLoggedInError extends Error {
-  constructor(message = str('login_required')) {
     super(message);
   }
 }
@@ -45,7 +38,6 @@ export async function api(method, path, body) {
     for (const listener of sessionListeners) listener();
     throw new SessionError(data?.error || str('srv_session_lost'));
   }
-  if (data?.code === 'alexa_login') throw new NotLoggedInError(data.error);
   if (data?.code === 'offline' || response.status === 502 && !data?.error || response.status >= 503) {
     throw new OfflineError(data?.error || undefined);
   }

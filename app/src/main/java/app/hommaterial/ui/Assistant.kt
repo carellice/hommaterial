@@ -553,7 +553,6 @@ internal data class ChatLine(
     val mine: Boolean,
     val text: String?,
     val waiting: Boolean = false,
-    val fromAlexa: Boolean = false,
     val actions: List<AgentAction> = emptyList(),
     val links: List<Pair<String, String>> = emptyList(),
 )
@@ -566,7 +565,7 @@ private val chatLines = mutableStateListOf<ChatLine>()
 
 /**
  * A chat with the assistant: what is typed goes on as a voice command, and every answer, of the
- * assistant, of Alexa or of the app itself, comes back in writing, never aloud.
+ * assistant or of the app itself, comes back in writing, never aloud.
  */
 @Composable
 internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
@@ -574,7 +573,7 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
     var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val list = rememberLazyListState()
     // The names of the lists are read once, as the chat opens; the rest comes from the state.
-    val lists by produceState(emptyList<String>()) { value = runCatching { vm.alexaLists() }.getOrNull().orEmpty().map { it.name } }
+    val lists by produceState(emptyList<String>()) { value = vm.allLists().map { it.name } }
     val words = remember(state, lists) { vm.completionWords(lists) }
     // Completed only with the cursor at the end, where the user is writing.
     val suggestions = remember(typed, words) {
@@ -595,10 +594,10 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
         chatLines += ChatLine(System.nanoTime(), mine = true, text = text)
         vm.onSpeech(listOf(text))
     }
-    // The answer of the assistant or of Alexa, written in place as it changes.
+    // The answer of the assistant, written in place as it changes.
     LaunchedEffect(state.reply) {
         val reply = state.reply ?: return@LaunchedEffect
-        val line = ChatLine(reply.id, mine = false, text = reply.reply, waiting = reply.waiting, fromAlexa = reply.fromAlexa, actions = reply.actions, links = reply.links)
+        val line = ChatLine(reply.id, mine = false, text = reply.reply, waiting = reply.waiting, actions = reply.actions, links = reply.links)
         val at = chatLines.indexOfFirst { it.id == reply.id }
         if (at >= 0) chatLines[at] = line else chatLines += line
     }
@@ -763,7 +762,7 @@ private fun ChatBubble(line: ChatLine, current: Boolean, vm: HomeViewModel) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 if (line.waiting) {
                     Text(
-                        str(if (line.fromAlexa) R.string.alexa_waiting else R.string.ai_thinking),
+                        str(R.string.ai_thinking),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.onSurfaceVariant,
                     )

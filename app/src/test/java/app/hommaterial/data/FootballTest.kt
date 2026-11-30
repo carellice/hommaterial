@@ -94,7 +94,7 @@ class FootballTest {
 
     @Test
     fun listsRenamedAndJoined() {
-        val lists = listOf(AlexaList("a", "Spesa", "SHOPPING_LIST", 2), AlexaList("b", "Casa", "CUSTOM", 1), AlexaList("c", "Lavoro", "CUSTOM", null))
+        val lists = listOf(TodoList("a", "Spesa", "SHOPPING_LIST", 2), TodoList("b", "Casa", "CUSTOM", 1), TodoList("c", "Lavoro", "CUSTOM", null))
         var v = ListViews().rename("c", "  Ufficio ")
         assertEquals(listOf("Spesa", "Casa", "Ufficio"), v.apply(lists) { it.name }.map { it.name })
         v = v.merge(listOf("b", "a"))

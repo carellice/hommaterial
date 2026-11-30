@@ -9,8 +9,8 @@ import { join } from 'node:path'
 //
 // The Android app keeps its choices in SharedPreferences, as JSON values under names such as
 // "groups" or "schedules": the kv table keeps the same values under the same names, so that the
-// backup moves from one to the other as it is. What the browser must never see (the Amazon
-// session, the keys of SwitchBot, of the assistant and of the TVs) lives in meta instead.
+// backup moves from one to the other as it is. What the browser must never see (the keys of
+// SwitchBot, of the assistant and of the TVs) lives in meta instead.
 
 export const dataDir = process.env.DATA_DIR ?? join(process.cwd(), 'data')
 mkdirSync(dataDir, { recursive: true })
@@ -100,7 +100,7 @@ export function revision(): number {
   return Number(getMeta('revision') ?? '0')
 }
 
-/** Tells the clients that something changed, such as the Amazon sign-in. */
+/** Tells the clients that something changed, such as a service linked. */
 export function touch() {
   setMeta('revision', String(revision() + 1))
 }
@@ -195,12 +195,26 @@ export function all(): Record<string, unknown> {
   return out
 }
 
-/** Forgets the home: what "Esci" from Amazon clears in the Android app. */
-export function clearHome(keep: string[]) {
-  const placeholders = keep.map(() => '?').join(', ')
-  db.prepare(`DELETE FROM kv${keep.length ? ` WHERE key NOT IN (${placeholders})` : ''}`).run(...keep)
-  db.exec('DELETE FROM history')
-  touch()
+// What has nothing to do with the devices of Alexa, kept when they go.
+const NOT_FROM_ALEXA = [
+  'remotes', 'remoteButtons', 'hiddenRemotes', 'acSettings', 'lgTvs', 'assistantNotes', 'assistantHouse', 'assistantTaught',
+  'autoUpdate', 'haptics', 'hapticLevel', 'notionLists', 'notionNotes', 'listViews', 'team', 'teamReminder', 'weather',
+]
+
+/**
+ * Once per account: the app no longer speaks to Alexa, so its sign-in, its devices and everything
+ * that acts on them (rooms, groups, timers, schedules, automations, history) go. The remotes, the
+ * TVs and the choices that are not about devices stay.
+ */
+export function forgetAlexa() {
+  if (getMeta('alexa_gone')) return
+  if (getMeta('alexa_refresh') != null || get<unknown[]>('devices').length) {
+    db.prepare(`DELETE FROM kv WHERE key NOT IN (${NOT_FROM_ALEXA.map(() => '?').join(', ')})`).run(...NOT_FROM_ALEXA)
+    db.exec('DELETE FROM history')
+    touch()
+  }
+  db.exec("DELETE FROM meta WHERE substr(key, 1, 6) = 'alexa_'")
+  setMeta('alexa_gone', '1')
 }
 
 // --- history of the sensors --------------------------------------------------------------------

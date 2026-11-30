@@ -13,7 +13,7 @@ import {
   macroKey, remoteKey, placed, placeOf, allRooms, macroStatus, availablePages, shownPages, pageLabel, pagePicks,
 } from '/shared/model.js';
 import { RoomPicker, MembersDialog, PicksDialog } from './rooms.js';
-import { MacroEditor, EchoDialog } from './macros.js';
+import { MacroEditor } from './macros.js';
 import { CalendarSettings } from './calendar.js';
 import { NotionSettings } from './notes.js';
 import { ListsSettings } from './lists.js';
@@ -21,7 +21,7 @@ import { SwitchBotDialog } from './remotes.js';
 import { LgTvDialog, LgRenameDialog } from './lgtv.js';
 import { AssistantSettings } from './assistant.js';
 import { AccountSettings } from './account.js';
-import { HINTS, SignOutDialog } from './home.js';
+import { HINTS } from './home.js';
 import { TeamSettings } from './team.js';
 import { WeatherSettings } from './weather.js';
 import { matches } from '/shared/search.js';
@@ -135,8 +135,6 @@ export function SettingsScreen({ onBack }) {
   } else if (dialog?.type === 'clearHistory') {
     shownDialog = html`<${ConfirmDialog} title=${str('history_clear_title')} text=${str('history_clear_text')}
       confirm=${str('history_clear_confirm')} onConfirm=${store.clearHistory} onDismiss=${close} />`;
-  } else if (dialog?.type === 'signOut') {
-    shownDialog = html`<${SignOutDialog} onDismiss=${close} />`;
   } else if (dialog?.type === 'switchBot') {
     shownDialog = html`<${SwitchBotDialog} onDismiss=${close} onConnect=${(token, secret) => {
       store.connectSwitchBot(token, secret);
@@ -236,7 +234,6 @@ export function SettingsScreen({ onBack }) {
             ${(Object.keys(s.rooms).length > 0 || s.roomList.length > 0) && html`
               <${Setting} title=${str('rooms_reset')} onClick=${() => setDialog({ type: 'resetRooms' })} />`}`)}
           ${section('devices', 's_devices', 'devices_text', html`
-            ${/* Listed in their rooms as shown in the app, but moved as the devices Alexa knows. */ ''}
             ${s.devices.map((device) => {
               const id = device.applianceId;
               const favorite = s.favorites.includes(id);
@@ -289,8 +286,6 @@ export function SettingsScreen({ onBack }) {
 
         ${section('data', 's_data', null, html`<${Setting} title=${str('history_clear')} onClick=${() => setDialog({ type: 'clearHistory' })} />`)}
 
-        ${section('account', 's_account', null, html`
-          <${Setting} title=${str('sign_out')} text=${str('account_marketplace', s.marketplace.domain)} onClick=${() => setDialog({ type: 'signOut' })} />`)}
 
 
         ${section('hints', 's_hints', 'hints_text', Object.values(HINTS).map((hint) => html`
@@ -414,7 +409,7 @@ function MonitorSettings({ s }) {
       <div class="setting-block">
         <div class="body-large">${str('monitor_rest_items')}</div>
         ${/* The team, the lists and the calendar only once there is something of them to show. */ ''}
-        <div class="chips">${REST_LABELS.filter(([item]) => ({ [REST_TEAM]: s.team != null, [REST_LISTS]: s.loggedIn || s.notionLists.length > 0, [REST_CALENDAR]: s.calendar.linked })[item] !== false).map(([item, label]) => {
+        <div class="chips">${REST_LABELS.filter(([item]) => ({ [REST_TEAM]: s.team != null, [REST_LISTS]: s.notion.linked && s.notionLists.length > 0, [REST_CALENDAR]: s.calendar.linked })[item] !== false).map(([item, label]) => {
           const on = monitor.restItems.includes(item);
           return html`<button class=${`chip ${on ? 'selected' : ''}`}
             onClick=${() => set({ restItems: on ? monitor.restItems.filter((i) => i !== item) : [...monitor.restItems, item] })}>
@@ -490,16 +485,6 @@ function light(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5;
 }
 
-/** Where what is said to the microphone goes: to Alexa through an Echo, or to the app itself (ui/SettingsScreen.kt). */
-function VoiceSettings({ s }) {
-  const [picking, setPicking] = useState(false);
-  return html`
-    <${Setting} title=${str('voice_echo')} text=${s.voiceEcho?.name ?? str('voice_echo_off')} onClick=${() => setPicking(true)} />
-    <p class="body-medium supporting" style="padding:8px 16px">${str('voice_echo_text')}</p>
-    <${Toggle} title=${str('read_aloud')} text=${str('read_aloud_text')} checked=${s.readAloud} onChange=${store.setReadAloud} />
-    ${picking && html`<${EchoDialog} title=${str('voice_echo_pick')} s=${s} none=${str('voice_echo_off')}
-      onDismiss=${() => setPicking(false)} onPick=${(echo) => {
-        store.setVoiceEcho(echo);
-        setPicking(false);
-      }} />`}`;
-}
+/** How the answers come (ui/SettingsScreen.kt). */
+const VoiceSettings = ({ s }) => html`
+  <${Toggle} title=${str('read_aloud')} text=${str('read_aloud_text')} checked=${s.readAloud} onChange=${store.setReadAloud} />`;

@@ -98,9 +98,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.hommaterial.HomeViewModel
 import app.hommaterial.R
-import app.hommaterial.data.AlexaList
+import app.hommaterial.data.TodoList
 import app.hommaterial.data.LIST_NOTION
-import app.hommaterial.data.ListItem as AlexaItem
+import app.hommaterial.data.ListItem
 import app.hommaterial.data.NotionSource
 import app.hommaterial.data.ListViews
 import androidx.compose.material3.AlertDialog
@@ -120,8 +120,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 
-/** What a list is called: the two of Alexa by their name in the app, the others by the one the user gave them. */
-internal fun listName(list: AlexaList): String = when {
+/** What a list is called: by the name the user gave it, the to-do and shopping ones by their name in the app when they have none. */
+internal fun listName(list: TodoList): String = when {
     list.type == "TO_DO" && list.name.isBlank() -> str(R.string.list_todo)
     list.type == "SHOPPING_LIST" && list.name.isBlank() -> str(R.string.list_shopping)
     list.name.isBlank() -> list.type
@@ -129,27 +129,25 @@ internal fun listName(list: AlexaList): String = when {
 }
 
 /**
- * The lists of Alexa and their items, kept while the app is open so that moving between the pages
- * shows them at once: read from Alexa when the page first opens, on a pull and after every change.
+ * The lists of Notion and their items, kept while the app is open so that moving between the pages
+ * shows them at once: read from Notion when the page first opens, on a pull and after every change.
  */
 @Stable
 internal class ListsModel(private val vm: HomeViewModel, private val scope: CoroutineScope) {
-    /** The lists as Alexa and Notion have them. */
-    var source by mutableStateOf<List<AlexaList>?>(null)
+    /** The lists as Notion has them. */
+    var source by mutableStateOf<List<TodoList>?>(null)
         private set
-    private val read = mutableStateMapOf<String, List<AlexaItem>>()
+    private val read = mutableStateMapOf<String, List<ListItem>>()
     private var viewsState by mutableStateOf(ListViews())
-    /** The names given and the lists joined in the app, followed from the settings; the lists of Alexa shown or not read them again. */
+    /** The names given and the lists joined in the app, followed from the settings. */
     var views: ListViews
         get() = viewsState
         set(value) {
-            val reread = value.alexa != viewsState.alexa && source != null
             viewsState = value
-            if (reread) reload()
         }
 
     /** The lists as shown: renamed, those joined as one. */
-    val lists: List<AlexaList>? get() = source?.let { views.apply(it, ::listName) }
+    val lists: List<TodoList>? get() = source?.let { views.apply(it, ::listName) }
     var loading by mutableStateOf(false)
         private set
     /** Whether the last reading of the lists failed: the reason was shown in the snackbar. */
@@ -157,13 +155,13 @@ internal class ListsModel(private val vm: HomeViewModel, private val scope: Coro
         private set
 
     /** The items of a list shown: of all the lists joined in it, null until one was read. */
-    fun itemsOf(listId: String): List<AlexaItem>? {
+    fun itemsOf(listId: String): List<ListItem>? {
         val parts = ListViews.members(listId).map { read[it] }
         return if (parts.all { it == null }) null else parts.flatMap { it.orEmpty() }
     }
 
     /** The list an item of [listId] really is in; what is added goes to the first one. */
-    private fun home(listId: String, item: AlexaItem? = null): String {
+    private fun home(listId: String, item: ListItem? = null): String {
         val members = ListViews.members(listId)
         return members.firstOrNull { id -> item != null && read[id]?.any { it.id == item.id } == true } ?: members.first()
     }
@@ -172,47 +170,39 @@ internal class ListsModel(private val vm: HomeViewModel, private val scope: Coro
         if (loading) return
         scope.launch {
             loading = true
-            val found = vm.alexaLists()
-            failed = found == null
-            if (found != null) {
-                source = found
-                // Every list at once, so that swiping to the next one has nothing to wait for.
-                found.map { list -> async { list.id to vm.alexaListItems(list.id) } }.awaitAll()
-                    .forEach { (id, items) -> if (items != null) read[id] = items }
-            }
+            val found = vm.allLists()
+            failed = false
+            source = found
+            // Every list at once, so that swiping to the next one has nothing to wait for.
+            found.map { list -> async { list.id to vm.listItems(list.id) } }.awaitAll()
+                .forEach { (id, items) -> if (items != null) read[id] = items }
             loading = false
         }
     }
 
     private suspend fun refresh(listId: String) {
-        vm.alexaListItems(listId)?.let { read[listId] = it }
+        vm.listItems(listId)?.let { read[listId] = it }
     }
 
-    // A change is kept on the phone and shows at once; it goes to Alexa with the reading after it,
-    // or, without internet, when the connection comes back. Notion gets it at once, or not at all.
+    // A change shows at once and goes to Notion at once, or not at all.
     fun add(shownId: String, name: String) {
         val listId = home(shownId)
-        if (NotionSource.ofList(listId) != null) notion(listId, null) { vm.addNotionItem(listId, name) }
-        else changed(listId) { vm.addAlexaListItem(listId, name) }
+        notion(listId, null) { vm.addNotionItem(listId, name) }
     }
 
-    fun toggle(shownId: String, item: AlexaItem) {
+    fun toggle(shownId: String, item: ListItem) {
         val listId = home(shownId, item)
-        if (NotionSource.ofList(listId) != null) {
-            notion(listId, { list -> list.map { if (it.id == item.id) it.copy(completed = !item.completed) else it } }) {
-                vm.setNotionItemDone(listId, item, !item.completed)
-            }
-        } else changed(listId) { vm.setAlexaListItemDone(listId, item, !item.completed) }
+        notion(listId, { list -> list.map { if (it.id == item.id) it.copy(completed = !item.completed) else it } }) {
+            vm.setNotionItemDone(listId, item, !item.completed)
+        }
     }
 
-    fun rename(shownId: String, item: AlexaItem, name: String) {
+    fun rename(shownId: String, item: ListItem, name: String) {
         if (name == item.name) return
         val listId = home(shownId, item)
-        if (NotionSource.ofList(listId) != null) {
-            notion(listId, { list -> list.map { if (it.id == item.id) it.copy(name = name) else it } }) {
-                vm.renameNotionItem(listId, item, name)
-            }
-        } else changed(listId) { vm.renameAlexaListItem(listId, item, name) }
+        notion(listId, { list -> list.map { if (it.id == item.id) it.copy(name = name) else it } }) {
+            vm.renameNotionItem(listId, item, name)
+        }
     }
 
     /** Deletes every item done of the list shown. */
@@ -220,14 +210,13 @@ internal class ListsModel(private val vm: HomeViewModel, private val scope: Coro
         itemsOf(shownId).orEmpty().filter { it.completed }.forEach { delete(shownId, it) }
     }
 
-    fun delete(shownId: String, item: AlexaItem) {
+    fun delete(shownId: String, item: ListItem) {
         val listId = home(shownId, item)
-        if (NotionSource.ofList(listId) != null) notion(listId, { list -> list.filter { it.id != item.id } }) { vm.deleteNotionItem(listId, item) }
-        else changed(listId) { vm.deleteAlexaListItem(listId, item) }
+        notion(listId, { list -> list.filter { it.id != item.id } }) { vm.deleteNotionItem(listId, item) }
     }
 
     /** Shows the change at once with [shown], then reads the list again, as Notion has it, whether it went or not. */
-    private fun notion(listId: String, shown: ((List<AlexaItem>) -> List<AlexaItem>)?, change: suspend () -> Boolean) {
+    private fun notion(listId: String, shown: ((List<ListItem>) -> List<ListItem>)?, change: suspend () -> Boolean) {
         if (shown != null) read[listId]?.let { read[listId] = shown(it) }
         scope.launch {
             change()
@@ -235,14 +224,8 @@ internal class ListsModel(private val vm: HomeViewModel, private val scope: Coro
         }
     }
 
-    private fun changed(listId: String, change: () -> Unit) {
-        change()
-        vm.keptListItems(listId)?.let { read[listId] = it }
-        scope.launch { refresh(listId) }
-    }
-
-    /** How many items are still to do: counted from those read, or as Alexa last said. */
-    fun active(list: AlexaList): Int? = itemsOf(list.id)?.count { !it.completed } ?: list.active
+    /** How many items are still to do: counted from those read, or as last said. */
+    fun active(list: TodoList): Int? = itemsOf(list.id)?.count { !it.completed } ?: list.active
 }
 
 @Composable
@@ -252,7 +235,7 @@ internal fun rememberListsModel(vm: HomeViewModel): ListsModel {
 }
 
 /**
- * The page of the lists of Alexa: a segmented control to choose the list, and under it the list
+ * The page of the lists of Notion: a segmented control to choose the list, and under it the list
  * itself, a page each, to swipe between. The items still to do come first, then those done.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -547,7 +530,7 @@ private fun Segments(
 /** One list: how far along it is, the field to add to it, the items to do, then those done. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListContent(model: ListsModel, list: AlexaList, bottomSpace: Int) {
+private fun ListContent(model: ListsModel, list: TodoList, bottomSpace: Int) {
     val items = model.itemsOf(list.id)
     var showDone by rememberSaveable(list.id) { mutableStateOf(false) }
     val todo = items.orEmpty().filter { !it.completed }
@@ -589,9 +572,9 @@ private fun ListContent(model: ListsModel, list: AlexaList, bottomSpace: Int) {
 
 /** The items as one card cut in rows: the first and the last rounded, those between nearly square. */
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsGrouped(
-    shown: List<AlexaItem>,
+    shown: List<ListItem>,
     model: ListsModel,
-    list: AlexaList,
+    list: TodoList,
 ) {
     items(shown, key = { it.id }) { item ->
         val index = shown.indexOf(item)
@@ -684,7 +667,7 @@ private fun AddField(onAdd: (String) -> Unit) {
 
 /** An item: the circle ticks it, a touch elsewhere edits it, the cross deletes it. Swiping sideways moves to the next list. */
 @Composable
-private fun ItemRow(item: AlexaItem, model: ListsModel, list: AlexaList, shape: RoundedCornerShape) {
+private fun ItemRow(item: ListItem, model: ListsModel, list: TodoList, shape: RoundedCornerShape) {
     val colors = MaterialTheme.colorScheme
     val completed = item.completed
     var editing by remember { mutableStateOf(false) }
@@ -910,12 +893,12 @@ private const val REST_LISTS_SHOWN = 3
 private const val REST_ITEMS_SHOWN = 4
 
 /**
- * The names the lists have in the app and the lists joined into one: Alexa and Notion keep theirs.
+ * The names the lists have in the app and the lists joined into one: Notion keeps its own.
  * A tap renames a list, the button joins a few, a joined list can be parted again.
  */
 @Composable
 internal fun ListsEditDialog(model: ListsModel, views: ListViews, onChange: (ListViews) -> Unit, onDismiss: () -> Unit) {
-    var renaming by remember { mutableStateOf<AlexaList?>(null) }
+    var renaming by remember { mutableStateOf<TodoList?>(null) }
     var merging by remember { mutableStateOf(false) }
     val shown = model.lists.orEmpty()
     val source = model.source.orEmpty()
@@ -1025,14 +1008,13 @@ internal fun ListsEditDialog(model: ListsModel, views: ListViews, onChange: (Lis
     )
 }
 
-/** The lists in the settings: those of Alexa shown or not, and the ones for what is to do and to buy. */
+/** The lists in the settings: the ones for what is to do and to buy. */
 @Composable
 internal fun ListsSettings(state: app.hommaterial.UiState, vm: HomeViewModel) {
     val views = state.listViews
-    var lists by remember { mutableStateOf<List<AlexaList>>(emptyList()) }
-    LaunchedEffect(views.alexa, state.notionLists) { lists = vm.alexaLists().orEmpty() }
+    var lists by remember { mutableStateOf<List<TodoList>>(emptyList()) }
+    LaunchedEffect(state.notionLinked, state.notionLists) { lists = vm.allLists() }
     var choosing by remember { mutableStateOf<String?>(null) }
-    Toggle(R.string.lists_alexa, R.string.lists_alexa_text, views.alexa) { vm.setListViews(views.copy(alexa = it)) }
     for ((type, title) in listOf(ListViews.TO_DO to R.string.lists_default_todo, ListViews.SHOPPING to R.string.lists_default_shopping)) {
         Setting(
             title = str(title),
@@ -1043,7 +1025,7 @@ internal fun ListsSettings(state: app.hommaterial.UiState, vm: HomeViewModel) {
     choosing?.let { type ->
         ListDialog(
             title = str(if (type == ListViews.TO_DO) R.string.lists_default_todo else R.string.lists_default_shopping),
-            items = lists.map { listName(it) to (if (it.type == LIST_NOTION) "Notion" else "Alexa") },
+            items = lists.map { listName(it) to "Notion" },
             onDismiss = { choosing = null },
             empty = str(R.string.lists_none),
             note = str(R.string.lists_default_note),

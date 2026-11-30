@@ -30,8 +30,8 @@ import app.hommaterial.str
 
 /**
  * Lets the user move what is called [name] to one of the [rooms], to a new one or to none.
- * [onPick] receives the room, an empty text for no room at all, or null to follow Alexa again:
- * a choice offered, worded as [follow], only to what has a room in Alexa.
+ * [onPick] receives the room, an empty text for no room at all, or null to follow its service again:
+ * a choice offered, worded as [follow], only to what has a room in its service.
  */
 @Composable
 fun RoomPicker(
@@ -85,7 +85,7 @@ class Pick(val key: String, val label: String, val hint: String? = null)
 
 /**
  * Edits a room or a group: its name and which of the [picks] belong to it. [onDelete] is null
- * for what cannot be deleted, such as the rooms that come from Alexa.
+ * for what cannot be deleted, such as the rooms that come from the services.
  */
 @Composable
 fun MembersDialog(

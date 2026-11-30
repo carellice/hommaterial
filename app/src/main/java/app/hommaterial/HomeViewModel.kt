@@ -31,8 +31,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.hommaterial.R
 import app.hommaterial.data.AcSetting
-import app.hommaterial.data.Alexa
-import app.hommaterial.data.AlexaList
+import app.hommaterial.data.Clients
+import app.hommaterial.data.TodoList
 import app.hommaterial.data.AssistantCatalog
 import app.hommaterial.data.AssistantException
 import app.hommaterial.data.AssistantNote
@@ -52,10 +52,8 @@ import app.hommaterial.data.LgTv
 import app.hommaterial.data.LgTvException
 import app.hommaterial.data.LgTvs
 import app.hommaterial.data.ListItem
-import app.hommaterial.data.LoginAttempt
 import app.hommaterial.data.Macro
 import app.hommaterial.data.MacroAction
-import app.hommaterial.data.Marketplace
 import app.hommaterial.data.MonitorConfig
 import app.hommaterial.data.FavoriteTeam
 import app.hommaterial.data.Football
@@ -66,7 +64,6 @@ import app.hommaterial.data.Weather
 import app.hommaterial.data.WeatherInfo
 import app.hommaterial.data.WeatherPlace
 import app.hommaterial.quick.TeamBoard
-import app.hommaterial.data.NotLoggedInException
 import app.hommaterial.data.Reading
 import app.hommaterial.data.Remote
 import app.hommaterial.data.RemoteKind
@@ -77,7 +74,6 @@ import app.hommaterial.data.Update
 import app.hommaterial.data.CalendarEvent
 import app.hommaterial.data.CalendarInfo
 import app.hommaterial.data.CalendarSource
-import app.hommaterial.data.Echo
 import app.hommaterial.data.EventInput
 import app.hommaterial.data.Offline
 import app.hommaterial.data.Updater
@@ -158,10 +154,6 @@ import org.json.JSONObject
 data class UiState(
     /** False until the first-run notice has been accepted. */
     val onboarded: Boolean,
-    val loggedIn: Boolean,
-    val marketplace: Marketplace,
-    val loginMessage: String? = null,
-    val signingIn: Boolean = false,
     val devices: List<Device> = emptyList(),
     val states: Map<String, DeviceState> = emptyMap(),
     /** applianceIds with a command in flight. */
@@ -231,14 +223,12 @@ data class UiState(
     val voice: VoiceResult.Ask? = null,
     /** Whether a spoken command is with the assistant, to have its names put right. */
     val correcting: Boolean = false,
-    /** What was last asked of Alexa or of the assistant and the answer, shown full screen until closed. */
+    /** What was last asked of the assistant and the answer, shown full screen until closed. */
     val reply: VoiceReply? = null,
     /** Whether those answers are read aloud at once. */
     val readAloud: Boolean = false,
     /** Whether "portami a…" starts the navigation at once; off, Google Maps opens on the route and waits for Avvia. */
     val navigateAtOnce: Boolean = true,
-    /** Whether what the assistant leaves to others goes to Alexa; off, the assistant answers everything itself. */
-    val askAlexa: Boolean = true,
     /** Whether the panel of the digital assistant opens over the lock screen, without unlocking. */
     val assistOnLock: Boolean = false,
     /** Whether a key for searching the web is set. */
@@ -247,8 +237,6 @@ data class UiState(
     val choice: Choice? = null,
     /** The permissions a spoken request waits for, with what was heard to do it once given. */
     val permissionAsk: PermissionAsk? = null,
-    /** The Echo that what is said to the microphone goes to, as if said to it; null when the app understands it by itself. */
-    val voiceEcho: Echo? = null,
     /** The calendars chosen on this device, by id; null until the user chooses, showing those the calendar itself shows. */
     val calendarShown: Set<String>? = null,
     /** The calendar new events go to; null for the main one. */
@@ -280,9 +268,7 @@ data class UiState(
     val notionWorkspace: String = "",
     val notionLists: List<NotionSource> = emptyList(),
     val notionNotes: List<NotionSource> = emptyList(),
-    /** The Echo devices of the account, once asked for in the settings; null while they are looked for. */
-    val echos: List<Echo>? = null,
-    /** When the states were last fetched from Alexa, in epoch milliseconds. */
+    /** When the states were last fetched, in epoch milliseconds. */
     val updatedAt: Long? = null,
     /** A newer release found on GitHub, while it is being offered or downloaded. */
     val update: Update? = null,
@@ -296,7 +282,7 @@ data class UiState(
     val serverBusy: Boolean = false,
     val serverError: String? = null,
 ) {
-    /** The devices in the rooms the user put them in, which are those of Alexa unless moved. */
+    /** The devices in the rooms the user put them in, which are those of their service unless moved. */
     val placed: List<Device>
         get() = devices.map { device ->
             rooms[device.applianceId]?.let { device.copy(room = it.ifEmpty { null }) } ?: device
@@ -332,8 +318,8 @@ data class TvSearch(
 )
 
 /**
- * What was [said] to Alexa, or asked of the assistant, and the [reply]: null while [waiting] for it,
- * or when Alexa gave none in writing. [actions] are what the assistant would do, waiting for a yes.
+ * What was [said] to the assistant and the [reply]: null while [waiting] for it, or when there was
+ * none. [actions] are what the assistant would do, waiting for a yes.
  */
 /** A pick among [options], each a label and what it starts. */
 data class Choice(val title: String, val options: List<Pair<String, Intent>>)
@@ -342,7 +328,6 @@ data class PermissionAsk(val permissions: List<String>, val heard: List<String>)
 
 data class VoiceReply(
     val id: Long,
-    val fromAlexa: Boolean,
     val said: String,
     val reply: String? = null,
     val waiting: Boolean = true,
@@ -384,12 +369,6 @@ const val LAYOUT_LIST = 1
 private const val PIN_KEY = "monitorPin"
 private const val TEAM_FRESH_MS = 5 * 60_000L
 private const val WEATHER_FRESH_MS = 15 * 60_000L
-// The volume the Echo goes back to after answering in silence.
-private const val ECHO_VOLUME = 40
-// Added to the instructions of the assistant when Alexa is not to be asked.
-private const val NO_ALEXA = "Alexa is not used here: never set \"alexa\" true. What is about nothing of this app " +
-    "(general knowledge, advice, conversation, a question of any kind) is answered by you in the reply, in a few sentences. " +
-    "For what you cannot know (the weather now, today's news), say so briefly."
 // The contacts offered at most when a name said fits more than one.
 private const val MAX_CONTACTS = 6
 private const val GOOGLE_MAPS = "com.google.android.apps.maps"
@@ -403,18 +382,17 @@ private const val UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
 private const val BEFORE_SERVER = "dati-prima-del-server.json"
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
-    private val alexa = Alexa.get(app)
-    private val auth = alexa.auth
-    private val api = alexa.api
-    private val updater = Updater(app, alexa.http)
-    private val switchBot = SwitchBot(app, alexa.http)
+    private val clients = Clients.get(app)
+    private val api = clients.api
+    private val updater = Updater(app, clients.http)
+    private val switchBot = SwitchBot(app, clients.http)
     private val pairedTvs = LgTvs(app)
     private val assistantStore = AssistantStore(app)
     private val notionStore = NotionStore(app)
-    private val notion = Notion(alexa.http, notionStore)
-    private val workersAi = WorkersAi(alexa.http)
-    private val tavily = Tavily(alexa.http)
-    private val tvRemote = alexa.lgTv
+    private val notion = Notion(clients.http, notionStore)
+    private val workersAi = WorkersAi(clients.http)
+    private val tavily = Tavily(clients.http)
+    private val tvRemote = clients.lgTv
     private val local = Cache(app)
     private val cache = local.prefs
     private val history = History(app)
@@ -464,8 +442,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadCached(): UiState {
         return UiState(
             onboarded = settings.getBoolean("onboarded", false),
-            loggedIn = auth.isLoggedIn,
-            marketplace = auth.marketplace,
             devices = local.devices(),
             states = local.states(),
             updatedAt = cache.getLong("updatedAt", 0).takeIf { it > 0 },
@@ -488,7 +464,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             haptics = settings.getBoolean("haptics", true),
             readAloud = settings.getBoolean("readAloud", false),
             navigateAtOnce = settings.getBoolean("navigateAtOnce", true),
-            askAlexa = settings.getBoolean("askAlexa", true),
             assistOnLock = settings.getBoolean(ASSIST_ON_LOCK, false),
             webSearch = webSearchOn(),
             hapticLevel = settings.getInt("hapticLevel", HAPTIC_LEVEL_DEFAULT),
@@ -500,7 +475,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 MonitorConfig.fromJson(JSONObject(settings.getString("monitor", "{}")!!))
             }.getOrDefault(MonitorConfig()),
             pin = settings.contains(PIN_KEY),
-            voiceEcho = settings.getString("voiceEcho", null)?.let { runCatching { Echo.fromJson(JSONObject(it)) }.getOrNull() },
             calendarShown = settings.getString("calendarShown", null)?.let { text ->
                 runCatching { JSONArray(text).let { list -> (0 until list.length()).map { list.getString(it) }.toSet() } }.getOrNull()
             },
@@ -545,14 +519,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 states = fresh.states + s.states.filterKeys { it in s.busy },
                 busy = s.busy,
                 refreshing = s.refreshing,
-                signingIn = s.signingIn,
-                loginMessage = s.loginMessage,
                 showHidden = s.showHidden,
                 tvSearch = s.tvSearch,
                 voice = s.voice,
                 correcting = s.correcting,
                 reply = s.reply,
-                echos = s.echos,
                 askBackupRestore = s.askBackupRestore,
                 update = s.update,
                 updatePrompt = s.updatePrompt,
@@ -589,92 +560,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(onboarded = true) }
     }
 
-    fun newLoginAttempt(): LoginAttempt = auth.newLoginAttempt()
-
-    fun setMarketplace(marketplace: Marketplace) {
-        auth.marketplace = marketplace
-        _state.update { it.copy(marketplace = marketplace) }
-    }
-
-    fun completeLogin(attempt: LoginAttempt, code: String, cookies: String) {
-        _state.update { it.copy(signingIn = true, loginMessage = null) }
-        viewModelScope.launch {
-            try {
-                auth.completeLogin(attempt, code, cookies)
-                // On the home server the sign-in goes there: the server speaks to Amazon.
-                if (ServerSync.active) {
-                    ServerSync.call(
-                        "POST",
-                        "/api/alexa/token",
-                        JSONObject().put("refreshToken", auth.refreshToken).put("marketplace", auth.marketplace.domain),
-                    )
-                    ServerSync.pull(force = true)
-                }
-                _state.update { it.copy(loggedIn = true, signingIn = false) }
-                refresh()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(signingIn = false, loginMessage = e.message ?: str(R.string.login_failed)) }
-            }
-        }
-    }
-
-    fun logout() {
-        refreshJob?.cancel()
-        // On the home server the sign-in is the server's: signing out clears the home there.
-        if (ServerSync.active) {
-            auth.logout()
-            viewModelScope.launch {
-                guarded {
-                    ServerSync.call("POST", "/api/alexa/logout", JSONObject())
-                    ServerSync.pull(force = true)
-                }
-            }
-            return
-        }
-        auth.logout()
-        Timers.cancelAll(getApplication())
-        Schedules.cancelAll(getApplication())
-        // The automations go with the cache cleared here; the check they lean on stops right after.
-        cache.edit().clear().apply()
-        Alerts.schedule(getApplication())
-        history.clear()
-        Quick.refresh(getApplication())
-        _state.update {
-            UiState(
-                onboarded = true,
-                loggedIn = false,
-                marketplace = auth.marketplace,
-                autoUpdate = it.autoUpdate,
-                theme = it.theme,
-                look = it.look,
-                accent = it.accent,
-                layout = it.layout,
-                monitor = it.monitor,
-                pin = it.pin,
-                // SwitchBot is another account: signing out of Amazon leaves it linked.
-                switchBot = it.switchBot,
-                switchBotRemotes = it.switchBotRemotes,
-                remoteButtons = it.remoteButtons,
-                acSettings = it.acSettings,
-                hiddenRemotes = it.hiddenRemotes,
-                lgTvs = it.lgTvs,
-                update = it.update,
-                updatePrompt = it.updatePrompt,
-                updateProgress = it.updateProgress,
-            )
-        }
-    }
-
     fun refresh() {
-        if (!_state.value.loggedIn || refreshJob?.isActive == true) return
+        if (refreshJob?.isActive == true) return
         // The remotes change rarely and have no state: they are fetched on the side, without a word.
         if (switchBot.connected) {
             viewModelScope.launch {
                 guarded(quiet = true) { _state.update { it.copy(switchBotRemotes = switchBot.fetchRemotes()) } }
             }
         }
+        // The devices come from the home server only.
+        if (!ServerSync.active) return
         refreshJob = viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
             guarded {
@@ -701,7 +596,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * asks again shortly. The list of devices rarely changes and waits for a real [refresh].
      */
     fun poll() {
-        if (!_state.value.loggedIn || refreshJob?.isActive == true) return
+        if (!ServerSync.active || refreshJob?.isActive == true) return
         val known = queryable(_state.value.devices)
         if (known.isEmpty()) return refresh()
         refreshJob = viewModelScope.launch { guarded(quiet = true) { received(api.states(known)) } }
@@ -734,16 +629,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         command(device, { it.copy(power = on) }) { api.setPower(device, on) }
     }
 
-    /** Sets a color or a shade of white, by the name Alexa gives it. Lamps switch on when asked for one. */
+    /** Sets a color or a shade of white, by its name in [ColorChoice]. Lamps switch on when asked for one. */
     fun setColor(device: Device, choice: ColorChoice) {
         _haptics.tryEmit(Haptic.Tick)
-        command(device, { it.copy(colorName = choice.alexaName, power = true) }) {
-            if (choice.white) {
-                api.setColorTemperature(device, choice.alexaName)
-            } else {
-                api.setColor(device, choice.alexaName)
-            }
-        }
+        command(device, { it.copy(colorName = choice.alexaName, power = true) }) { api.setColor(device, choice.alexaName, choice.white) }
     }
 
     /** Switches [device] off in [minutes] minutes. */
@@ -773,7 +662,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             .forEach { switch(it, on) }
     }
 
-    /** Applies [optimistic] right away and rolls it back if Alexa refuses the command. */
+    /** Applies [optimistic] right away and rolls it back if the device refuses the command. */
     private fun command(device: Device, optimistic: (DeviceState) -> DeviceState, send: suspend () -> Unit) {
         val id = device.applianceId
         val before = _state.value.states[id]
@@ -827,7 +716,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * Acts on what the speech recognizer [heard], its guesses best first. A voice phrase of a custom
      * device runs it; a device, group, custom device or remote of the app named without doubt is
      * switched here. Anything else goes to the assistant, when there is one, which acts on it or
-     * answers; what is about nothing of the app goes on to Alexa, when an Echo was chosen for it.
+     * answers.
      */
     fun onSpeech(heard: List<String>) {
         val s = _state.value
@@ -841,24 +730,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (callOrNavigate(heard)) return
         if (searchWeb(heard)) return
         if (setClock(heard)) return
-        // What the app knows without doubt is done here: Alexa does not know the groups of the app, for one.
+        // What the app knows without doubt is done here, without asking the assistant.
         if (act(heard)) return
         if (playMusic(heard)) return
-        if (!assistantStore.configured) {
-            if (s.askAlexa) s.voiceEcho?.let { return sayToAlexa(it, said) }
-            return answer(parseVoice(heard, voiceDevices()))
-        }
+        if (!assistantStore.configured) return answer(parseVoice(heard, voiceDevices()))
         voiceJob?.cancel()
         voiceJob = viewModelScope.launch {
             val others = heard.filter { it.isNotBlank() && it != said }
             val request = if (others.isEmpty()) said else "$said\n(Other guesses of the speech recognizer: ${others.joinToString(" | ")})"
-            val plan = askAssistant(request, said)
-            // What is about nothing of the app, or what the assistant could not answer, goes on to Alexa.
-            if (plan != null && !plan.alexa) return@launch
-            if (_state.value.askAlexa) _state.value.voiceEcho?.let { return@launch sayToAlexa(it, said) }
-            if (plan == null) return@launch
-            dismissReply()
-            answer(parseVoice(heard, voiceDevices()))
+            askAssistant(request, said)
         }
     }
 
@@ -1159,7 +1039,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             runVoice(result.command)
             return true
         }
-        // What Alexa does not know is tried when no device of hers was clearly meant.
+        // What is not a device is tried when no device was clearly meant.
         // A remote learnt key by key has no power key to be told about.
         val remotes = s.shownRemotes.filter { it.kind != RemoteKind.CUSTOM }
         val extra = parseExtras(
@@ -1207,44 +1087,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Tells Alexa [said] through [echo], which answers aloud; what she answers is shown full screen too. */
-    private fun sayToAlexa(echo: Echo, said: String) {
-        val asked = VoiceReply(System.nanoTime(), fromAlexa = true, said = said)
-        _state.update { it.copy(reply = asked) }
-        viewModelScope.launch {
-            val since = System.currentTimeMillis()
-            // The Echo answers with its volume at zero, not to startle who is at home: the answer is read here.
-            val done = guarded { api.say(echo.serial, said, quiet = true) }
-            _haptics.tryEmit(if (done) Haptic.Confirm else Haptic.Reject)
-            val reply = if (done) alexaReply(echo.serial, since) else null
-            // Closed meanwhile, or replaced by a newer question: nothing to show.
-            _state.update { if (it.reply?.id == asked.id) it.copy(reply = asked.copy(reply = reply, waiting = false)) else it }
-            // Long answers take a while to be said: the volume comes back once it is likely over.
-            Quick.scope.launch {
-                delay(if (reply == null) 0L else (reply.length * 60L).coerceIn(1_500L, 20_000L))
-                runCatching { api.volume(echo.serial, ECHO_VOLUME) }
-            }
-        }
-    }
-
-    /** Waits for the answer of Alexa to reach the voice history, for some seconds at most. */
-    private suspend fun alexaReply(serial: String, since: Long): String? {
-        for (wait in listOf(3_000L, 3_000L, 4_000L, 5_000L)) {
-            delay(wait)
-            val text = try {
-                api.reply(serial, since)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Without the history Alexa has still answered aloud.
-                android.util.Log.w("Alexa", "Reply not read", e)
-                return null
-            }
-            if (text != null) return text
-        }
-        return null
-    }
-
     fun runVoice(command: VoiceCommand) {
         dismissVoice()
         _messages.tryEmit(command.label())
@@ -1261,19 +1103,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _messages.tryEmit(str(R.string.voice_unavailable))
     }
 
-    /** Copies to the clipboard everything Alexa says about [device], for writing support for it. */
-    fun copyDiagnostics(device: Device) {
-        val app = getApplication<Application>()
-        viewModelScope.launch {
-            val copied = guarded {
-                val text = api.diagnostics(device)
-                app.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Hommaterial: ${device.name}", text))
-            }
-            if (copied) Toast.makeText(app, str(R.string.diagnostics_copied), Toast.LENGTH_SHORT).show()
-        }
-    }
-
     fun setAlert(device: Device, alert: Alert) = setAlert(device.applianceId, alert)
 
     fun clearAlert(applianceId: String) = setAlert(applianceId, Alert())
@@ -1283,7 +1112,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(alerts = Alerts.all(getApplication())) }
     }
 
-    /** Moves a device to [room]: a name, an empty text for no room, or null to follow Alexa again. */
+    /** Moves a device to [room]: a name, an empty text for no room, or null to follow its service again. */
     fun setRoom(device: Device, room: String?) {
         val rooms = _state.value.rooms
         saveRooms(if (room == null) rooms - device.applianceId else rooms + (device.applianceId to room))
@@ -1291,7 +1120,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Creates the room [name] or edits the room [old]: gives it the name [name] and puts in it
-     * exactly the devices in [members]. Those taken out go back to their Alexa room.
+     * exactly the devices in [members]. Those taken out go back to the room their service gives them.
      */
     fun saveRoom(old: String?, name: String, members: Set<String>) {
         val s = _state.value
@@ -1302,7 +1131,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 id in members && device.room == name -> rooms.remove(id)
                 id in members -> rooms[id] = name
-                // Out of its own Alexa room a device can only go to no room at all.
+                // Out of the room of its service a device can only go to no room at all.
                 wasIn && device.room == old -> rooms[id] = ""
                 wasIn -> rooms.remove(id)
             }
@@ -1366,7 +1195,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(automations = Automations.all(getApplication())) }
     }
 
-    /** Sets [action] to happen once, in [minutes] minutes: the timer of what is not a device of Alexa. */
+    /** Sets [action] to happen once, in [minutes] minutes: the timer of what is not a device. */
     fun addTimer(action: MacroAction, label: String, minutes: Int) =
         addSchedule(action, label, System.currentTimeMillis() + minutes * 60_000L, emptySet())
 
@@ -1383,7 +1212,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(schedules = Schedules.all(getApplication())) }
     }
 
-    /** Removes a room created in the app; its devices go back to their Alexa room. */
+    /** Removes a room created in the app; its devices go back to the room of their service. */
     fun deleteRoom(room: String) {
         val s = _state.value
         saveRooms(s.rooms.filterValues { it != room }, s.roomList - room)
@@ -1456,11 +1285,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val outcome = Quick.runMacro(getApplication(), macro.id)
             _haptics.tryEmit(if (outcome.ok) Haptic.Confirm else Haptic.Reject)
-            if (outcome.loginExpired) {
-                _state.update { it.copy(loggedIn = false, loginMessage = str(R.string.login_expired)) }
-            } else {
-                _messages.tryEmit(outcome.message)
-            }
+            _messages.tryEmit(outcome.message)
             _state.update { it.copy(busy = it.busy - macro.id) }
         }
     }
@@ -1525,22 +1350,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun setAccent(accent: String) {
         settings.edit().putString("accent", accent).apply()
         _state.update { it.copy(accent = accent) }
-    }
-
-    /** Looks for the Echo devices of the account, for the settings to offer them. */
-    fun loadEchos() {
-        _state.update { it.copy(echos = null) }
-        viewModelScope.launch {
-            var found: List<Echo> = emptyList()
-            guarded { found = api.echos() }
-            _state.update { it.copy(echos = found) }
-        }
-    }
-
-    /** Sends what is said to the microphone to [echo], or, with null, has the app understand it by itself. */
-    fun setVoiceEcho(echo: Echo?) {
-        settings.edit().apply { if (echo == null) remove("voiceEcho") else putString("voiceEcho", echo.toJson().toString()) }.apply()
-        _state.update { it.copy(voiceEcho = echo) }
     }
 
     fun setMonitor(config: MonitorConfig) {
@@ -1772,12 +1581,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val parts = mutableListOf<String>()
         // The lists with what is left to do in each, read at once; the copy kept here when slow or offline.
-        // The names shown in the app: the shopping and to-do lists of Alexa have none of their own.
-        val every = alexaLists().orEmpty()
+        val every = allLists()
         val lists = every.distinctBy { listName(it).trim().lowercase() }
         if (lists.isNotEmpty()) {
             val items = coroutineScope {
-                lists.map { l -> async { withTimeoutOrNull(4_000) { alexaListItems(l.id) } ?: Offline.items(l.id) } }.map { it.await() }
+                lists.map { l -> async { withTimeoutOrNull(4_000) { listItems(l.id) } ?: Offline.items(l.id) } }.map { it.await() }
             }
             parts += listsContext(lists.zip(items) { l, all -> listName(l) to all?.filter { !it.completed }?.map { it.name } })
             // The lists chosen in the settings for what is to do and to buy, when the request names none.
@@ -1816,14 +1624,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * [extra] more to know (a note to sum up). Gives back what it answered, null when it failed.
      */
     private suspend fun askAssistant(request: String, said: String, extra: String = ""): AgentPlan? {
-        val asked = VoiceReply(System.nanoTime(), fromAlexa = false, said = said)
+        val asked = VoiceReply(System.nanoTime(), said = said)
         _state.update { it.copy(reply = asked) }
         // Closed meanwhile, or replaced by a newer request: nothing to show.
         fun show(change: (VoiceReply) -> VoiceReply) =
             _state.update { if (it.reply?.id == asked.id) it.copy(reply = change(asked.copy(waiting = false))) else it }
         val plan = try {
             val catalog = assistantCatalog()
-            val context = listOf(agentContext(), extra, if (_state.value.askAlexa) "" else NO_ALEXA).filter { it.isNotBlank() }.joinToString("\n")
+            val context = listOf(agentContext(), extra).filter { it.isNotBlank() }.joinToString("\n")
             val prompt = agentPrompt(catalog, assistantStore.house(), assistantLanguage, nowText(), context)
             parseAgent(workersAi.agent(assistantStore.accountId(), assistantStore.token(), assistantStore.model(), prompt, request), catalog)
         } catch (e: CancellationException) {
@@ -1836,7 +1644,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             show { it.copy(reply = e.message ?: str(R.string.something_wrong)) }
             return null
         }
-        if (plan.alexa) return plan
         if (plan.needsConfirm) {
             show { it.copy(reply = plan.reply.ifEmpty { str(R.string.ai_confirm_text) }, actions = plan.actions) }
         } else {
@@ -1912,7 +1719,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Shows full screen, or in the chat, the answer the web gives to [query], with the pages it comes from. */
     private suspend fun webSearch(query: String, key: String) {
-        val asked = VoiceReply(System.nanoTime(), fromAlexa = false, said = query)
+        val asked = VoiceReply(System.nanoTime(), said = query)
         _state.update { it.copy(reply = asked) }
         fun show(change: (VoiceReply) -> VoiceReply) =
             _state.update { if (it.reply?.id == asked.id) it.copy(reply = change(asked.copy(waiting = false))) else it }
@@ -1960,7 +1767,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The web search of the home server, with the key of the account: the same answer as the web app gets. */
     private suspend fun serverSearch(query: String) {
-        val asked = VoiceReply(System.nanoTime(), fromAlexa = false, said = query)
+        val asked = VoiceReply(System.nanoTime(), said = query)
         _state.update { it.copy(reply = asked) }
         fun show(change: (VoiceReply) -> VoiceReply) =
             _state.update { if (it.reply?.id == asked.id) it.copy(reply = change(asked.copy(waiting = false))) else it }
@@ -1978,11 +1785,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             show { it.copy(reply = e.message ?: str(R.string.something_wrong)) }
         }
-    }
-
-    fun setAskAlexa(on: Boolean) {
-        settings.edit().putBoolean("askAlexa", on).apply()
-        _state.update { it.copy(askAlexa = on) }
     }
 
     fun setAssistOnLock(on: Boolean) {
@@ -2024,10 +1826,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The list meant by [said]. The to-do and shopping lists of Alexa, or their names, mean the ones
-     * chosen in the settings: those of Notion, say, or Alexa's own when none was chosen.
+     * The list meant by [said]. The words for the to-do and shopping lists mean the ones chosen in
+     * the settings.
      */
-    private fun listFor(lists: List<AlexaList>, said: String): AlexaList? {
+    private fun listFor(lists: List<TodoList>, said: String): TodoList? {
         val found = closestList(lists, said) { listName(it) }
         if (found != null && found.type != ListViews.TO_DO && found.type != ListViews.SHOPPING) return found
         val type = found?.type ?: mapOf(ListViews.TO_DO to R.string.list_todo, ListViews.SHOPPING to R.string.list_shopping)
@@ -2053,12 +1855,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 "list" -> {
-                    val list = listFor(alexaLists().orEmpty(), a.list)
+                    val list = listFor(allLists(), a.list)
                     if (list == null) {
                         ok = false
                     } else {
                         for (item in a.items) {
-                            if (list.type == LIST_NOTION) ok = addNotionItem(list.id, item) && ok else addAlexaListItem(list.id, item)
+                            ok = addNotionItem(list.id, item) && ok
                         }
                     }
                 }
@@ -2484,8 +2286,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun readings(device: Device): List<Reading> = history.readings(device.applianceId)
 
-    // --- the lists of Alexa ----------------------------------------------------------------------
-    // Asked to Alexa every time, not kept: they change from the Echo devices and the Alexa app too.
+    // --- the lists: those of Notion chosen ---------------------------------------------------------
 
     /** Runs [block] for the lists screen, telling a failure as the rest of the app does; null when it failed. */
     private suspend fun <T> onList(block: suspend () -> T): T? {
@@ -2495,7 +2296,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Reads [fresh] from Alexa or Google, sending first what waits and keeping what comes for later.
+     * Reads [fresh] from Notion or Google, sending first what waits and keeping what comes for later.
      * Without internet it is what was kept; null only when nothing was, with the reason told.
      */
     private suspend fun <T> readKept(kept: () -> T?, keep: (T) -> Unit, fresh: suspend () -> T): T? = try {
@@ -2505,9 +2306,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         throw e
     } catch (e: java.io.IOException) {
         kept() ?: null.also { _messages.tryEmit(str(R.string.no_connection)) }
-    } catch (e: NotLoggedInException) {
-        _state.update { it.copy(loggedIn = false, loginMessage = e.message) }
-        kept()
     } catch (e: Exception) {
         _messages.tryEmit(e.message ?: str(R.string.something_wrong))
         kept()
@@ -2518,29 +2316,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { runCatching { Offline.flush() } }
     }
 
-    /** The lists of Alexa, then those chosen of Notion; those of Notion alone when Alexa has none to give or is left out. */
-    suspend fun alexaLists(): List<AlexaList>? {
-        val fromNotion = if (notionStore.linked) notionStore.lists().map { AlexaList(it.listId, it.name, LIST_NOTION, null) } else emptyList()
-        // The lists of Alexa can be left out in the settings, for those of Notion alone.
-        if (!_state.value.listViews.alexa) return fromNotion
-        if (!_state.value.loggedIn && fromNotion.isNotEmpty()) return fromNotion
-        val fromAlexa = readKept(Offline::lists, Offline::putLists) { api.lists() }
-        if (fromAlexa == null && fromNotion.isEmpty()) return null
-        return fromAlexa.orEmpty() + fromNotion
-    }
+    /** The lists of Notion chosen in the settings. */
+    fun allLists(): List<TodoList> =
+        if (notionStore.linked) notionStore.lists().map { TodoList(it.listId, it.name, LIST_NOTION, null) } else emptyList()
 
-    /** The items of a list as Alexa has them, with what was changed here and waits to be sent. */
-    suspend fun alexaListItems(listId: String): List<ListItem>? {
-        NotionSource.ofList(listId)?.let { source ->
-            return readKept({ Offline.items(listId) }, { Offline.putItems(listId, it) }) { notion.items(source) }
-                .also { Boards.update(getApplication()) }
-        }
-        return readKept({ Offline.items(listId) }, { Offline.putItems(listId, it) }) { api.listItems(listId) }
-            ?.let { Offline.withPending(listId, it) }
+    /** The items of a list, or the copy kept of them when Notion cannot be reached. */
+    suspend fun listItems(listId: String): List<ListItem>? {
+        val source = NotionSource.ofList(listId) ?: return null
+        return readKept({ Offline.items(listId) }, { Offline.putItems(listId, it) }) { notion.items(source) }
             .also { Boards.update(getApplication()) }
     }
 
-    // A list of Notion changes at once, with internet only: Notion is not kept in order as Alexa is.
+    // A list of Notion changes at once, with internet only.
 
     suspend fun addNotionItem(listId: String, name: String): Boolean {
         val source = NotionSource.ofList(listId) ?: return false
@@ -2638,23 +2425,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun addToNote(id: String, text: String): Boolean =
         guarded { notion.addToNote(id, text) }.also { _haptics.tryEmit(if (it) Haptic.Confirm else Haptic.Reject) }
 
-    /** The items as last read, with what waits: shown at once after a change. */
-    fun keptListItems(listId: String): List<ListItem>? = Offline.items(listId)?.let { Offline.withPending(listId, it) }
-
-    // A change to a list waits in order and goes when it can: at once, or when internet comes back.
-    fun addAlexaListItem(listId: String, name: String) {
-        _haptics.tryEmit(Haptic.Confirm)
-        Offline.addItem(listId, name)
-    }
-
-    fun setAlexaListItemDone(listId: String, item: ListItem, completed: Boolean) {
-        _haptics.tryEmit(if (completed) Haptic.On else Haptic.Off)
-        Offline.setItemDone(listId, item, completed)
-    }
-
-    fun renameAlexaListItem(listId: String, item: ListItem, name: String) = Offline.renameItem(listId, item, name)
-
-    fun deleteAlexaListItem(listId: String, item: ListItem) = Offline.deleteItem(listId, item)
+    /** The items as last read: shown at once after a change. */
+    fun keptListItems(listId: String): List<ListItem>? = Offline.items(listId)
 
     // --- the calendar ----------------------------------------------------------------------------
 
@@ -2776,7 +2548,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (weatherLoading || (!force && read != null && System.currentTimeMillis() - read.readAt < WEATHER_FRESH_MS)) return
         weatherLoading = true
         viewModelScope.launch {
-            val info = runCatching { Weather.forecast(alexa.http, place) }.getOrNull()
+            val info = runCatching { Weather.forecast(clients.http, place) }.getOrNull()
             weatherLoading = false
             if (_state.value.weather != place) return@launch
             _state.update { if (info != null) it.copy(weatherInfo = info, weatherFailed = false) else it.copy(weatherFailed = true) }
@@ -2784,7 +2556,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The towns called like [query], to choose the place of the weather; null when they cannot be read. */
-    suspend fun weatherPlaces(query: String): List<WeatherPlace>? = runCatching { Weather.places(alexa.http, query) }.getOrNull()
+    suspend fun weatherPlaces(query: String): List<WeatherPlace>? = runCatching { Weather.places(clients.http, query) }.getOrNull()
 
     private var teamLoading = false
 
@@ -2795,7 +2567,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (teamLoading || (!force && read != null && System.currentTimeMillis() - read.readAt < TEAM_FRESH_MS)) return
         teamLoading = true
         viewModelScope.launch {
-            val info = runCatching { Football.team(alexa.http, team) }.getOrNull()
+            val info = runCatching { Football.team(clients.http, team) }.getOrNull()
             teamLoading = false
             if (_state.value.team != team) return@launch
             _state.update { if (info != null) it.copy(teamInfo = info, teamFailed = false) else it.copy(teamFailed = true) }
@@ -2805,7 +2577,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The teams that can be chosen, by league; null when they cannot be read. */
-    suspend fun footballTeams(): List<Pair<League, List<FavoriteTeam>>>? = runCatching { Football.teams(alexa.http) }.getOrNull()
+    suspend fun footballTeams(): List<Pair<League, List<FavoriteTeam>>>? = runCatching { Football.teams(clients.http) }.getOrNull()
 
     fun setCalendarHome(on: Boolean) {
         settings.edit().putBoolean("calendarHome", on).apply()
@@ -2872,7 +2644,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 File(getApplication<Application>().filesDir, BEFORE_SERVER).writeText(currentBackup().toString())
                 ServerSync.link(url, username, password, register, invite)
                 val s = _state.value
-                val phoneHasData = auth.refreshToken != null || s.devices.isNotEmpty() || s.groups.isNotEmpty() ||
+                val phoneHasData = s.devices.isNotEmpty() || s.groups.isNotEmpty() ||
                     s.macros.isNotEmpty() || s.schedules.isNotEmpty() || s.automations.isNotEmpty()
                 if (phoneHasData) {
                     _state.update { it.copy(serverBusy = false, serverChoice = true) }
@@ -2896,14 +2668,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun switchData(phone: Boolean) {
         try {
             if (phone) {
-                ServerSync.usePhoneData(currentBackup(), auth.refreshToken, auth.marketplace.domain)
+                ServerSync.usePhoneData(currentBackup())
             } else {
                 ServerSync.useServerData()
             }
             // The phone no longer carries anything out: the server does, and the phone tells what it did.
             Alerts.schedule(getApplication())
             reloadFromPhone()
-            _state.update { it.copy(serverBusy = false, loggedIn = auth.isLoggedIn) }
+            _state.update { it.copy(serverBusy = false) }
             _messages.tryEmit(str(R.string.server_linked))
             refresh()
         } catch (e: CancellationException) {
@@ -2932,6 +2704,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val before = File(app.filesDir, BEFORE_SERVER)
             val keys = if (restore) null else runCatching { ServerSync.keys() }.getOrNull()
             ServerSync.unlink()
+            // Without the server the phone has no devices: they came from it.
+            cache.edit().remove("devices").remove("states").apply()
             if (restore && before.exists()) {
                 runCatching { restore(JSONObject(before.readText()), BackupSection.entries.toSet()) }
             } else if (keys != null) {
@@ -2945,7 +2719,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             Schedules.rearm(app)
             Alerts.schedule(app)
             reloadFromPhone()
-            _state.update { it.copy(serverBusy = false, loggedIn = auth.isLoggedIn) }
+            _state.update { it.copy(serverBusy = false) }
             Quick.refresh(app)
         }
     }
@@ -3015,15 +2789,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(updatePrompt = false, updateProgress = null) }
     }
 
-    /** Runs [block], turning failures into a message, unless [quiet], or a return to the sign-in screen. */
+    /** Runs [block], turning failures into a message, unless [quiet]. */
     private suspend fun guarded(quiet: Boolean = false, block: suspend () -> Unit): Boolean = try {
         block()
         true
     } catch (e: CancellationException) {
         throw e
-    } catch (e: NotLoggedInException) {
-        _state.update { it.copy(loggedIn = false, loginMessage = e.message) }
-        false
     } catch (e: java.io.IOException) {
         if (!quiet) _messages.tryEmit(str(R.string.no_connection))
         false

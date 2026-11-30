@@ -67,7 +67,7 @@ data class AcSetting(val temperature: Int = 24, val mode: Int = 2, val fan: Int 
 }
 
 /**
- * The official SwitchBot API, used only for the infrared remotes, which Alexa barely knows. The
+ * The official SwitchBot API, used here for the infrared remotes. The
  * token and the secret come from the SwitchBot app and stay on the phone.
  */
 class SwitchBot(context: Context, private val http: OkHttpClient) {

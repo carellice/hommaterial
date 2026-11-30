@@ -4,7 +4,7 @@ import { currentUserId, getMeta, setMeta } from './db.ts'
 // Node runs this file with type stripping: no enums, namespaces or parameter properties.
 export class HttpError extends Error {
   status: number
-  /** What the app does about it: "alexa_login" brings back the Amazon sign-in, "offline" says there is no connection. */
+  /** What the app does about it: "offline" says there is no connection. */
   code: string | null
   constructor(status: number, message: string, code: string | null = null) {
     super(message)
@@ -13,14 +13,7 @@ export class HttpError extends Error {
   }
 }
 
-/** The Amazon session is missing or no longer accepted. */
-export class NotLoggedInError extends HttpError {
-  constructor(message = str('login_required')) {
-    super(409, message, 'alexa_login')
-  }
-}
-
-/** A server out there (Amazon, SwitchBot, Cloudflare) cannot be reached. */
+/** A server out there (SwitchBot, Cloudflare, Notion) cannot be reached. */
 export class OfflineError extends HttpError {
   constructor(message = str('no_connection')) {
     super(502, message, 'offline')

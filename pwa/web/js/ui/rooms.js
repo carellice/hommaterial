@@ -18,8 +18,8 @@ const Check = ({ pick, checked, enabled = true, onChange }) => html`
 
 /**
  * Lets the user move what is called [name] to one of the [rooms], to a new one or to none.
- * [onPick] receives the room, an empty text for no room at all, or null to follow Alexa again:
- * a choice offered, worded as [follow], only to what has a room in Alexa.
+ * [onPick] receives the room, an empty text for no room at all, or null to follow its service again:
+ * a choice offered, worded as [follow], only to what has a room in its service.
  */
 export function RoomPicker({ name, follow, current, rooms, onPick, onDismiss }) {
   const [created, setCreated] = useState('');
@@ -36,7 +36,7 @@ export function RoomPicker({ name, follow, current, rooms, onPick, onDismiss }) 
 
 /**
  * Edits a room or a group: its name and which of the [picks] belong to it. [onDelete] is null
- * for what cannot be deleted, such as the rooms that come from Alexa.
+ * for what cannot be deleted, such as the rooms that come from the services.
  */
 export function MembersDialog({ title, hint, name, picks, members, onSave, onDelete, onDismiss }) {
   const [typed, setTyped] = useState(name);

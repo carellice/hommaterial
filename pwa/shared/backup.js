@@ -34,7 +34,6 @@ export function parseBackup(text) {
     if (a.type === 'remote' && a.target && a.value) return;
     if (a.type === 'macro' && allowMacro && a.target) return;
     if (a.type === 'wait' && /^\d+$/.test(a.value) && Number(a.value) <= 300) return;
-    if (a.type === 'alexa' && a.target && a.value) return;
     throw new Error('Invalid action');
   };
   for (const s of backup.schedules || []) {
@@ -45,7 +44,11 @@ export function parseBackup(text) {
     if (!a || !a.id || !a.device || !['on', 'off', 'temperatureAbove', 'temperatureBelow', 'humidityAbove', 'humidityBelow'].includes(a.trigger) || !Number.isFinite(a.threshold ?? 0)) throw new Error('Invalid automation');
     action(a.action);
   }
-  for (const m of backup.macros || []) for (const step of [...(m.steps || []), ...(m.otherwise || [])]) action(step, false);
+  for (const m of backup.macros || []) {
+    // Older backups may tell Alexa something through an Echo: the app no longer can, the step goes.
+    for (const key of ['steps', 'otherwise']) if (Array.isArray(m[key])) m[key] = m[key].filter((step) => step?.type !== 'alexa');
+    for (const step of [...(m.steps || []), ...(m.otherwise || [])]) action(step, false);
+  }
   if (backup.lgTvs !== undefined) {
     if (!Array.isArray(backup.lgTvs)) throw new Error('Invalid LG TVs');
     for (const tv of backup.lgTvs) {
