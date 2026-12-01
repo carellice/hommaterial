@@ -108,6 +108,7 @@ import app.hommaterial.data.agentPrompt
 import app.hommaterial.data.closestList
 import app.hommaterial.ui.listName
 import app.hommaterial.data.listsContext
+import app.hommaterial.data.weatherContext
 import app.hommaterial.data.parseAgent
 import app.hommaterial.data.historyLine
 import app.hommaterial.data.ACTION_MACRO
@@ -1667,6 +1668,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val sensors = s.devices.filter { it.applianceId !in s.hidden }
             .mapNotNull { d -> history.readings(d.applianceId).takeIf { it.isNotEmpty() }?.let { historyLine(d.name, it) } }
         if (sensors.isNotEmpty()) parts += "Sensor history:\n" + sensors.joinToString("\n")
+        // The weather of the place chosen in the settings: the copy shown when fresh, else read now.
+        s.weather?.let { place ->
+            val kept = s.weatherInfo
+            val info = kept?.takeIf { System.currentTimeMillis() - it.readAt < WEATHER_FRESH_MS }
+                ?: withTimeoutOrNull(4_000) { runCatching { Weather.forecast(clients.http, place) }.getOrNull() }
+                ?: kept
+            if (info != null) parts += weatherContext(place.name, info)
+        }
         return parts.joinToString("\n")
     }
 

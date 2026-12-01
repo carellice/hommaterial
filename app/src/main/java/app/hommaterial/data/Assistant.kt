@@ -431,10 +431,11 @@ A list may be said loosely (no dashes or spaces, singular for plural, another wo
   A day said apart ("tranne domenica dalle 20 alle 22") takes its own start and end, not those of the others.
 "Tutto tranne X" means each switchable device (of the room, if one is said) except X, one action each.
 Questions about the home (what is on, temperatures, how a sensor went, the agenda, what is in a list) are answered
-in the reply from the data below, with no actions. A brief of the day: greet, then what is on, the temperatures,
+in the reply from the data below, with no actions. A brief of the day: greet, then the weather, what is on, the temperatures,
 the events of today and tomorrow, the timers; six sentences at most. A note given below is summed up in a few sentences.
 What is about nothing of this app (general knowledge, advice, conversation, a question of any kind) is answered
-by you in the reply, in a few sentences, with no actions. For what you cannot know (the weather now, today's news), say so briefly.
+by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather when none is given below), say so briefly.
+The weather, the degrees outside, rain or what to wear are answered from the weather below, never from the sensors of the home.
 The reply is read aloud: short plain sentences, no lists, no markdown, never the ids. When acting, say briefly what you do.
 Use only what is listed; when something asked for is not there, say so and do nothing about it."""
 

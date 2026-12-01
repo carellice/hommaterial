@@ -37,6 +37,34 @@ data class WeatherInfo(
     val readAt: Long = System.currentTimeMillis(),
 )
 
+/** What a WMO weather code means, in English for the assistant. The web app: skyText in store.js. */
+fun skyText(code: Int): String = when {
+    code == 0 -> "clear"
+    code == 1 -> "mostly clear"
+    code == 2 -> "partly cloudy"
+    code == 3 -> "overcast"
+    code == 45 || code == 48 -> "fog"
+    code in 51..57 -> "drizzle"
+    code in 61..67 -> "rain"
+    code in 71..77 || code == 85 || code == 86 -> "snow"
+    code in 80..82 -> "showers"
+    code >= 95 -> "thunderstorm"
+    else -> "cloudy"
+}
+
+/** The weather for the assistant: now and the next days. Kept alike to weatherContext in store.js. */
+fun weatherContext(place: String, w: WeatherInfo): String = buildString {
+    fun t(v: Double) = "%.0f°C".format(Locale.ROOT, v)
+    append("Weather outside in \"").append(place).append("\" (the forecast of the app; questions on the weather, ")
+    append("on the degrees outside or on what to wear are answered from it, not from the sensors of the home):\n")
+    append("- now: ").append(skyText(w.code)).append(", ").append(t(w.temperature)).append(" (feels ").append(t(w.feels))
+    append("), humidity ").append(w.humidity).append("%, wind ").append("%.0f".format(Locale.ROOT, w.wind)).append(" km/h")
+    for (d in w.days) {
+        append("\n- ").append(d.date).append(": ").append(skyText(d.code)).append(", ").append(t(d.min)).append(" to ").append(t(d.max))
+        d.rain?.let { append(", rain ").append(it).append('%') }
+    }
+}
+
 object Weather {
     private suspend fun read(http: OkHttpClient, url: String): JSONObject = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).build()).execute().use { response ->

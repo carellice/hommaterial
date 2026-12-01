@@ -1183,7 +1183,35 @@ async function agentContext() {
     ...state.schedules.filter((it) => it.enabled).map((it) => `- ${it.label} at ${clock(it.at)}${it.days.length ? ' (repeats)' : ''}`),
   ];
   if (timers.length) parts.push(`Timers and schedules:\n${timers.join('\n')}`);
+  // The weather of the place chosen in the settings: read again first when old, for four seconds at most.
+  if (state.weather) {
+    await Promise.race([loadWeather(), new Promise((done) => setTimeout(done, 4000))]);
+    if (state.weatherInfo) parts.push(weatherContext(state.weather.name, state.weatherInfo));
+  }
   return parts.join('\n');
+}
+
+/** What a WMO weather code means, in English for the assistant. The app: skyText in Weather.kt. */
+function skyText(code) {
+  if (code === 0) return 'clear';
+  if (code === 1) return 'mostly clear';
+  if (code === 2) return 'partly cloudy';
+  if (code === 3) return 'overcast';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 51 && code <= 57) return 'drizzle';
+  if (code >= 61 && code <= 67) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 80 && code <= 82) return 'showers';
+  if (code >= 95) return 'thunderstorm';
+  return 'cloudy';
+}
+
+/** The weather for the assistant: now and the next days. Kept alike to weatherContext in Weather.kt. */
+function weatherContext(place, w) {
+  const t = (v) => `${Math.round(v)}°C`;
+  return `Weather outside in "${place}" (the forecast of the app; questions on the weather, on the degrees outside or on what to wear are answered from it, not from the sensors of the home):\n`
+    + `- now: ${skyText(w.code)}, ${t(w.temperature)} (feels ${t(w.feels)}), humidity ${w.humidity}%, wind ${Math.round(w.wind)} km/h`
+    + w.days.map((d) => `\n- ${d.date}: ${skyText(d.code)}, ${t(d.min)} to ${t(d.max)}${d.rain != null ? `, rain ${d.rain}%` : ''}`).join('');
 }
 
 const nowText = () => new Date().toLocaleString(lang(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
