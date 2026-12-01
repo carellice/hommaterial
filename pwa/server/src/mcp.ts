@@ -108,10 +108,11 @@ const WORDS = {
 }
 const words = (req: IncomingMessage) => (String(req.headers['accept-language'] ?? '').toLowerCase().startsWith('it') ? WORDS.it : WORDS.en)
 
-function page(res: ServerResponse, status: number, html: string) {
+// formTo: where the sign-in sends the browser back; Chrome applies form-action to that redirect too.
+function page(res: ServerResponse, status: number, html: string, formTo = '') {
   res.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+    'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${formTo}; frame-ancestors 'none'`,
     'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
   })
   res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -129,7 +130,7 @@ function loginPage(req: IncomingMessage, res: ServerResponse, params: Record<str
 ${error ? `<p class="e">${escape(error)}</p>` : ''}<form method="post" action="/authorize">${hidden}
 <label>${w.user}<input name="username" autocomplete="username" autocapitalize="none" required value="${escape(params.username ?? '')}"></label>
 <label>${w.password}<input name="password" type="password" autocomplete="current-password" required></label>
-<button>${w.allow}</button></form><p class="s">${w.back.replace('%s', escape(new URL(params.redirect_uri).host))} ${w.revoke}</p>`)
+<button>${w.allow}</button></form><p class="s">${w.back.replace('%s', escape(new URL(params.redirect_uri).host))} ${w.revoke}</p>`, new URL(params.redirect_uri).origin)
 }
 
 // --- OAuth ---------------------------------------------------------------------------------------
