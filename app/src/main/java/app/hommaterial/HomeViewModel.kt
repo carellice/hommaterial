@@ -1125,7 +1125,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         dismissVoice()
         _state.update { it.copy(voiceShown = command.devices.map { d -> d.applianceId }) }
         _messages.tryEmit(command.label())
-        if (command.room != null) {
+        if (command.room != null || command.devices.size > 1) {
             setRoomPower(command.devices, command.on)
         } else {
             setPower(command.devices.single(), command.on)
@@ -2976,5 +2976,5 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 /** The command as a sentence, to offer it or to say it is being carried out. */
 fun VoiceCommand.label(): String = when {
     room != null -> str(if (on) R.string.voice_room_on else R.string.voice_room_off, room)
-    else -> str(if (on) R.string.voice_on else R.string.voice_off, devices.single().name)
+    else -> str(if (on) R.string.voice_on else R.string.voice_off, devices.joinToString(", ") { it.name })
 }

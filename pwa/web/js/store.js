@@ -1091,13 +1091,13 @@ export async function onSpeech(heard) {
 /** The command as a sentence, to offer it or to say it is being carried out. */
 export function voiceLabel(command) {
   if (command.room != null) return str(command.on ? 'voice_room_on' : 'voice_room_off', command.room);
-  return str(command.on ? 'voice_on' : 'voice_off', command.devices[0].name);
+  return str(command.on ? 'voice_on' : 'voice_off', command.devices.map((d) => d.name).join(', '));
 }
 
 export function runVoice(command) {
   dismissVoice();
   say(voiceLabel(command));
-  if (command.room != null) setRoomPower(command.devices, command.on);
+  if (command.room != null || command.devices.length > 1) setRoomPower(command.devices, command.on);
   else setPower(command.devices[0], command.on);
 }
 

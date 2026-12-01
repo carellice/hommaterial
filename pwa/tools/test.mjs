@@ -151,6 +151,17 @@ await test('the other names of a room count as its name', () => {
   assert.equal(ran(parseVoice(['accendi la luce in camera Flavio'], devices, aliases)).devices[0].name, 'Luce');
   assert.equal(asked(parseVoice(['spegni tutto in camera Flavio'], devices, aliases))[0].room, 'Studio');
 });
+await test('more devices in one sentence', () => {
+  const home = [['a', 'Plafoniera', 'Camera di Flavio'], ['b', 'Monitor', 'Camera di Flavio'], ['c', 'Portatile lavoro', 'Camera di Flavio'], ['d', 'Plafoniera', 'Salotto']]
+    .map(([applianceId, name, room]) => ({ applianceId, name, room, hasPower: true }));
+  const on = ran(parseVoice(['accendi portatile lavoro e plafoniera in camera di Flavio'], home));
+  assert.deepEqual(on.devices.map((d) => d.applianceId), ['c', 'a']);
+  assert.equal(on.on, true);
+  const off = ran(parseVoice(['spegni plafoniera, monitor e portatile lavoro in camera di Flavio'], home));
+  assert.deepEqual(off.devices.map((d) => d.applianceId), ['a', 'b', 'c']);
+  assert.equal(off.on, false);
+  assert.equal(parseVoice(['spegni plafoniera e monitor'], home).type, 'ask');
+});
 await test('exact name runs at once', () => {
   const command = ran(run('accendi la lampada'));
   assert.equal(command.devices[0].name, 'Lampada');

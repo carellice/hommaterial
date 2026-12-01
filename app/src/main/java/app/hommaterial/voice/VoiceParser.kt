@@ -157,6 +157,7 @@ private fun interpret(sentence: String, devices: List<Device>, aliases: Map<Stri
     val ranked = (if (wholeRoom) rooms + singles else singles + rooms).sortedByDescending { it.second }
     val top = ranked.firstOrNull() ?: return 0.0 to VoiceResult.Unknown(sentence)
     val certain = top.second == 1.0 && ranked.count { it.second == 1.0 } == 1 && top.first.room == null
+    if (!certain && !wholeRoom) several(sentence, on, devices, ::names)?.let { return 1.0 to VoiceResult.Run(it) }
     val result = if (certain) {
         VoiceResult.Run(top.first)
     } else {
@@ -164,6 +165,32 @@ private fun interpret(sentence: String, devices: List<Device>, aliases: Map<Stri
         VoiceResult.Ask(sentence, ranked.take(MAX_OPTIONS).map { it.first })
     }
     return top.second to result
+}
+
+private val AND_WORDS = setOf("e", "ed", "and")
+
+/**
+ * Several devices named in one [sentence], joined by "e" or commas: "spegni plafoniera, monitor e
+ * portatile in camera di Flavio". A room said anywhere holds them all. Each must be named without
+ * doubt, else null: one misheard name and the sentence is read as usual.
+ */
+private fun several(sentence: String, on: Boolean, devices: List<Device>, names: (String?) -> List<String>): VoiceCommand? {
+    val all = words(sentence.replace(",", " e ")).filter { it !in ON_WORDS && it !in OFF_WORDS }
+    if (all.none { it in AND_WORDS }) return null
+    // The longest room name said wins: "camera di Flavio" over "camera".
+    val (room, roomWords) = devices.mapNotNull { it.room }.distinct()
+        .flatMap { r -> names(r).map { r to words(it).filter { w -> w !in FILLER_WORDS } } }
+        .filter { (_, w) -> w.isNotEmpty() && w.all { x -> all.any { alike(it, x) } } }
+        .maxByOrNull { it.second.size } ?: (null to emptyList())
+    val pool = if (room == null) devices else devices.filter { it.room == room }
+    val parts = mutableListOf(mutableListOf<String>())
+    for (w in all) if (w in AND_WORDS) parts += mutableListOf<String>() else if (w !in FILLER_WORDS) parts.last() += w
+    val named = parts.filter { part -> part.isNotEmpty() && !part.all { w -> roomWords.any { alike(w, it) } } }
+    if (named.size < 2) return null
+    val chosen = named.map { part ->
+        pool.filter { score(part, words(it.name), names(it.room).flatMap(::words)) == 1.0 }.singleOrNull() ?: return null
+    }
+    return VoiceCommand(on, chosen.distinct())
 }
 
 private val OPEN_WORDS = setOf("apri", "aprire", "aprimi", "apra", "open")

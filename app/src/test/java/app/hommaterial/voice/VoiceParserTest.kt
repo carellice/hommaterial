@@ -65,6 +65,24 @@ class VoiceParserTest {
     }
 
     @Test
+    fun severalDevicesAtOnce() {
+        val home = listOf(
+            device("a", "Plafoniera", "Camera di Flavio"),
+            device("b", "Monitor", "Camera di Flavio"),
+            device("c", "Portatile lavoro", "Camera di Flavio"),
+            device("d", "Plafoniera", "Salotto"),
+        )
+        val on = ran(parseVoice(listOf("accendi portatile lavoro e plafoniera in camera di Flavio"), home))
+        assertEquals(listOf("c", "a"), on.devices.map { it.applianceId })
+        assertTrue(on.on)
+        val off = ran(parseVoice(listOf("spegni plafoniera, monitor e portatile lavoro in camera di Flavio"), home))
+        assertEquals(listOf("a", "b", "c"), off.devices.map { it.applianceId })
+        assertEquals(false, off.on)
+        // Without the room the plafoniera is not told apart: asked as usual.
+        assertTrue(parseVoice(listOf("spegni plafoniera e monitor"), home) is VoiceResult.Ask)
+    }
+
+    @Test
     fun partialNameAsks() {
         val options = asked(run("accendi il forno"))
         assertEquals("Presa forno", options.first().devices.single().name)
