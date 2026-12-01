@@ -116,6 +116,7 @@ export const DEFAULTS: Record<string, unknown> = {
   favorites: [],
   rooms: {},
   roomList: [],
+  roomAliases: {},
   groups: [],
   order: {},
   tileSpans: {},

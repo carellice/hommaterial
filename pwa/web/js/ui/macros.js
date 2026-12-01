@@ -105,7 +105,9 @@ export function MacroEditor({ macro, s, onDismiss }) {
  * The phrases that, said to the microphone of the app, run the custom device; one is added by typing
  * it or, with the assistant, picked among those it [suggest]s.
  */
-function PhraseList({ phrases, onChange, suggest }) {
+export function PhraseList({ phrases, onChange, suggest, words = {} }) {
+  // The words of the list: those of the phrases of a custom device, unless others are given.
+  const w = { title: 'macro_phrases', text: 'macro_phrases_text', add: 'macro_phrase_add', hint: 'macro_phrase_hint', thinking: 'macro_phrases_thinking', ...words };
   const [typed, setTyped] = useState('');
   const [suggesting, setSuggesting] = useState(false);
   const addPhrase = (text) => {
@@ -118,24 +120,24 @@ function PhraseList({ phrases, onChange, suggest }) {
   };
   return html`
     <${Card}>
-      <div class="card-title title-medium">${str('macro_phrases')}</div>
-      <div class="body-medium supporting" style="padding:0 16px 4px">${str('macro_phrases_text')}</div>
+      <div class="card-title title-medium">${str(w.title)}</div>
+      <div class="body-medium supporting" style="padding:0 16px 4px">${str(w.text)}</div>
       ${phrases.map((phrase) => html`
         <${Setting} key=${phrase} lead=${html`<${Icon} name="record_voice_over" />`} title=${`“${phrase}”`} trailing=${html`
           <${IconButton} icon="close" label=${str('macro_phrase_remove')} onClick=${() => onChange(phrases.filter((it) => it !== phrase))} />`} />`)}
       <div class="phrase-add">
-        <${Field} label=${str('macro_phrase_add')} support=${str('macro_phrase_hint')} value=${typed} onInput=${setTyped} onEnter=${add} />
-        <${IconButton} icon="add" label=${str('macro_phrase_add')} disabled=${!typed.trim()} onClick=${add} />
+        <${Field} label=${str(w.add)} support=${str(w.hint)} value=${typed} onInput=${setTyped} onEnter=${add} />
+        <${IconButton} icon="add" label=${str(w.add)} disabled=${!typed.trim()} onClick=${add} />
       </div>
       ${suggest && html`<button class="text-btn phrase-suggest" onClick=${() => setSuggesting(true)}>
         <${Icon} name="auto_awesome" /> ${str('macro_phrases_suggest')}</button>`}
-      ${suggesting && html`<${PhraseSuggestions} phrases=${phrases} suggest=${suggest} onAdd=${addPhrase}
+      ${suggesting && html`<${PhraseSuggestions} phrases=${phrases} suggest=${suggest} thinking=${w.thinking} onAdd=${addPhrase}
         onDismiss=${() => setSuggesting(false)} />`}
     <//>`;
 }
 
 /** The phrases the assistant suggests, short, medium and longer, each added with a tap. */
-function PhraseSuggestions({ phrases, suggest, onAdd, onDismiss }) {
+function PhraseSuggestions({ phrases, suggest, thinking = 'macro_phrases_thinking', onAdd, onDismiss }) {
   const [round, setRound] = useState(0);
   const [result, setResult] = useState(null);
   useEffect(() => {
@@ -153,7 +155,7 @@ function PhraseSuggestions({ phrases, suggest, onAdd, onDismiss }) {
     <${Dialog} title=${str('macro_phrases_suggest')} onDismiss=${onDismiss} actions=${html`
       <button class="text-btn" disabled=${!result} onClick=${() => setRound(round + 1)}>${str('macro_phrases_more')}</button>
       <button class="text-btn" onClick=${onDismiss}>${str('close')}</button>`}>
-      ${!result && html`<p class="body-medium supporting">${str('macro_phrases_thinking')}</p>`}
+      ${!result && html`<p class="body-medium supporting">${str(thinking)}</p>`}
       ${result?.error && html`<p class="body-medium">${result.error}</p>`}
       ${empty && html`<p class="body-medium supporting">${str('macro_phrases_none')}</p>`}
       ${!empty && groups.filter(([, list]) => list.length).map(([title, list]) => html`

@@ -424,6 +424,31 @@ export function historyLine(name: string, readings: Reading[], offsetMinutes: nu
   return `"${name}" by day (MM-DD min-max): ${parts.join('; ')}`
 }
 
+/** What the reply may show besides the things of the home: see "show" in AGENT_RULES. As in Assistant.kt. */
+export const SHOW_KINDS = ['weather', 'agenda', 'timers', 'climate']
+
+/** The other names of the rooms, for what the owner says about the home; empty without any. As in Assistant.kt. */
+export function roomNamesLine(aliases: Record<string, string[]>): string {
+  const lines = Object.entries(aliases ?? {}).filter(([, names]) => Array.isArray(names) && names.length > 0)
+    .map(([room, names]) => `The room "${room}" is also called ${names.map((it) => `"${it}"`).join(', ')}.`)
+  return lines.length ? `\n${lines.join('\n')}` : ''
+}
+
+/**
+ * The instructions for suggesting other names of [room], which holds [devices], the way the owner
+ * may call it by voice: [names] it has already, [others] the rooms it must not be mistaken for. As in Assistant.kt.
+ */
+export function roomNamesPrompt(room: string, devices: string[], names: string[], others: string[], house: string, language: string): string {
+  return `You suggest other names for a room of a smart home, so that the owner can call it by voice in other ways
+("tutto spento in camera Flavio" for the room "Cameretta"). Write in ${language}, the way a person speaks:
+no quotes, no final dot, never the name of another room. Use what the room holds and what the owner says
+of the home to guess whose room it is and what it is for.
+Give 4 "short" names (1 or 2 words, like "camera"), 4 "medium" ones (2 or 3 words, like "camera di Flavio")
+and 4 "long" ones (4 to 6 words, like "la camera da letto di Flavio").
+The room is called: ${room.trim() || '(no name yet)'}
+${devices.length ? `It holds: ${devices.join(', ')}\n` : ''}${names.length ? `Its other names already: ${names.join('; ')}\n` : ''}${others.length ? `The other rooms: ${others.join('; ')}\n` : ''}${house.trim() ? `What the owner says about the home:\n${house.trim()}\n` : ''}`.trim()
+}
+
 export const AUTOMATION_TRIGGERS = ['temperatureAbove', 'temperatureBelow', 'humidityAbove', 'humidityBelow', 'on', 'off']
 
 /**
@@ -481,7 +506,11 @@ export function parseAgent(answer: any, catalog: Catalog) {
       }
     }
   }
-  return { reply: String(answer?.reply ?? '').trim(), actions }
+  // What to draw under the reply: the words of SHOW_KINDS as they are, the things of the home by their key.
+  const show = [...new Set((Array.isArray(answer?.show) ? answer.show : []).map((it: unknown) => String(it ?? '').trim())
+    .map((it: string) => (SHOW_KINDS.includes(it.toLowerCase()) ? it.toLowerCase() : find(it)?.key))
+    .filter((it: string | undefined): it is string => !!it))]
+  return { reply: String(answer?.reply ?? '').trim(), actions, show }
 }
 
 export const agent = (system: string, request: string) => askJson(account(), [['system', system], ['user', request]], SCHEMA_AGENT, 1200, 0.2)

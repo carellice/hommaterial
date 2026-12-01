@@ -3,7 +3,7 @@
 export function createBackup(s, switchBot = null, assistantKeys = null) {
   const backup = {
     app: 'hommaterial', version: 1,
-    favorites: s.favorites ?? [], hidden: s.hidden ?? [], rooms: s.rooms ?? {}, roomList: s.roomList ?? [],
+    favorites: s.favorites ?? [], hidden: s.hidden ?? [], rooms: s.rooms ?? {}, roomList: s.roomList ?? [], roomAliases: s.roomAliases ?? {},
     groups: s.groups ?? [], macros: s.macros ?? [], order: s.order ?? {}, tileSpans: s.tileSpans ?? {},
     schedules: s.schedules ?? [], automations: s.automations ?? [], layout: s.layout ?? 0, language: s.language ?? 'auto',
     shortcuts: s.shortcuts ?? null, widget: s.widget ?? {}, tiles: s.tiles ?? Array(10).fill(null),
@@ -61,7 +61,7 @@ export function parseBackup(text) {
 // Category IDs match the native clients; all fields are copied into a detached snapshot.
 export const BACKUP_SECTIONS = [
   ['macros', 's_macros', ['macros']], ['groups', 's_groups', ['groups']],
-  ['rooms', 's_rooms', ['rooms', 'roomList']], ['favorites', 'favorites', ['favorites']],
+  ['rooms', 's_rooms', ['rooms', 'roomList', 'roomAliases']], ['favorites', 'favorites', ['favorites']],
   ['hidden', 'backup_hidden', ['hidden', 'hiddenRemotes']],
   ['tiles', 'backup_tiles', ['order', 'tileSpans']],
   ['remotes', 's_remotes', ['remoteButtons', 'lgTvs']],

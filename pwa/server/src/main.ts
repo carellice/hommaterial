@@ -237,7 +237,7 @@ route('POST', '/api/language', async (req, res) => {
 
 // The choices only the user makes, written as they are: the server never changes them by itself.
 const CLIENT_KEYS = new Set([
-  'hidden', 'favorites', 'rooms', 'roomList', 'groups', 'order', 'tileSpans', 'macros', 'shortcuts', 'widget', 'tiles',
+  'hidden', 'favorites', 'rooms', 'roomList', 'roomAliases', 'groups', 'order', 'tileSpans', 'macros', 'shortcuts', 'widget', 'tiles',
   'remoteButtons', 'hiddenRemotes', 'acSettings', 'assistantNotes', 'assistantHouse', 'assistantTaught',
   'autoUpdate', 'haptics', 'hapticLevel', 'notionLists', 'notionNotes', 'listViews', 'team', 'teamReminder', 'weather',
 ])
@@ -839,7 +839,8 @@ route('POST', '/api/assistant/agent', async (req, res) => {
     .filter((it: { readings: unknown[] }) => it.readings.length)
     .map((it: { name: string; readings: data.Reading[] }) => assistant.historyLine(it.name, it.readings, offset))
   const context = [text(body.context, 30_000), history.length ? `Sensor history:\n${history.join('\n')}` : ''].filter(Boolean).join('\n')
-  const prompt = assistant.agentPrompt(catalog, data.get<string>('assistantHouse'), str('assistant_language_name'), text(body.now, 100), context)
+  const house = data.get<string>('assistantHouse') + assistant.roomNamesLine(data.get<Record<string, string[]>>('roomAliases'))
+  const prompt = assistant.agentPrompt(catalog, house, str('assistant_language_name'), text(body.now, 100), context)
   json(res, 200, assistant.parseAgent(await assistant.agent(prompt, text(body.request, 4000)), catalog))
 })
 
@@ -854,6 +855,17 @@ route('POST', '/api/assistant/phrases', async (req, res) => {
     str('assistant_language_name'),
   )
   json(res, 200, assistant.parsePhrases(await assistant.phrases(prompt), [...phrases, ...taken]))
+})
+
+/** Other names for a room, suggested from its name and what it holds. */
+route('POST', '/api/assistant/room-names', async (req, res) => {
+  const body = await readJson<{ room?: string; devices?: string[]; names?: string[]; others?: string[] }>(req)
+  const texts = (value: unknown, max = 40) => (Array.isArray(value) ? value : []).slice(0, max).map((it) => text(it, 200)).filter((it) => it.trim())
+  const room = text(body.room, 200)
+  const names = texts(body.names)
+  const others = texts(body.others, 100)
+  const prompt = assistant.roomNamesPrompt(room, texts(body.devices, 100), names, others, data.get<string>('assistantHouse'), str('assistant_language_name'))
+  json(res, 200, assistant.parsePhrases(await assistant.phrases(prompt), [...names, room, ...others]))
 })
 
 // --- Claude: the clients connected to the account through mcp.ts --------------------------------
@@ -933,6 +945,7 @@ route('POST', '/api/backup/import', async (req, res) => {
     .filter((it: Schedule) => it.days?.length || it.at > now)
   data.edit({
     favorites: list(backup.favorites), hidden: list(backup.hidden), rooms: object(backup.rooms), roomList: list(backup.roomList),
+    roomAliases: object(backup.roomAliases),
     groups: Array.isArray(backup.groups) ? backup.groups : [], macros: Array.isArray(backup.macros) ? backup.macros : [],
     order: object(backup.order), tileSpans: object(backup.tileSpans), shortcuts: Array.isArray(backup.shortcuts) ? backup.shortcuts : null,
     widget: backup.widget ?? null, tiles: Array.from({ length: 10 }, (_, i) => backup.tiles?.[i] ?? null),

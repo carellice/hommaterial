@@ -146,6 +146,11 @@ const asked = (result) => {
   return result.options;
 };
 
+await test('the other names of a room count as its name', () => {
+  const aliases = { Studio: ['camera Flavio'] };
+  assert.equal(ran(parseVoice(['accendi la luce in camera Flavio'], devices, aliases)).devices[0].name, 'Luce');
+  assert.equal(asked(parseVoice(['spegni tutto in camera Flavio'], devices, aliases))[0].room, 'Studio');
+});
 await test('exact name runs at once', () => {
   const command = ran(run('accendi la lampada'));
   assert.equal(command.devices[0].name, 'Lampada');
@@ -421,6 +426,9 @@ await test('the agent keeps only what names things of the home, by their key', (
     // The end time wins over minutes; past midnight goes on to the next day.
     assert.equal(ai.parseAgent({ reply: '', actions: [{ do: 'event', title: 'Lavoro', start: '2026-11-15T20:00', end: '22:00', minutes: 60 }] }, catalog).actions[0].minutes, 120);
     assert.equal(ai.eventMinutes('2026-11-15T23:00', '01:00'), 120);
+    // What to show: the kinds as they are, the things by their key, nothing unknown (as AssistantTest.kt).
+    assert.deepEqual(ai.parseAgent({ reply: '', actions: [], show: ['Weather', 'd2', 'x9', 'd2', 'agenda'] }, catalog).show, ['weather', 'temp', 'agenda']);
+    assert.equal(ai.roomNamesLine({ Cameretta: ['camera Flavio'], Vuota: [] }), '\nThe room "Cameretta" is also called "camera Flavio".');
     assert.match(ai.agentPrompt(catalog, '', 'Italian', 'oggi', 'Lists: "Spesa"'), /Answer in Italian\. Now it is oggi\.[\s\S]*d1: device "Lampada"[\s\S]*Lists: "Spesa"$/);
   });
 });

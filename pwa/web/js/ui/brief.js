@@ -1,11 +1,13 @@
-// The brief of the day in cards, under the words of the assistant (ui/Brief.kt): the weather, the
-// agenda of today and tomorrow, what is on at home, the temperatures, the timers. Read live from the
-// state, but the events, which come with the reply.
+// What an answer of the assistant is about, in cards under its words (ui/Brief.kt): the weather, the
+// agenda of today and tomorrow, the things of the home, the temperatures, the timers. The brief shows
+// them all. Read live from the state, but the events, which come with the reply.
 import { html } from '../lib.js';
 import { Icon } from './common.js';
 import { str, clock, locale } from '/shared/i18n.js';
 import { WeatherHomeCard } from './weather.js';
 import { iconFor } from './home.js';
+import * as store from '../store.js';
+import { macroKey, remoteKey } from '/shared/model.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -56,33 +58,68 @@ function Agenda({ events, i }) {
     <//>`;
 }
 
-/** The brief of the day: the cards that are worth showing, coming in one after the other. */
-export function BriefCards({ s, reply }) {
+/** The brief of the day: every card worth showing. */
+export const BriefCards = ({ s, reply }) => html`<${ReplyCards} s=${s} show=${null} events=${reply.events} />`;
+
+/** The words the reply may show besides the things of the home, as SHOW_KINDS in the server. */
+const SHOW_KINDS = ['weather', 'agenda', 'timers', 'climate'];
+
+/**
+ * The cards of [show] (SHOW_KINDS and keys of the home), or everything when null, as in the brief,
+ * coming in one after the other. A touch on a thing switches or runs it. [events] is the agenda.
+ */
+export function ReplyCards({ s, show, events }) {
+  const all = show == null;
+  const asked = show ?? [];
+  const wants = (kind) => all || asked.includes(kind);
   const devices = s.devices.filter((d) => !s.hidden.includes(d.applianceId));
-  const lit = (d) => { const st = s.states[d.applianceId]; return st?.reachable !== false && st?.power === true; };
-  const switchable = devices.filter((d) => d.hasPower).sort((a, b) => lit(b) - lit(a));
-  const climate = devices.filter((d) => typeof s.states[d.applianceId]?.temperature === 'number' && !Number.isNaN(s.states[d.applianceId].temperature));
-  const timers = [
+  const deviceChip = (d) => {
+    const st = s.states[d.applianceId];
+    const reachable = st?.reachable !== false;
+    const lit = reachable && st?.power === true;
+    return {
+      key: d.applianceId, icon: iconFor(d), name: d.name, lit,
+      status: !reachable ? str('brief_unreachable') : str(lit ? 'on' : 'off'),
+      onClick: () => store.setPower(d, !lit),
+    };
+  };
+  // The things asked about, each once: a group stands for its devices.
+  const keys = [...new Set(asked.filter((it) => !SHOW_KINDS.includes(it))
+    .flatMap((key) => s.groups.find((g) => `group:${g.id}` === key)?.devices ?? [key]))];
+  const chips = all
+    ? devices.filter((d) => d.hasPower).map(deviceChip).sort((a, b) => b.lit - a.lit)
+    : keys.map((key) => {
+      const device = devices.find((d) => d.applianceId === key && d.hasPower);
+      if (device) return deviceChip(device);
+      const macro = s.macros.find((m) => macroKey(m.id) === key);
+      if (macro) {
+        const busy = s.busy.includes(macro.id);
+        return { key, icon: 'auto_awesome', name: macro.name, lit: busy, status: str(busy ? 'brief_running' : 'brief_custom'), onClick: () => store.runMacro(macro) };
+      }
+      const remote = s.remotes.find((r) => remoteKey(r.id) === key && !s.hiddenRemotes.includes(r.id));
+      return remote ? { key, icon: 'settings_remote', name: remote.name, lit: true, status: str('brief_remote'), onClick: null } : null;
+    }).filter(Boolean);
+  const climate = devices.filter((d) => (all || asked.includes('climate') || keys.includes(d.applianceId))
+    && typeof s.states[d.applianceId]?.temperature === 'number' && !Number.isNaN(s.states[d.applianceId].temperature));
+  const timers = !wants('timers') ? [] : [
     ...Object.entries(s.timers).map(([id, at]) => ({ icon: 'timer', label: s.devices.find((d) => d.applianceId === id)?.name ?? id, at })),
     ...s.schedules.filter((it) => it.enabled).map((it) => ({ icon: 'schedule', label: it.label, at: it.at })),
   ].sort((a, b) => a.at - b.at);
-  const on = switchable.filter(lit).length;
+  const on = chips.filter((c) => c.lit).length;
   let i = 0;
   return html`
     <div class="brief">
-      ${s.weather && html`<div class="brief-in" style=${`--i:${i++}`}><${WeatherHomeCard} s=${s} /></div>`}
-      ${reply.events && html`<${Agenda} events=${reply.events} i=${i++} />`}
-      ${switchable.length > 0 && html`
-        <${Section} icon="home" title=${str('brief_home')} accent="#f5a623" trailing=${on ? str('brief_on_count', on, switchable.length) : str('brief_all_off')} i=${i++}>
-          <div class="brief-devices">${switchable.map((d) => {
-            const reachable = s.states[d.applianceId]?.reachable !== false;
-            return html`
-              <div key=${d.applianceId} class=${`brief-device ${lit(d) ? 'on' : ''}`}>
-                <span class="brief-device-icon"><${Icon} name=${iconFor(d)} filled=${lit(d)} /></span>
-                <span class="brief-device-text"><span class="label-large ellipsis">${d.name}</span>
-                  <span class="label-small dim">${!reachable ? str('brief_unreachable') : str(lit(d) ? 'on' : 'off')}</span></span>
-              </div>`;
-          })}</div>
+      ${wants('weather') && s.weather && html`<div class="brief-in" style=${`--i:${i++}`}><${WeatherHomeCard} s=${s} /></div>`}
+      ${wants('agenda') && events && html`<${Agenda} events=${events} i=${i++} />`}
+      ${chips.length > 0 && html`
+        <${Section} icon="home" title=${str('brief_home')} accent="#f5a623" i=${i++}
+          trailing=${!all ? null : on ? str('brief_on_count', on, chips.length) : str('brief_all_off')}>
+          <div class=${`brief-devices ${chips.length === 1 ? 'single' : ''}`}>${chips.map((c) => html`
+            <button key=${c.key} class=${`brief-device ${c.lit ? 'on' : ''}`} disabled=${!c.onClick} onClick=${c.onClick}>
+              <span class="brief-device-icon"><${Icon} name=${c.icon} filled=${c.lit} /></span>
+              <span class="brief-device-text"><span class="label-large ellipsis">${c.name}</span>
+                <span class="label-small dim">${c.status}</span></span>
+            </button>`)}</div>
         <//>`}
       ${climate.length > 0 && html`
         <${Section} icon="thermostat" title=${str('brief_climate')} accent="#e5534b" i=${i++}>

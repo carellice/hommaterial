@@ -9,7 +9,7 @@ import { SettingsScreen } from './settings.js';
 import { OnboardingScreen, RestScreen } from './screens.js';
 import { AccountScreen } from './account.js';
 import { WebLinks } from './assistant.js';
-import { BriefCards } from './brief.js';
+import { BriefCards, ReplyCards } from './brief.js';
 
 
 /** Whether [at] falls in the hours from [from] to [to] o'clock, which usually cross midnight. */
@@ -203,8 +203,9 @@ function ReplyScreen({ s, reply, readAloud }) {
         <div class="reply-said body-large"><span class="label-medium">${str('reply_you')}</span>${reply.said}</div>
         ${reply.waiting
           ? html`<${Thinking} icon="auto_awesome" label=${str('ai_thinking')} />`
-          : html`<div class=${`reply-answer ${text && !reply.brief ? 'headline-small' : 'title-large'} ${text ? '' : 'faint'}`} key=${reply.id}>${text ?? str('alexa_no_reply')}</div>`}
+          : html`<div class=${`reply-answer ${text && !reply.brief && !reply.show?.length ? 'headline-small' : 'title-large'} ${text ? '' : 'faint'}`} key=${reply.id}>${text ?? str('alexa_no_reply')}</div>`}
         ${!reply.waiting && reply.brief && html`<${BriefCards} s=${s} reply=${reply} />`}
+        ${!reply.waiting && !reply.brief && reply.show?.length > 0 && html`<${ReplyCards} s=${s} show=${reply.show} events=${reply.events} />`}
         ${!reply.waiting && reply.links?.length > 0 && html`<${WebLinks} links=${reply.links} />`}
         ${!reply.waiting && reply.actions?.length > 0 && html`
           <div class="reply-actions">${reply.actions.map((a, i) => html`
@@ -217,11 +218,18 @@ function ReplyScreen({ s, reply, readAloud }) {
             <button class="tonal-btn" style="flex:1" onClick=${store.dismissReply}>${str('cancel')}</button>
             <button class="filled-btn" style="flex:1" onClick=${store.confirmAgent}>${str('ai_confirm')}</button>
           </div>`}
-        ${text && canSpeak && html`
-          <button class=${`filled-btn reply-read ${speaking ? 'speaking' : ''}`} onClick=${speaking ? stop : read}>
-            ${speaking ? html`<span class="eq"><span></span><span></span><span></span><span></span></span>` : html`<${Icon} name="volume_up" />`}
-            ${str(speaking ? 'alexa_stop_reading' : 'alexa_read')}
-          </button>`}
+        <div class="reply-buttons">
+          ${text && canSpeak && html`
+            <button class=${`filled-btn reply-read ${speaking ? 'speaking' : ''}`} onClick=${speaking ? stop : read}>
+              ${speaking ? html`<span class="eq"><span></span><span></span><span></span><span></span></span>` : html`<${Icon} name="volume_up" />`}
+              ${str(speaking ? 'alexa_stop_reading' : 'alexa_read')}
+            </button>`}
+          ${!reply.waiting && html`
+            <button class="tonal-btn reply-again" onClick=${() => {
+              if (canSpeak) speechSynthesis.cancel();
+              store.askAgain();
+            }}><${Icon} name="mic" />${str('ai_ask_again')}</button>`}
+        </div>
       </div>
     </div>`;
 }

@@ -1,6 +1,6 @@
 {
   "name": "hommaterial-server",
-  "version": "2.1.4",
+  "version": "2.1.5",
   "private": true,
   "type": "module",
   "description": "Server di Hommaterial: account, dispositivi dei servizi collegati, SwitchBot, TV LG, assistente, lavori in sottofondo e notifiche push.",

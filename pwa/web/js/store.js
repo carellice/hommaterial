@@ -6,7 +6,7 @@ import { api, get, post, del, onSessionLost, OfflineError, SessionError } from '
 import { str, plural, lang, clock, setLanguage as applyLanguage } from '/shared/i18n.js';
 import { parseVoice, parseExtras, parsePhrase, parseWebSearch } from './voice.js';
 import {
-  LAYOUT_GRID, REST_ITEMS, FIRST_REST_ITEMS, emptyState, macroKey, remoteKey, placed, placeOf, shownRemotes, remoteKind, isLg,
+  LAYOUT_GRID, REST_ITEMS, FIRST_REST_ITEMS, emptyState, macroKey, remoteKey, placed, placeOf, allRooms, shownRemotes, remoteKind, isLg,
   standardCommands, commandLabel, describe, conditionText, ACTION_POWER, ACTION_REMOTE, ACTION_MACRO,
 } from '/shared/model.js';
 import { APP_VERSION } from './version.js';
@@ -74,7 +74,7 @@ function monitorFromJson(o = {}) {
 // ——— What the server sends, and what the app shows of it ———
 
 const EMPTY_DATA = {
-  devices: [], states: {}, updatedAt: null, hidden: [], favorites: [], rooms: {}, roomList: [], groups: [], order: {},
+  devices: [], states: {}, updatedAt: null, hidden: [], favorites: [], rooms: {}, roomList: [], roomAliases: {}, groups: [], order: {},
   tileSpans: {}, macros: [], shortcuts: null, widget: null, tiles: Array(10).fill(null), timers: {}, schedules: [],
   automations: [], alerts: {}, remotes: [], remoteButtons: {}, hiddenRemotes: [], acSettings: {}, lgTvs: [],
   assistantNotes: [], assistantHouse: '', assistantTaught: [], autoUpdate: true, haptics: true, hapticLevel: 70,
@@ -738,8 +738,14 @@ export function setRoom(device, room) {
  * Creates the room [name] or edits the room [old]: gives it the name [name] and puts in it
  * exactly the devices in [members]. Those taken out go back to the room their service gives them.
  */
-export function saveRoom(old, name, members) {
+export function saveRoom(old, name, members, aliases = null) {
   const rooms = { ...state.rooms };
+  // The other names go with the room, renamed or not.
+  const seen = new Set([name.toLowerCase()]);
+  const names = (aliases ?? state.roomAliases?.[old] ?? []).map((it) => it.trim())
+    .filter((it) => it && !seen.has(it.toLowerCase()) && seen.add(it.toLowerCase()));
+  const roomAliases = omit(state.roomAliases ?? {}, old ?? '');
+  if (names.length) roomAliases[name] = names;
   for (const device of state.devices) {
     const id = device.applianceId;
     const wasIn = old != null && (id in rooms ? rooms[id] : device.room) === old;
@@ -755,7 +761,7 @@ export function saveRoom(old, name, members) {
     else if (old != null && rooms[key] === old) delete rooms[key];
   }
   const roomList = [...new Set([...state.roomList.map((r) => (r === old ? name : r)), name])];
-  put({ rooms, roomList });
+  put({ rooms, roomList, roomAliases });
 }
 
 /** Puts a remote or a custom device, by its key, in [room]; null or an empty text takes it out. */
@@ -765,10 +771,14 @@ export function setPlace(key, room) {
 
 /** Removes a room created in the app; its devices go back to the room of their service. */
 export function deleteRoom(room) {
-  put({ rooms: Object.fromEntries(Object.entries(state.rooms).filter(([, v]) => v !== room)), roomList: without(state.roomList, room) });
+  put({
+    rooms: Object.fromEntries(Object.entries(state.rooms).filter(([, v]) => v !== room)),
+    roomList: without(state.roomList, room),
+    roomAliases: omit(state.roomAliases ?? {}, room),
+  });
 }
 
-export const resetRooms = () => put({ rooms: {}, roomList: [] });
+export const resetRooms = () => put({ rooms: {}, roomList: [], roomAliases: {} });
 
 /** Creates a group, when [id] is null, or changes its name and devices. */
 export function saveGroup(id, name, members) {
@@ -824,7 +834,7 @@ export function completionWords(lists) {
 
 /** Does what was [heard] when it is understood without doubt; false when it is not. */
 function act(heard) {
-  const result = parseVoice(heard, voiceDevices());
+  const result = parseVoice(heard, voiceDevices(), state.roomAliases);
   if (result.type === 'run') {
     runVoice(result.command);
     return true;
@@ -1075,7 +1085,7 @@ export async function onSpeech(heard) {
     await askAssistant(request, { said });
     return;
   }
-  answer(parseVoice(heard, voiceDevices()));
+  answer(parseVoice(heard, voiceDevices(), state.roomAliases));
 }
 
 /** The command as a sentence, to offer it or to say it is being carried out. */
@@ -1307,6 +1317,24 @@ async function doAgent(actions) {
  * at once; anything more waits for the user to confirm. [said] is what is shown as asked, [extra]
  * more to know (a note to sum up). Gives back what the assistant answered, null when it failed.
  */
+/** The last questions and answers, for a request that follows on from them; forgotten after quiet minutes. As in HomeViewModel.kt. */
+const talk = [];
+let talkedAt = 0;
+const TALK_KEPT = 4;
+const TALK_KEPT_MS = 5 * 60_000;
+
+function talkContext() {
+  if (Date.now() - talkedAt > TALK_KEPT_MS) talk.length = 0;
+  if (!talk.length) return '';
+  return `Earlier in this conversation, most recent last (the request may follow on from it):\n${talk.map(([q, a]) => `- User: ${q}\n  You: ${a}`).join('\n')}`;
+}
+
+function keepTalk(said, reply) {
+  talk.push([said, reply.slice(0, 600)]);
+  while (talk.length > TALK_KEPT) talk.shift();
+  talkedAt = Date.now();
+}
+
 export async function askAssistant(request, { said = request, extra = '', brief = false } = {}) {
   const asked = { id: Date.now(), from: 'ai', said, reply: null, waiting: true, actions: [], brief };
   update({ reply: asked });
@@ -1314,20 +1342,24 @@ export async function askAssistant(request, { said = request, extra = '', brief 
   const show = (change) => update((s) => (s.reply?.id === asked.id ? { reply: { ...asked, waiting: false, ...change } } : {}));
   let plan;
   try {
-    const context = [await agentContext(), extra].filter(Boolean).join('\n');
+    const context = [await agentContext(), extra, talkContext()].filter(Boolean).join('\n');
     plan = await post('/api/assistant/agent', { home: assistantHome(), request, context, now: nowText(), offset: new Date().getTimezoneOffset() });
   } catch (e) {
     show({ reply: e instanceof OfflineError ? str('no_connection') : e.message || str('something_wrong') });
     return null;
   }
+  keepTalk(said, plan.reply);
   const confirm = plan.actions.length > 1 || plan.actions.some((a) => ['automation', 'list', 'event'].includes(a.do));
+  // What was switched or run is shown too, with what the answer is about.
+  const about = plan.show ?? [];
+  const shown = [...new Set([...about, ...plan.actions.filter((a) => a.do === 'power' || a.do === 'run').map((a) => a.key)])];
   if (brief) {
     show({ reply: plan.reply, events: briefEvents });
   } else if (confirm) {
-    show({ reply: plan.reply || str('ai_confirm_text'), actions: plan.actions });
+    show({ reply: plan.reply || str('ai_confirm_text'), actions: plan.actions, show: about, events: briefEvents });
   } else {
     const done = await doAgent(plan.actions);
-    show({ reply: done ? plan.reply || str('ai_done') : str('ai_partly') });
+    show({ reply: done ? plan.reply || str('ai_done') : str('ai_partly'), show: shown, events: briefEvents });
   }
   return plan;
 }
@@ -1379,6 +1411,9 @@ export const summarizeNote = (title, text) =>
   askAssistant(str('ai_summary_request'), { said: str('ai_summary_of', title), extra: `The note "${title}":\n${text.slice(0, 20_000)}` });
 
 export const dismissReply = () => update({ reply: null });
+
+/** Another request at once, which may follow on from the answer: the answer goes and the microphone listens. */
+export const askAgain = () => update({ reply: null, listenAt: Date.now() });
 
 /** Opens or closes the chat with the assistant: while open, answers are written there and never read aloud. */
 export const setChatting = (on) => update({ chatting: on, ...(on ? {} : { reply: null }) });
@@ -1560,6 +1595,16 @@ export async function suggestPhrases({ name, does, condition, otherwise, phrases
   const taken = state.macros.filter((m) => m.id !== macroId).flatMap((m) => m.phrases ?? []);
   try {
     return await post('/api/assistant/phrases', { name, does, condition, otherwise, phrases, taken });
+  } catch (e) {
+    throw e instanceof OfflineError ? new Error(e.message || str('no_connection')) : e;
+  }
+}
+
+/** Other names for [room], which holds [devices], suggested by the assistant; it throws what to show when it fails. */
+export async function suggestRoomNames(room, devices, names) {
+  const others = allRooms(state).filter((r) => r !== room);
+  try {
+    return await post('/api/assistant/room-names', { room, devices, names, others });
   } catch (e) {
     throw e instanceof OfflineError ? new Error(e.message || str('no_connection')) : e;
   }
@@ -1762,6 +1807,7 @@ async function restore(backup, selected) {
     hidden: list(backup.hidden),
     rooms: backup.rooms || {},
     roomList: list(backup.roomList),
+    roomAliases: backup.roomAliases && typeof backup.roomAliases === 'object' ? backup.roomAliases : {},
     groups: (backup.groups || []).map((g) => ({ id: g.id, name: g.name, devices: list(g.devices) })),
     macros: (backup.macros || []).map((m) => ({
       id: m.id, name: m.name, condition: m.condition ?? null, steps: m.steps || [], otherwise: m.otherwise || [],

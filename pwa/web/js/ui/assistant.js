@@ -1,7 +1,7 @@
 // The assistant of Workers AI, which puts right the names in spoken commands: its guided set-up,
 // its questions about the home and what it was taught (Assistant.kt). It runs on the server.
 import { html, useState, useEffect } from '../lib.js';
-import { IconButton, Setting, Dialog, ConfirmDialog, Field, Spinner, Chips } from './common.js';
+import { Icon, IconButton, Setting, Dialog, ConfirmDialog, Field, Spinner, Chips } from './common.js';
 import * as store from '../store.js';
 import { str, plural } from '/shared/i18n.js';
 import { macroKey, remoteKey, placed, shownRemotes } from '/shared/model.js';
@@ -213,9 +213,16 @@ export function WebLinks({ links }) {
   return html`
     <div class="web-links">
       <div class="label-large faint">${str('web_search_sources')}</div>
-      ${links.map((l) => html`
-        <a key=${l.url} class="web-link" href=${l.url} target="_blank" rel="noopener noreferrer">
-          <span class="body-medium">${l.title}</span><span class="body-small faint">${host(l.url)}</span>
-        </a>`)}
+      ${links.map((l) => {
+        // Each site a card: its first letter in a circle of its own color, the title, the address. As in WebLinks of Assistant.kt.
+        const site = host(l.url);
+        const hue = [...site].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
+        return html`
+          <a key=${l.url} class="web-link" href=${l.url} target="_blank" rel="noopener noreferrer" style=${`--hue:${hue}`}>
+            <span class="web-link-badge title-medium">${site.charAt(0).toUpperCase()}</span>
+            <span class="web-link-text"><span class="body-medium">${l.title}</span><span class="body-small faint">${site}</span></span>
+            <${Icon} name="open_in_new" />
+          </a>`;
+      })}
     </div>`;
 }

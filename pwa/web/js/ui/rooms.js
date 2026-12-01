@@ -2,6 +2,9 @@
 import { html, useState } from '../lib.js';
 import { Dialog, Field } from './common.js';
 import { str } from '/shared/i18n.js';
+import { PhraseList } from './macros.js';
+
+const ROOM_NAME_WORDS = { title: 'room_names', text: 'room_names_text', add: 'room_name_add', hint: 'room_name_hint', thinking: 'room_names_thinking' };
 
 const Radio = ({ label, selected, onClick }) => html`
   <button class="list-item" role="radio" aria-checked=${selected} onClick=${onClick} style="min-height:48px;padding:0 8px">
@@ -38,15 +41,19 @@ export function RoomPicker({ name, follow, current, rooms, onPick, onDismiss }) 
  * Edits a room or a group: its name and which of the [picks] belong to it. [onDelete] is null
  * for what cannot be deleted, such as the rooms that come from the services.
  */
-export function MembersDialog({ title, hint, name, picks, members, onSave, onDelete, onDismiss }) {
+export function MembersDialog({ title, hint, name, picks, members, onSave, onDelete, onDismiss, aliases = null, suggestAliases = null }) {
   const [typed, setTyped] = useState(name);
   const [chosen, setChosen] = useState(members);
+  // For a room: its other names, given to [onSave] third; null for a group.
+  const [names, setNames] = useState(aliases ?? []);
   return html`
     <${Dialog} title=${title} onDismiss=${onDismiss} actions=${html`
       ${onDelete && html`<button class="text-btn" onClick=${onDelete}>${str('delete')}</button>`}
       <button class="text-btn" onClick=${onDismiss}>${str('cancel')}</button>
-      <button class="text-btn" disabled=${!typed.trim()} onClick=${() => onSave(typed.trim(), chosen)}>${str('save')}</button>`}>
+      <button class="text-btn" disabled=${!typed.trim()} onClick=${() => onSave(typed.trim(), chosen, aliases ? names : null)}>${str('save')}</button>`}>
       <${Field} label=${str('room_name')} value=${typed} onInput=${setTyped} />
+      ${aliases && html`<div style="padding-top:12px"><${PhraseList} phrases=${names} onChange=${setNames} words=${ROOM_NAME_WORDS}
+        suggest=${suggestAliases && (() => suggestAliases(typed.trim(), names, chosen))} /></div>`}
       <div class="label-large" style="padding:16px 0 4px">${hint}</div>
       ${picks.map((pick) => html`<${Check} key=${pick.key} pick=${pick} checked=${chosen.includes(pick.key)}
         onChange=${(on) => setChosen(on ? [...chosen, pick.key] : chosen.filter((k) => k !== pick.key))} />`)}

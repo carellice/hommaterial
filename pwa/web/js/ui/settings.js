@@ -105,10 +105,13 @@ export function SettingsScreen({ onBack }) {
     shownDialog = html`<${MembersDialog} title=${str(old ? 'room_edit_title' : 'room_new')} hint=${str('room_devices_hint')}
       name=${dialog.room} picks=${[...all.map((d) => ({ key: d.applianceId, label: d.name, hint: d.room ?? noRoom })), ...extras]}
       members=${[...all.filter((d) => old && d.room === old).map((d) => d.applianceId), ...extras.filter((e) => old && placeOf(s, e.key) === old).map((e) => e.key)]}
-      onSave=${(name, members) => {
-        store.saveRoom(old, name, members);
+      onSave=${(name, members, names) => {
+        store.saveRoom(old, name, members, names);
         close();
       }}
+      aliases=${s.roomAliases?.[old] ?? []}
+      suggestAliases=${s.assistant.configured ? (room, names, members) => store.suggestRoomNames(room,
+        [...all, ...extras.map((e) => ({ applianceId: e.key, name: e.label }))].filter((d) => members.includes(d.applianceId)).map((d) => d.name), names) : null}
       onDelete=${s.roomList.includes(dialog.room) ? () => {
         store.deleteRoom(dialog.room);
         close();

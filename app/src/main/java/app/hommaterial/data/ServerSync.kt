@@ -169,7 +169,7 @@ object ServerSync {
             val dirty = store.dirty
             fun keep(name: String) = name in dirty
             if (!keep("hidden")) cache.putStringSet("hidden", strings(data.optJSONArray("hidden")))
-            for (name in listOf("rooms", "order", "tileSpans")) {
+            for (name in listOf("rooms", "order", "tileSpans", "roomAliases")) {
                 if (!keep(name)) cache.putString(name, (data.optJSONObject(name) ?: JSONObject()).toString())
             }
             for (name in listOf("roomList", "groups", "macros")) {
@@ -371,7 +371,7 @@ object ServerSync {
         fun arrayOf(p: SharedPreferences, key: String) = runCatching { JSONArray(p.getString(key, "[]")!!) }.getOrDefault(JSONArray())
         return when (name) {
             "hidden" -> JSONArray(cache.hidden())
-            "rooms", "order", "tileSpans" -> objectOf(prefs, name)
+            "rooms", "order", "tileSpans", "roomAliases" -> objectOf(prefs, name)
             "roomList", "groups", "macros" -> arrayOf(prefs, name)
             "shortcuts" -> prefs.getString("shortcuts", null)?.let { JSONArray(it) } ?: JSONObject.NULL
             "widget" -> prefs.getString("widget", null)?.let { JSONObject(it) } ?: JSONObject.NULL
@@ -434,7 +434,7 @@ object ServerSync {
     // The names the choices have on the phone, and on the server. The favorites and the monitor mode
     // are not among them: each device keeps its own.
     private val CACHE_KEYS = mapOf(
-        "hidden" to "hidden", "rooms" to "rooms", "roomList" to "roomList",
+        "hidden" to "hidden", "rooms" to "rooms", "roomList" to "roomList", "roomAliases" to "roomAliases",
         "groups" to "groups", "order" to "order", "tileSpans" to "tileSpans", "macros" to "macros",
         "shortcuts" to "shortcuts", "widget" to "widget",
     )

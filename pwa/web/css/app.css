@@ -1350,7 +1350,12 @@ fieldset.plain { border: none; margin: 0; padding: 0; min-width: 0; display: fle
 .brief-what { display: flex; flex-direction: column; min-width: 0; padding: 8px 12px; }
 .brief-what .body-large { font-weight: 500; }
 .brief-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.brief-device { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--surface-container-highest) 60%, transparent); }
+.brief-device { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border: none; border-radius: 16px; font: inherit; color: inherit; text-align: left; cursor: pointer; background: color-mix(in srgb, var(--surface-container-highest) 60%, transparent); }
+.brief-device:disabled { cursor: default; }
+.brief-devices.single { grid-template-columns: 1fr; }
+.brief-devices.single .brief-device { padding: 14px; }
+.brief-devices.single .brief-device-icon { width: 48px; height: 48px; }
+.brief-devices.single .brief-device-icon .icon { font-size: 26px; }
 .brief-device.on { background: var(--primary-container); color: var(--on-primary-container); }
 .brief-device-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-container-highest); color: var(--on-surface-variant); }
 .brief-device.on .brief-device-icon { background: var(--primary); color: var(--on-primary); }
@@ -1366,6 +1371,10 @@ fieldset.plain { border: none; margin: 0; padding: 0; min-width: 0; display: fle
 .brief-chip { padding: 4px 12px; border-radius: 999px; font-weight: 700; background: color-mix(in srgb, #8e7cf0 16%, transparent); }
 .reply-bottom { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px 24px max(16px, env(safe-area-inset-bottom)); max-width: 720px; width: 100%; margin: 0 auto; box-sizing: border-box; }
 .reply-read { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border-radius: 26px; }
+.reply-buttons { display: flex; gap: 12px; }
+.reply-buttons > .reply-read { flex: 1; }
+.reply-again { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border-radius: 26px; padding: 0 20px; }
+.reply-buttons > .reply-again:only-child { flex: 1; }
 .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
 .eq span { width: 3px; height: 100%; border-radius: 2px; background: currentColor; animation: eq 0.9s ease-in-out infinite; transform-origin: bottom; }
 .eq span:nth-child(2) { animation-delay: -0.3s; }
@@ -1463,9 +1472,12 @@ fieldset.plain { border: none; margin: 0; padding: 0; min-width: 0; display: fle
 .music-on { color: var(--primary); }
 
 /* The pages of a web search, under the answer */
-.web-links { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; text-align: left; }
-.web-link { display: flex; flex-direction: column; padding: 6px 0; color: var(--primary); text-decoration: none; }
+.web-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; text-align: left; }
+.web-link { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--surface-container-high); color: var(--on-surface); text-decoration: none; }
+.web-link-badge { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: hsl(var(--hue) 55% 45%); background: hsl(var(--hue) 55% 60% / 0.22); }
+.web-link-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .web-link .body-medium { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.web-link > .icon { font-size: 18px; color: var(--on-surface-variant); }
 
 /* A dialog drawn inside something being pressed: no transform or filter on it while pressed, or the fixed dialog
    would be held and bent inside it, and move away from the finger before the tap. */

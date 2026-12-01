@@ -748,7 +748,15 @@ function ArrangeDialog({ s, onDismiss }) {
  */
 function VoiceButton() {
   const [session, setSession] = useState(null);
-  const { chatting } = useStore();
+  const { chatting, listenAt } = useStore();
+  // Asked again from an answer: it listens, once per request made after it showed.
+  const shownAt = useRef(Date.now());
+  useEffect(() => {
+    if (listenAt && listenAt > shownAt.current) {
+      shownAt.current = listenAt;
+      listen();
+    }
+  }, [listenAt]);
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const listen = () => {
     if (!Recognition) {

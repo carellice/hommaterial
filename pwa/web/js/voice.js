@@ -93,18 +93,18 @@ export function parsePhrase(heard, phrases) {
  * [devices] or for a whole room: {type: 'run', command}, {type: 'ask', heard, options} or
  * {type: 'unknown', heard}. A command is {on, devices, room}. Only switching on and off is understood.
  */
-export function parseVoice(heard, devices) {
+export function parseVoice(heard, devices, aliases = {}) {
   const switchable = devices.filter((d) => d.hasPower);
   let best = null;
   for (const sentence of heard) {
-    const reading = interpret(sentence, switchable);
+    const reading = interpret(sentence, switchable, aliases);
     // An earlier guess wins over a later one that is equally convincing.
     if (!best || reading[0] > best[0]) best = reading;
   }
   return best ? best[1] : { type: 'unknown', heard: '' };
 }
 
-function interpret(sentence, devices) {
+function interpret(sentence, devices, aliases) {
   const all = words(sentence);
   let on;
   if (all.some((it) => ON_WORDS.has(it))) on = true;
@@ -120,9 +120,11 @@ function interpret(sentence, devices) {
     if (!byRoom.has(d.room)) byRoom.set(d.room, []);
     byRoom.get(d.room).push(d);
   }
-  const rooms = [...byRoom].map(([room, members]) => [{ on, devices: members, room }, score(said, words(room), [])])
+  // A room answers to its name and to each of its other names, at the best of them.
+  const names = (room) => (room ? [room, ...(aliases[room] ?? [])] : []);
+  const rooms = [...byRoom].map(([room, members]) => [{ on, devices: members, room }, Math.max(...names(room).map((n) => score(said, words(n), [])))])
     .filter(([, s]) => s >= MIN_SCORE);
-  const singles = devices.map((d) => [{ on, devices: [d], room: null }, score(said, words(d.name), words(d.room || ''))])
+  const singles = devices.map((d) => [{ on, devices: [d], room: null }, score(said, words(d.name), names(d.room).flatMap(words))])
     .filter(([, s]) => s >= MIN_SCORE);
 
   // "Tutto in salotto" means the room; "salotto" alone means it only if no device goes by that name.
