@@ -30,6 +30,38 @@ Life) e l'app comanda tutto attraverso di lui. Niente Alexa,
 niente account Amazon. Senza server l'app funziona lo stesso per liste,
 note, calendario, meteo, musica e assistente.
 
+## Indice
+
+**In questa pagina**
+
+- [Uso a proprio rischio](#uso-a-proprio-rischio)
+- [Cosa fa](#cosa-fa)
+- [Versione web, sul server di casa](#versione-web-sul-server-di-casa)
+- [Limiti noti](#limiti-noti)
+- [Dati e privacy](#dati-e-privacy)
+- [Compilazione](#compilazione)
+- [Crediti](#crediti)
+- [Licenza](#licenza)
+
+**Server di casa** ([guida completa](pwa/README.md))
+
+- [Perché un server](pwa/README.md#perché-un-server)
+- [Installazione su CasaOS](pwa/README.md#installazione-su-casaos)
+- [Primo accesso](pwa/README.md#primo-accesso)
+- [L'app Android sullo stesso server](pwa/README.md#lapp-android-sullo-stesso-server)
+- [Musica](pwa/README.md#musica)
+- [Claude](pwa/README.md#claude)
+- [Aggiornamenti](pwa/README.md#aggiornamenti)
+- [Cosa cambia rispetto all'app Android](pwa/README.md#cosa-cambia-rispetto-allapp-android)
+- [Dati e privacy del server](pwa/README.md#dati-e-privacy)
+- [Sviluppo](pwa/README.md#sviluppo)
+
+**Altre guide**
+
+- [Release da Windows](RELEASING.md)
+- [Porting: dall'app Android al server di casa](pwa/PORTING.md)
+- [Crediti e software di terze parti](THIRD_PARTY_NOTICES.md)
+
 ---
 
 # ⚠️ ATTENZIONE ⚠️
