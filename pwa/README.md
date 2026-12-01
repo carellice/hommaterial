@@ -109,6 +109,41 @@ Sui server installati prima della musica, l'aggiornamento notturno collega da so
 `hommaterial-aggiorna` si aggiorna dopo ogni passaggio, quindi serve fino alla seconda notte.
 L'app Android la ascolta in streaming e la scarica per quando non c'è rete.
 
+## Claude
+
+Facoltativo: collega Hommaterial a [Claude](https://claude.ai) e comanda la casa scrivendogli,
+dall'app Claude sul telefono, da claude.ai o da Claude Desktop: "accendi la plafoniera",
+"spegni tutto in sala alle 23", "che temperatura c'è in camera?", "aggiungi il latte alla spesa".
+Claude vede e usa quello che vede l'app: dispositivi, gruppi, dispositivi personalizzati,
+telecomandi e condizionatori, TV LG, timer, azioni programmate, automazioni, avvisi, storico dei
+sensori, liste e note di Notion, Google Calendar. Segue le note scritte per l'assistente.
+
+Sul server, dopo l'installazione:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/carellice/hommaterial/main/pwa/casaos/claude.sh | sudo bash
+```
+
+Lo script fa da solo quello che può e guida nel resto:
+
+1. apre in Hommaterial una porta solo per Claude, raggiungibile dal server stesso;
+2. la pubblica su Internet con **Tailscale Funnel**: Claude comanda la casa dai server di Anthropic,
+   che il tuo Tailscale non vede. È pubblica solo quella porta, con la pagina di accesso e
+   l'endpoint MCP: l'app resta visibile solo nel tuo Tailscale. La prima volta Tailscale può
+   chiedere di attivare HTTPS e Funnel dal suo pannello: lo script dice dove e aspetta;
+3. stampa l'indirizzo da incollare su claude.ai in **Impostazioni → Connettori → Aggiungi
+   connettore personalizzato**. Con **Connetti** si apre la pagina di Hommaterial: si entra con
+   nome utente e password del proprio account. Ognuno collega il suo Claude al suo account.
+
+Senza Tailscale lo script chiede l'indirizzo HTTPS di un tuo Cloudflare Tunnel o reverse proxy.
+I connettori personalizzati sono nei piani di Claude a pagamento (Pro, Max, Team, Enterprise);
+nel piano gratuito sono limitati.
+
+Per scollegare Claude da un account: **Impostazioni → Account del server → Claude**. Per chiudere
+del tutto l'accesso da Internet: `sudo hommaterial-claude --spegni`. Dopo cinque password
+sbagliate di fila la pagina di accesso si blocca per 15 minuti; il codice di accesso va solo agli
+indirizzi di Claude (claude.ai, claude.com) e ai programmi sul computer stesso.
+
 ## Aggiornamenti
 
 Se l'hai scelto all'installazione, ogni notte verso le 4 il server controlla su GitHub se c'è
@@ -151,7 +186,8 @@ pubblicato su `main`. Senza quel cambio i server non si aggiornano.
   GitHub per gli aggiornamenti. Non ci sono statistiche né pubblicità.
 - Il backup in JSON contiene le chiavi di SwitchBot e Cloudflare e dei TV LG: custodiscilo.
 - **Non esporre il server su Internet** senza protezione: con Tailscale lo raggiungono solo i
-  tuoi dispositivi.
+  tuoi dispositivi. Collegando Claude diventa pubblica solo la sua porta, protetta dall'accesso
+  con l'account; Claude riceve quello che chiede, come ogni connettore.
 
 ## Sviluppo
 
@@ -169,7 +205,7 @@ e si apre `http://localhost:8096`. Le cartelle:
 - `shared/`: il modello, i testi e il backup, usati sia dall'app sia dal server;
 - `server/`: account, database per account, dispositivi dei servizi (`devices.ts`), SwitchBot, TV LG, assistente, lavori in
   sottofondo e notifiche push;
-- `casaos/`: installazione guidata, aggiornamento con ripristino e certificati HTTPS;
+- `casaos/`: installazione guidata, aggiornamento con ripristino, certificati HTTPS e collegamento a Claude (`claude.sh`);
 - `PORTING.md`: cosa dell'app Android è dove nella versione web.
 
 ```bash

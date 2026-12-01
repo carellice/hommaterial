@@ -221,7 +221,7 @@ export async function runMacro(macroId: string): Promise<Outcome> {
 }
 
 /** Carries out what a schedule or an automation is for. */
-function runAction(action: Action): Promise<Outcome> {
+export function runAction(action: Action): Promise<Outcome> {
   switch (action.type) {
     case ACTION_POWER: return powerById(action.target, action.value === 'on')
     case ACTION_MACRO: return runMacro(action.target)

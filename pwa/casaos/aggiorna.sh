@@ -193,6 +193,8 @@ main() {
     chmod 755 /usr/local/bin/.hommaterial-aggiorna.new
     mv -f /usr/local/bin/.hommaterial-aggiorna.new /usr/local/bin/hommaterial-aggiorna
   fi
+  # Anche quello di Claude, se è stato installato.
+  [ -f /usr/local/bin/hommaterial-claude ] && [ -f "$src/casaos/claude.sh" ] && install -m 755 "$src/casaos/claude.sh" /usr/local/bin/hommaterial-claude || true
   ok "Aggiornamento completato. I telefoni prendono la nuova versione alla prossima apertura."
 }
 

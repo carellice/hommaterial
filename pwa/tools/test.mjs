@@ -571,6 +571,40 @@ await test('Tavily replies are read as WebSearchTest.kt', () => {
   assert.deepEqual(webSearchScope('chi ha vinto Sanremo'), { topic: 'general', timeRange: null });
 });
 
+await test('Claude is the only client the sign-in sends a code to', async () => {
+  const { redirectAllowed } = await import('../server/src/mcp.ts');
+  assert.ok(redirectAllowed('https://claude.ai/api/mcp/auth_callback'));
+  assert.ok(redirectAllowed('https://claude.com/api/mcp/auth_callback'));
+  assert.ok(redirectAllowed('http://localhost:33418/callback'));
+  assert.ok(!redirectAllowed('https://claude.ai.evil.com/cb'));
+  assert.ok(!redirectAllowed('http://claude.ai/cb'));
+  assert.ok(!redirectAllowed('not a url'));
+});
+
+await test('the tools of Claude see the home as the app and leave the schedules to the server', async () => {
+  const db = await import('../server/src/db.ts');
+  const { TOOLS } = await import('../server/src/tools.ts');
+  const run = (name, args) => db.withUser(77, () => TOOLS.find((t) => t.name === name).run(args));
+  const lamp = { applianceId: 'switchbot:1', entityId: '1', name: 'Plafoniera', category: 'LIGHT', room: 'Sala', hasPower: true,
+    hasBrightness: true, isSensor: false, hasColor: false, hasColorTemperature: true };
+  db.withUser(77, () => db.edit({
+    devices: [lamp, { ...lamp, applianceId: 'switchbot:2', name: 'Nascosta' }], hidden: ['switchbot:2'], rooms: { 'switchbot:1': 'Cucina' },
+    groups: [{ id: 'g1', name: 'Luci', devices: ['switchbot:1', 'switchbot:2'] }],
+    assistantNotes: [{ target: 'switchbot:1', question: '', answer: 'la luce grande' }],
+  }));
+  const home = await run('get_home', { refresh: false });
+  assert.deepEqual(home.devices.map((d) => [d.name, d.room, d.notes]), [['Plafoniera', 'Cucina', 'la luce grande']]);
+  const made = await run('create_schedule', { targets: ['group:g1'], on: false, time: '23:30', days: ['mon', 'fri'] });
+  // The hidden device of the group is left alone, as in the app.
+  assert.equal(made.length, 1);
+  assert.deepEqual(made[0].repeats_on, ['mon', 'fri']);
+  assert.match(made[0].next, /T23:30:00[+-]\d\d:\d\d$/);
+  assert.equal(db.withUser(77, () => db.get('schedules')).length, 1);
+  await run('set_timer', { targets: ['switchbot:1'], minutes: 30, on: false });
+  assert.ok(db.withUser(77, () => db.get('timers'))['switchbot:1'] > Date.now());
+  await assert.rejects(() => run('switch', { targets: ['switchbot:9'], on: true }), /No device/);
+});
+
 if (failures) {
   console.log(`${failures} failed`);
   process.exit(1);

@@ -301,6 +301,9 @@ storico dei sensori e ha un account per ogni persona della famiglia. Si aggiorna
 notte. L'app Android lo collega da **Impostazioni → Server di casa**, ed è
 obbligatorio per la domotica: stessi dati nell'app e nel browser. Le istruzioni sono in [`pwa/README.md`](pwa/README.md).
 
+Facoltativo: con un secondo comando ([`claude.sh`](pwa/README.md#claude)) si comanda la casa scrivendo a **Claude**,
+dall'app sul telefono o da claude.ai.
+
 ## Limiti noti
 
 - L'interfaccia è in italiano e in inglese e segue la lingua del telefono; con

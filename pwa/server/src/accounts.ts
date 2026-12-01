@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { rmSync } from 'node:fs'
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { closeUser, dataDir, setMeta, userDir, withUser } from './db.ts'
 
@@ -17,6 +17,11 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY NOT NULL, userId INTEGER NOT NULL, createdAt INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS index_sessions_userId ON sessions (userId);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS oauth_clients (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, redirects TEXT NOT NULL, createdAt INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  hash TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, userId INTEGER NOT NULL, clientId TEXT NOT NULL,
+  expiresAt INTEGER, createdAt INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS index_oauth_tokens_userId ON oauth_tokens (userId);
 `)
 
 export class AccountError extends Error {}
@@ -109,6 +114,7 @@ export function deleteAccount(userId: number, password: string) {
   const row = userRow(userId)
   if (!row || !passwordMatches(password, row.hash)) throw new AccountError('La password non è corretta.')
   db.prepare('DELETE FROM sessions WHERE userId = ?').run(userId)
+  db.prepare('DELETE FROM oauth_tokens WHERE userId = ?').run(userId)
   db.prepare('DELETE FROM users WHERE id = ?').run(userId)
   closeUser(userId)
   rmSync(userDir(userId), { recursive: true, force: true })
@@ -131,4 +137,54 @@ export function sessionUser(token: string | undefined): User | null {
 
 export function endSession(token: string) {
   db.prepare('DELETE FROM sessions WHERE token = ?').run(token)
+}
+
+// --- OAuth: what Claude (or another MCP client) is let in with, see oauth.ts ------------------
+// Only the hashes of the tokens are kept: a copy of the data folder lets nobody in.
+
+export type OAuthClient = { id: string; name: string; redirects: string[] }
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
+
+export function addClient(name: string, redirects: string[]): OAuthClient {
+  const id = randomBytes(16).toString('hex')
+  db.prepare('INSERT INTO oauth_clients (id, name, redirects, createdAt) VALUES (?, ?, ?, ?)').run(id, name, JSON.stringify(redirects), Date.now())
+  return { id, name, redirects }
+}
+
+export function client(id: string): OAuthClient | null {
+  const row = db.prepare('SELECT id, name, redirects FROM oauth_clients WHERE id = ?').get(id) as { id: string; name: string; redirects: string } | undefined
+  return row ? { id: row.id, name: row.name, redirects: JSON.parse(row.redirects) } : null
+}
+
+/** A new token of [kind] ("access" or "refresh") for the account; [ttl] in milliseconds, null for no end. */
+export function issueToken(kind: string, userId: number, clientId: string, ttl: number | null): string {
+  const token = randomBytes(32).toString('base64url')
+  const now = Date.now()
+  db.prepare('DELETE FROM oauth_tokens WHERE expiresAt IS NOT NULL AND expiresAt < ?').run(now)
+  db.prepare('INSERT INTO oauth_tokens (hash, kind, userId, clientId, expiresAt, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(sha256(token), kind, userId, clientId, ttl == null ? null : now + ttl, now)
+  return token
+}
+
+/** The account and the client a valid token of [kind] belongs to. */
+export function tokenOwner(kind: string, token: string): { user: User; clientId: string } | null {
+  const row = db.prepare(`SELECT u.id, u.username, t.clientId, t.expiresAt FROM oauth_tokens t JOIN users u ON u.id = t.userId
+    WHERE t.hash = ? AND t.kind = ?`).get(sha256(token), kind) as { id: number; username: string; clientId: string; expiresAt: number | null } | undefined
+  if (!row || (row.expiresAt != null && row.expiresAt < Date.now())) return null
+  return { user: { id: Number(row.id), username: row.username }, clientId: row.clientId }
+}
+
+export const revokeToken = (token: string) => db.prepare('DELETE FROM oauth_tokens WHERE hash = ?').run(sha256(token))
+
+/** The clients the account let in, with when the first was; for the settings. */
+export function connections(userId: number): { name: string; since: number }[] {
+  return (db.prepare(`SELECT c.name, MIN(t.createdAt) AS since FROM oauth_tokens t JOIN oauth_clients c ON c.id = t.clientId
+    WHERE t.userId = ? AND t.kind = 'refresh' GROUP BY c.id ORDER BY since`).all(userId) as { name: string; since: number }[])
+    .map((r) => ({ name: r.name, since: Number(r.since) }))
+}
+
+/** Signs every client out of the account: they must be connected again, with the password. */
+export function revokeAll(userId: number) {
+  db.prepare('DELETE FROM oauth_tokens WHERE userId = ?').run(userId)
 }

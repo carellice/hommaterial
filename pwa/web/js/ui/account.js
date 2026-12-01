@@ -1,7 +1,8 @@
 // The account on the server of the home: signing in or creating one, and managing it in the settings.
-import { html, useState } from '../lib.js';
+import { html, useState, useEffect } from '../lib.js';
 import { Icon, Setting, Dialog, Field, Spinner } from './common.js';
 import * as store from '../store.js';
+import { get, post } from '../net.js';
 import { str } from '/shared/i18n.js';
 
 /**
@@ -130,6 +131,35 @@ export function AccountSettings({ s }) {
     <${Setting} title=${str('srv_change_password')} onClick=${() => setDialog('password')} />
     <${Setting} title=${str('srv_sign_out')} text=${str('srv_sign_out_text')} onClick=${store.signOut} />
     <${Setting} title=${str('srv_delete_account')} onClick=${() => setDialog('delete')} />
+    <${ClaudeSetting} />
     ${dialog === 'password' && html`<${PasswordDialog} onDismiss=${close} />`}
     ${dialog === 'delete' && html`<${DeleteDialog} onDismiss=${close} />`}`;
+}
+
+/** Whether Claude is connected to the account (server/src/mcp.ts), and the way to disconnect it. */
+function ClaudeSetting() {
+  const [claude, setClaude] = useState(null);
+  const [asking, setAsking] = useState(false);
+  const load = () => get('/api/claude').then(setClaude).catch(() => setClaude(null));
+  useEffect(() => {
+    load();
+  }, []);
+  if (!claude) return null;
+  const since = claude.connections[0]?.since;
+  const text = !claude.enabled ? str('pwa_claude_off')
+    : since ? str('pwa_claude_connected', new Date(since).toLocaleDateString()) : str('pwa_claude_none');
+  const revoke = async () => {
+    setAsking(false);
+    await post('/api/claude/revoke').catch(() => {});
+    load();
+  };
+  return html`
+    <${Setting} lead=${html`<${Icon} name="smart_toy" />`} title=${str('pwa_claude')} text=${text}
+      onClick=${since ? () => setAsking(true) : undefined} />
+    ${asking && html`
+      <${Dialog} title=${str('pwa_claude_revoke_title')} onDismiss=${() => setAsking(false)} actions=${html`
+        <button class="text-btn" onClick=${() => setAsking(false)}>${str('cancel')}</button>
+        <button class="text-btn danger" onClick=${revoke}>${str('pwa_claude_revoke')}</button>`}>
+        <div class="body-medium faint">${str('pwa_claude_revoke_text')}</div>
+      <//>`}`;
 }

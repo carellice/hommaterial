@@ -282,6 +282,9 @@ HTTPS_HOSTS=$HTTPS_HOSTS
 MODE=$MODE
 TZ=$TZ
 INVITE_CODE=${INVITE_CODE:-}
+MCP_PORT=${MCP_PORT:-}
+MCP_HOST=${MCP_HOST:-}
+MCP_FUNNEL_PORT=${MCP_FUNNEL_PORT:-}
 EOF
 umask 022
 
@@ -310,6 +313,8 @@ services:
       HTTPS_PORT: \${HTTPS_PORT}
       HTTPS_HOSTS: $https_hosts
       INVITE_CODE: \${INVITE_CODE}
+      MCP_PORT: \${MCP_PORT:-}
+      MCP_HOST: \${MCP_HOST:-}
     x-casaos:
       ports:
         - container: "\${PORT}"
@@ -491,5 +496,8 @@ if [ "$AUTO_UPDATE" = 1 ]; then
 else
   info "Per aggiornare in futuro: sudo hommaterial-aggiorna"
 fi
+info "${B}Claude:${R} per comandare la casa scrivendo a Claude (app, claude.ai), quando vuoi lancia:"
+info "  curl -fsSL https://raw.githubusercontent.com/$REPO/$BRANCH/pwa/casaos/claude.sh | sudo bash"
+echo
 info "${D}Configurazione: $APP_DIR · Dati: $DATA_DIR · Log: docker logs $APP${R}"
 echo

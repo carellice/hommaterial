@@ -21,9 +21,12 @@ import * as switchBot from './switchbot.ts'
 import * as tuya from './tuya.ts'
 import * as music from './music.ts'
 import * as websearch from './websearch.ts'
+import * as mcp from './mcp.ts'
 
 const PORT = Number(process.env.PORT ?? 8080)
 const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 8443)
+// The port for Claude (mcp.ts), set by casaos/claude.sh; none when empty.
+const MCP_PORT = Number(process.env.MCP_PORT || 0)
 const root = join(import.meta.dirname, '..', '..')
 const publicDir = process.env.PUBLIC_DIR ?? join(root, 'web')
 const sharedDir = join(root, 'shared')
@@ -853,6 +856,16 @@ route('POST', '/api/assistant/phrases', async (req, res) => {
   json(res, 200, assistant.parsePhrases(await assistant.phrases(prompt), [...phrases, ...taken]))
 })
 
+// --- Claude: the clients connected to the account through mcp.ts --------------------------------
+
+route('GET', '/api/claude', (_req, res, _p, _u, user) =>
+  json(res, 200, { enabled: MCP_PORT > 0, connections: accounts.connections(user.id) }))
+
+route('POST', '/api/claude/revoke', (_req, res, _p, _u, user) => {
+  accounts.revokeAll(user.id)
+  ok(res)
+})
+
 // --- backup, in the format of the Android app ----------------------------------------------------
 
 /** What the backup holds besides the choices: the keys, which only the server knows. */
@@ -1040,6 +1053,8 @@ const configure = <T extends { requestTimeout: number; headersTimeout: number }>
 }
 
 configure(createHttp(handle)).listen(PORT, () => console.log(`Hommaterial ${VERSION} su http://0.0.0.0:${PORT}`))
+
+if (MCP_PORT > 0) mcp.start(MCP_PORT, VERSION)
 
 const cert = join(certDir, 'server.crt')
 const key = join(certDir, 'server.key')
