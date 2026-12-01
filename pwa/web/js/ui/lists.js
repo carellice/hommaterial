@@ -327,7 +327,7 @@ function ItemRow({ item, m, list }) {
         onClick=${(e) => {
           e.stopPropagation();
           toggle(list.id, item);
-        }}><span class="check-circle"><${Icon} name="check" /></span></button>
+        }}>${adding ? html`<span class="adding-spin"><${Spinner} /></span>` : html`<span class="check-circle"><${Icon} name="check" /></span>`}</button>
       <span class="item-name body-large">${item.name}</span>
       <span onClick=${(e) => e.stopPropagation()}>
         <${IconButton} icon="close" cls="faint" label=${str('list_delete')} disabled=${busy} onClick=${() => remove(list.id, item)} />

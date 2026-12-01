@@ -71,6 +71,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -185,9 +186,19 @@ internal class ListsModel(private val vm: HomeViewModel, private val scope: Coro
     }
 
     // A change shows at once and goes to Notion at once, or not at all.
+    /** What is being added, by list shown: kept on screen with a spinner until Notion has it. */
+    val adding = mutableStateListOf<Adding>()
+    private var added = 0L
+
     fun add(shownId: String, name: String) {
         val listId = home(shownId)
-        notion(listId, null) { vm.addNotionItem(listId, name) }
+        val pending = Adding(added++, shownId, name)
+        adding += pending
+        scope.launch {
+            vm.addNotionItem(listId, name)
+            refresh(listId)
+            adding -= pending
+        }
     }
 
     fun toggle(shownId: String, item: ListItem) {
@@ -227,6 +238,8 @@ internal class ListsModel(private val vm: HomeViewModel, private val scope: Coro
     /** How many items are still to do: counted from those read, or as last said. */
     fun active(list: TodoList): Int? = itemsOf(list.id)?.count { !it.completed } ?: list.active
 }
+
+internal class Adding(val key: Long, val shownId: String, val name: String)
 
 @Composable
 internal fun rememberListsModel(vm: HomeViewModel): ListsModel {
@@ -547,6 +560,9 @@ private fun ListContent(model: ListsModel, list: TodoList, bottomSpace: Int) {
             AddField { model.add(list.id, it) }
             Spacer(Modifier.height(16.dp))
         }
+        items(model.adding.filter { it.shownId == list.id }, key = { "adding ${it.key}" }) { pending ->
+            AddingRow(pending.name, Modifier.animateItem())
+        }
         if (items != null && todo.isEmpty()) {
             item(key = "empty") {
                 EmptyState(str(R.string.list_empty), str(R.string.list_empty_text), Modifier.animateItem())
@@ -663,6 +679,30 @@ private fun AddField(onAdd: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).skeuoInset(CircleShape)
             .then(if (LocalMetro.current) Modifier.border(2.dp, MaterialTheme.colorScheme.outline) else Modifier),
     )
+}
+
+/** An item on its way to Notion: a spinner where the circle will be. */
+@Composable
+private fun AddingRow(name: String, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = LocalSkeuoMaterials.current?.paper ?: MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
+    ) {
+        Row(Modifier.heightIn(min = 60.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+            }
+            Text(
+                name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
+        }
+    }
 }
 
 /** An item: the circle ticks it, a touch elsewhere edits it, the cross deletes it. Swiping sideways moves to the next list. */
