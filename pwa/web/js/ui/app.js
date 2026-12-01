@@ -9,6 +9,7 @@ import { SettingsScreen } from './settings.js';
 import { OnboardingScreen, RestScreen } from './screens.js';
 import { AccountScreen } from './account.js';
 import { WebLinks } from './assistant.js';
+import { BriefCards } from './brief.js';
 
 
 /** Whether [at] falls in the hours from [from] to [to] o'clock, which usually cross midnight. */
@@ -153,7 +154,7 @@ export function App() {
     ${screen}
     ${resting && monitor && html`<${RestScreen} s=${s} night=${night} onWake=${() => setResting(false)} />`}
     ${s.update && s.updatePrompt && html`<${UpdateDialog} version=${s.update.version} />`}
-    ${s.reply && !s.chatting && html`<${ReplyScreen} reply=${s.reply} readAloud=${s.readAloud} />`}
+    ${s.reply && !s.chatting && html`<${ReplyScreen} s=${s} reply=${s.reply} readAloud=${s.readAloud} />`}
     <${Snackbar} />`;
 }
 
@@ -168,7 +169,7 @@ function italianVoice() {
  * What was asked of the assistant and the answer, full screen, to read at leisure or
  * to have read aloud; at once when [readAloud]. What the assistant would do waits here for a yes.
  */
-function ReplyScreen({ reply, readAloud }) {
+function ReplyScreen({ s, reply, readAloud }) {
   const [speaking, setSpeaking] = useState(false);
   const canSpeak = 'speechSynthesis' in window;
   const text = reply.waiting ? null : reply.reply;
@@ -202,7 +203,8 @@ function ReplyScreen({ reply, readAloud }) {
         <div class="reply-said body-large"><span class="label-medium">${str('reply_you')}</span>${reply.said}</div>
         ${reply.waiting
           ? html`<${Thinking} icon="auto_awesome" label=${str('ai_thinking')} />`
-          : html`<div class=${`reply-answer ${text ? 'headline-small' : 'title-large faint'}`} key=${reply.id}>${text ?? str('alexa_no_reply')}</div>`}
+          : html`<div class=${`reply-answer ${text && !reply.brief ? 'headline-small' : 'title-large'} ${text ? '' : 'faint'}`} key=${reply.id}>${text ?? str('alexa_no_reply')}</div>`}
+        ${!reply.waiting && reply.brief && html`<${BriefCards} s=${s} reply=${reply} />`}
         ${!reply.waiting && reply.links?.length > 0 && html`<${WebLinks} links=${reply.links} />`}
         ${!reply.waiting && reply.actions?.length > 0 && html`
           <div class="reply-actions">${reply.actions.map((a, i) => html`

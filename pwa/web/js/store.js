@@ -1068,6 +1068,7 @@ export async function onSpeech(heard) {
   // What the app knows without doubt is done here, without asking the assistant.
   if (act(heard)) return;
   if (state.assistant.configured) {
+    if (heard.some((it) => BRIEF_SAID.test(it))) return askBrief();
     const others = heard.filter((it) => it.trim() && it !== said);
     const request = others.length ? `${said}
 (Other guesses of the speech recognizer: ${others.join(' | ')})` : said;
@@ -1145,6 +1146,9 @@ export function listFor(lists, said, views = state.listViews) {
   return (type && defaultOf(lists, views, type)) ?? found;
 }
 
+/** The events read for the last request, null without a calendar: the agenda of the brief. */
+let briefEvents = null;
+
 /** What the assistant is told besides the home: the lists, the agenda of the next days, the timers. Each part may be missing. */
 async function agentContext() {
   const quiet = (work) => work().catch(() => null);
@@ -1177,6 +1181,7 @@ async function agentContext() {
     const said = [todo && `things to do go to "${listName(todo)}"`, shopping && `things to buy go to "${listName(shopping)}"`].filter(Boolean);
     if (said.length) parts.push(`When no list is named, ${said.join(' and ')}.`);
   }
+  briefEvents = events;
   if (events) parts.push(`Calendar, today and the next two days:\n${events.map((e) => `- ${e.start}${e.allDay ? ' (all day)' : ` to ${e.end}`}: ${e.title}`).join('\n') || '- nothing'}`);
   const timers = [
     ...Object.entries(state.timers).map(([id, at]) => `- ${state.devices.find((d) => d.applianceId === id)?.name ?? id} switches off at ${clock(at)}`),
@@ -1302,8 +1307,8 @@ async function doAgent(actions) {
  * at once; anything more waits for the user to confirm. [said] is what is shown as asked, [extra]
  * more to know (a note to sum up). Gives back what the assistant answered, null when it failed.
  */
-export async function askAssistant(request, { said = request, extra = '' } = {}) {
-  const asked = { id: Date.now(), from: 'ai', said, reply: null, waiting: true, actions: [] };
+export async function askAssistant(request, { said = request, extra = '', brief = false } = {}) {
+  const asked = { id: Date.now(), from: 'ai', said, reply: null, waiting: true, actions: [], brief };
   update({ reply: asked });
   // Closed meanwhile, or replaced by a newer request: nothing to show.
   const show = (change) => update((s) => (s.reply?.id === asked.id ? { reply: { ...asked, waiting: false, ...change } } : {}));
@@ -1316,7 +1321,9 @@ export async function askAssistant(request, { said = request, extra = '' } = {})
     return null;
   }
   const confirm = plan.actions.length > 1 || plan.actions.some((a) => ['automation', 'list', 'event'].includes(a.do));
-  if (confirm) {
+  if (brief) {
+    show({ reply: plan.reply, events: briefEvents });
+  } else if (confirm) {
     show({ reply: plan.reply || str('ai_confirm_text'), actions: plan.actions });
   } else {
     const done = await doAgent(plan.actions);
@@ -1362,7 +1369,10 @@ export async function confirmAgent() {
 }
 
 /** Tells what the home looks like today: the brief of the assistant. */
-export const askBrief = () => askAssistant(str('ai_brief_request'), { said: str('ai_brief') });
+export const askBrief = () => askAssistant(str('ai_brief_request'), { said: str('ai_brief'), brief: true });
+
+/** A spoken request for the brief of the day, shown in cards like the one of the menu. As BRIEF_SAID in HomeViewModel.kt. */
+const BRIEF_SAID = /\briepilogo\b.*\b(giornata|oggi|giorno)\b|\bbrief of (the|my) day\b/i;
 
 /** Sums up a note of Notion, given as its [title] and its [text]. */
 export const summarizeNote = (title, text) =>

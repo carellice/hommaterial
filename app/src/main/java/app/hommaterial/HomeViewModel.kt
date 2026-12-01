@@ -338,6 +338,10 @@ data class VoiceReply(
     val actions: List<AgentAction> = emptyList(),
     /** The pages a web search found, as title to address, shown under the answer. */
     val links: List<Pair<String, String>> = emptyList(),
+    /** The brief of the day: shown with the weather, the agenda, the home and the timers in cards. */
+    val brief: Boolean = false,
+    /** For the brief, the events of today and tomorrow; null without a calendar. */
+    val events: List<CalendarEvent>? = null,
 )
 
 /** Where the assistant stands: its account and what it was taught. */
@@ -373,6 +377,9 @@ const val LAYOUT_LIST = 1
 private const val PIN_KEY = "monitorPin"
 private const val TEAM_FRESH_MS = 5 * 60_000L
 private const val WEATHER_FRESH_MS = 15 * 60_000L
+
+/** A spoken request for the brief of the day, shown in cards like the one of the menu. As BRIEF_SAID in store.js. */
+private val BRIEF_SAID = Regex("""(?i)\briepilogo\b.*\b(giornata|oggi|giorno)\b|\bbrief of (the|my) day\b""")
 // The contacts offered at most when a name said fits more than one.
 private const val MAX_CONTACTS = 6
 private const val GOOGLE_MAPS = "com.google.android.apps.maps"
@@ -740,6 +747,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (act(heard)) return
         if (playMusic(heard)) return
         if (!assistantStore.configured) return answer(parseVoice(heard, voiceDevices()))
+        if (heard.any { BRIEF_SAID.containsMatchIn(it) }) return brief()
         voiceJob?.cancel()
         voiceJob = viewModelScope.launch {
             val others = heard.filter { it.isNotBlank() && it != said }
@@ -1687,8 +1695,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * done at once; anything more waits for the user to confirm. [said] is what is shown as asked,
      * [extra] more to know (a note to sum up). Gives back what it answered, null when it failed.
      */
-    private suspend fun askAssistant(request: String, said: String, extra: String = ""): AgentPlan? {
-        val asked = VoiceReply(System.nanoTime(), said = said)
+    private suspend fun askAssistant(request: String, said: String, extra: String = "", brief: Boolean = false): AgentPlan? {
+        val asked = VoiceReply(System.nanoTime(), said = said, brief = brief)
         _state.update { it.copy(reply = asked) }
         // Closed meanwhile, or replaced by a newer request: nothing to show.
         fun show(change: (VoiceReply) -> VoiceReply) =
@@ -1708,7 +1716,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             show { it.copy(reply = e.message ?: str(R.string.something_wrong)) }
             return null
         }
-        if (plan.needsConfirm) {
+        if (brief) {
+            val events = briefEvents()
+            show { it.copy(reply = plan.reply, events = events) }
+        } else if (plan.needsConfirm) {
             show { it.copy(reply = plan.reply.ifEmpty { str(R.string.ai_confirm_text) }, actions = plan.actions) }
         } else {
             val done = doAgent(plan.actions)
@@ -1726,7 +1737,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** Tells what the home looks like today: the brief of the assistant. */
     fun brief() {
         voiceJob?.cancel()
-        voiceJob = viewModelScope.launch { askAssistant(str(R.string.ai_brief_request), str(R.string.ai_brief)) }
+        voiceJob = viewModelScope.launch { askAssistant(str(R.string.ai_brief_request), str(R.string.ai_brief), brief = true) }
+    }
+
+    /** The events of today and tomorrow in the calendars shown, for the agenda of the brief; null without a calendar. */
+    private suspend fun briefEvents(): List<CalendarEvent>? {
+        if (!calendar.ready) return null
+        return runCatching {
+            val all = calendar.calendars()
+            val shown = _state.value.calendarShown?.let { chosen -> all.filter { it.id in chosen } } ?: all.filter { it.shown }
+            val from = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            calendar.events(shown.map { it.id }, from, from + 2 * 86_400_000L).sortedWith(compareBy({ !it.allDay }, { it.start }))
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull()
     }
 
     /** Sums up the note called [title], whose [text] is given. */

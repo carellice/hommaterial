@@ -883,6 +883,14 @@
     <string name="ai_event">New event: %1$s, %2$s</string>
     <string name="ai_brief">Brief of the day</string>
     <string name="ai_brief_request">Give me the brief of the day</string>
+    <string name="brief_agenda">Agenda</string>
+    <string name="brief_no_events">Nothing on the calendar</string>
+    <string name="brief_home">Home</string>
+    <string name="brief_all_off">Everything is off</string>
+    <string name="brief_on_count">On: %1$d of %2$d</string>
+    <string name="brief_climate">Temperatures</string>
+    <string name="brief_timers">Timers and schedules</string>
+    <string name="brief_unreachable">Unreachable</string>
     <string name="ai_summary">Sum up with AI</string>
     <string name="ai_summary_of">Summary of “%1$s”</string>
     <string name="ai_summary_request">Sum up this note</string>

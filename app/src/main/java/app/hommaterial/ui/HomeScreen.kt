@@ -1847,7 +1847,7 @@ private fun BrightnessSlider(brightness: Int, onChange: (Int) -> Unit) {
 
 private const val BRIGHTNESS_STEP = 5
 
-private fun iconFor(device: Device): ImageVector = when (device.category) {
+internal fun iconFor(device: Device): ImageVector = when (device.category) {
     "LIGHT" -> Icons.Outlined.Lightbulb
     "SMARTPLUG" -> Icons.Outlined.Power
     "SWITCH" -> Icons.Outlined.ToggleOn

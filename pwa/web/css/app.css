@@ -1330,6 +1330,40 @@ fieldset.plain { border: none; margin: 0; padding: 0; min-width: 0; display: fle
 .reply-actions { display: flex; flex-direction: column; gap: 8px; }
 .reply-action { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--surface-container-high); animation: rise-in 0.4s both; animation-delay: calc(var(--i) * 70ms + 200ms); }
 .reply-action .icon { color: var(--primary); }
+/* The brief of the day in cards (ui/brief.js, Brief.kt). */
+.brief { display: flex; flex-direction: column; gap: 12px; }
+.brief-in, .brief-card { animation: rise-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 110ms + 150ms); }
+.brief-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 24px; background: var(--surface-container-high); }
+.brief-head { display: flex; align-items: center; gap: 12px; }
+.brief-head .title-medium { font-weight: 600; }
+.brief-badge { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.brief-badge .icon { font-size: 20px; }
+.brief-day { display: flex; flex-direction: column; gap: 6px; --day: var(--primary); }
+.brief-day.later { --day: var(--tertiary); }
+.brief-day-name { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.brief-day-name .label-large { color: var(--day); font-weight: 700; }
+.brief-event { display: flex; align-items: center; min-height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--day) 7%, transparent); }
+.brief-time { display: flex; flex-direction: column; width: 72px; padding-left: 12px; box-sizing: border-box; flex: none; }
+.brief-time .label-large { font-weight: 700; }
+.brief-allday { color: var(--day); font-weight: 600; }
+.brief-bar { flex: none; width: 4px; height: 32px; margin: 8px 0; border-radius: 2px; background: var(--day); }
+.brief-what { display: flex; flex-direction: column; min-width: 0; padding: 8px 12px; }
+.brief-what .body-large { font-weight: 500; }
+.brief-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.brief-device { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; border-radius: 16px; background: color-mix(in srgb, var(--surface-container-highest) 60%, transparent); }
+.brief-device.on { background: var(--primary-container); color: var(--on-primary-container); }
+.brief-device-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-container-highest); color: var(--on-surface-variant); }
+.brief-device.on .brief-device-icon { background: var(--primary); color: var(--on-primary); }
+.brief-device-icon .icon { font-size: 18px; }
+.brief-device-text { display: flex; flex-direction: column; min-width: 0; }
+.brief-climate { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--warmth) 8%, transparent); }
+.brief-climate > .icon, .brief-temp { color: var(--warmth); }
+.brief-temp { font-weight: 700; }
+.brief-humidity { display: flex; align-items: center; gap: 2px; }
+.brief-humidity .icon { font-size: 16px; color: #4fa3f7; }
+.brief-timer { display: flex; align-items: center; gap: 12px; padding: 2px 0; }
+.brief-timer > .icon { color: #8e7cf0; }
+.brief-chip { padding: 4px 12px; border-radius: 999px; font-weight: 700; background: color-mix(in srgb, #8e7cf0 16%, transparent); }
 .reply-bottom { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px 24px max(16px, env(safe-area-inset-bottom)); max-width: 720px; width: 100%; margin: 0 auto; box-sizing: border-box; }
 .reply-read { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border-radius: 26px; }
 .eq { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; }
@@ -1361,7 +1395,7 @@ fieldset.plain { border: none; margin: 0; padding: 0; min-width: 0; display: fle
 .dots span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes dot { 30% { opacity: 1; } 60%, 100% { opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) {
-  .weather-card, .weather-icon, .weather-day, .list-choice, .reply-glow.busy, .reply-said, .reply-answer, .reply-action,
+  .weather-card, .weather-icon, .weather-day, .list-choice, .reply-glow.busy, .reply-said, .reply-answer, .reply-action, .brief-in, .brief-card,
   .eq span, .orb-ring, .orb-core, .dots span { animation: none; }
 }
 .weather-temp { font-size: 45px; line-height: 52px; font-weight: 400; }
