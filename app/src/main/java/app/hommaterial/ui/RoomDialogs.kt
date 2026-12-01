@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -97,14 +99,19 @@ fun MembersDialog(
     onSave: (String, Set<String>) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** For a room: its other names, kept with [onAliases] on save; null for a group. */
+    aliases: List<String>? = null,
+    suggestAliases: (suspend (name: String, names: List<String>, members: Set<String>) -> Result<app.hommaterial.data.PhraseSuggestions>)? = null,
+    onAliases: (List<String>) -> Unit = {},
 ) {
     var typed by remember { mutableStateOf(name) }
     var chosen by remember { mutableStateOf(members) }
+    var names by remember { mutableStateOf(aliases.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
@@ -112,6 +119,18 @@ fun MembersDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (aliases != null) {
+                    Spacer(Modifier.height(12.dp))
+                    PhraseList(
+                        names,
+                        suggest = suggestAliases?.let { ask -> { ask(typed.trim(), names, chosen) } },
+                        title = str(R.string.room_names),
+                        text = str(R.string.room_names_text),
+                        hint = str(R.string.room_name_hint),
+                        addLabel = str(R.string.room_name_add),
+                        thinking = str(R.string.room_names_thinking),
+                    ) { names = it }
+                }
                 Text(
                     hint,
                     style = MaterialTheme.typography.labelLarge,
@@ -127,7 +146,7 @@ fun MembersDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(typed.trim(), chosen) }, enabled = typed.isNotBlank()) {
+            TextButton(onClick = { if (aliases != null) onAliases(names); onSave(typed.trim(), chosen) }, enabled = typed.isNotBlank()) {
                 Text(str(R.string.save))
             }
         },

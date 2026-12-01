@@ -78,6 +78,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -131,6 +132,14 @@ const val ASSIST_ON_LOCK = "assistOnLock"
  * and the outcome is told there before the panel goes away by itself.
  */
 class AssistActivity : ComponentActivity() {
+    /** Counts the gestures of the assistant made while the panel is open: each listens again. */
+    private var again by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        again++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Read here, before the panel: the lock screen decides whether the window shows at all.
@@ -155,7 +164,7 @@ class AssistActivity : ComponentActivity() {
                 ProvideHaptics(state.haptics, state.hapticLevel) {
                     val haptic = LocalHaptics.current
                     LaunchedEffect(vm, haptic) { vm.haptics.collect(haptic) }
-                    AssistPanel(state, vm, onOpenApp = ::openApp, onClosed = ::finish)
+                    AssistPanel(state, vm, again, onOpenApp = ::openApp, onClosed = ::finish)
                 }
             }
         }
@@ -182,7 +191,7 @@ class AssistActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AssistPanel(state: UiState, vm: HomeViewModel, onOpenApp: () -> Unit, onClosed: () -> Unit) {
+private fun AssistPanel(state: UiState, vm: HomeViewModel, again: Int, onOpenApp: () -> Unit, onClosed: () -> Unit) {
     val context = LocalContext.current
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     // Gone once it has slid away.
@@ -285,10 +294,19 @@ private fun AssistPanel(state: UiState, vm: HomeViewModel, onOpenApp: () -> Unit
     LaunchedEffect(asking) {
         if (asking) asked = true else if (asked && phase != Phase.DONE) close()
     }
+    // Asked again, by the gesture or from the answer: the answer goes, the panel listens anew.
+    val askAgain: () -> Unit = {
+        asked = false
+        listener.cancel()
+        vm.dismissReply()
+        vm.dismissVoice()
+        listen()
+    }
+    LaunchedEffect(again) { if (again > 0) askAgain() }
     state.voice?.let { VoiceDialog(it, vm) }
     state.choice?.let { app.hommaterial.ui.ChoiceDialog(it, vm) }
     state.permissionAsk?.let { app.hommaterial.ui.PermissionRequest(it, vm) }
-    state.reply?.let { ReplyScreen(it, state.readAloud, vm) }
+    state.reply?.let { ReplyScreen(it, state.readAloud, vm, onAskAgain = askAgain) }
     // Typed instead of said: the microphone stops and the text goes on as if heard.
     var typing by remember { mutableStateOf(false) }
     if (typing) {

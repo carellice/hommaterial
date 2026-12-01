@@ -206,6 +206,7 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
     }
     editingRoom?.let { room ->
         val old = room.ifEmpty { null }
+        var names: List<String>? = null
         MembersDialog(
             title = str(if (old == null) R.string.room_new else R.string.room_edit_title),
             hint = str(R.string.room_devices_hint),
@@ -213,10 +214,16 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
             picks = placed.map { Pick(it.applianceId, it.name, it.room ?: noRoom) } + extras,
             members = placed.filter { old != null && it.room == old }.map { it.applianceId }.toSet() +
                 extras.filter { old != null && state.placeOf(it.key) == old }.map { it.key },
-            onSave = { name, members -> vm.saveRoom(old, name, members); editingRoom = null },
+            onSave = { name, members -> vm.saveRoom(old, name, members, names); editingRoom = null },
             // Only the rooms made here can go: those of the services come back as long as devices are in them.
             onDelete = if (room in state.roomList) { { vm.deleteRoom(room); editingRoom = null } } else null,
             onDismiss = { editingRoom = null },
+            aliases = state.roomAliases[old].orEmpty(),
+            suggestAliases = if (!state.assistant.configured) null else { typedName, others, chosen ->
+                val held = (placed.filter { it.applianceId in chosen }.map { it.name } + extras.filter { it.key in chosen }.map { it.label })
+                vm.suggestRoomNames(typedName, held, others)
+            },
+            onAliases = { names = it },
         )
     }
     if (creatingGroup || editingGroup != null) {

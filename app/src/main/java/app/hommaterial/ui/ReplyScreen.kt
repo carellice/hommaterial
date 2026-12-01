@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
@@ -86,7 +87,7 @@ import kotlinx.coroutines.delay
  * The question is a bubble, as in a chat; while the answer comes a ring of colors turns.
  */
 @Composable
-fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel) {
+fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel, onAskAgain: (() -> Unit)? = null) {
     val onDismiss = vm::dismissReply
     val context = LocalContext.current
     var ready by remember { mutableStateOf(false) }
@@ -195,21 +196,33 @@ fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel) {
                             AppButton(onClick = vm::confirmAgent, modifier = Modifier.weight(1f)) { Text(str(R.string.ai_confirm)) }
                         }
                     }
-                    if (text != null) {
-                        AppButton(
-                            onClick = {
-                                if (speaking) {
-                                    tts.stop()
-                                    speaking = false
-                                } else {
-                                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply")
-                                }
-                            },
-                            enabled = ready,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        ) {
-                            if (speaking) Equalizer() else Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
-                            Text(str(if (speaking) R.string.alexa_stop_reading else R.string.alexa_read), Modifier.padding(start = 10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (text != null) {
+                            AppButton(
+                                onClick = {
+                                    if (speaking) {
+                                        tts.stop()
+                                        speaking = false
+                                    } else {
+                                        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                                    }
+                                },
+                                enabled = ready,
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            ) {
+                                if (speaking) Equalizer() else Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                                Text(str(if (speaking) R.string.alexa_stop_reading else R.string.alexa_read), Modifier.padding(start = 10.dp))
+                            }
+                        }
+                        // Another request at once, which may follow on from this answer.
+                        if (onAskAgain != null && !reply.waiting) {
+                            AppTonalButton(
+                                onClick = { tts.stop(); onAskAgain() },
+                                modifier = (if (text == null) Modifier.weight(1f) else Modifier).heightIn(min = 52.dp),
+                            ) {
+                                Icon(Icons.Filled.Mic, contentDescription = null)
+                                Text(str(R.string.ai_ask_again), Modifier.padding(start = 10.dp))
+                            }
                         }
                     }
                 }

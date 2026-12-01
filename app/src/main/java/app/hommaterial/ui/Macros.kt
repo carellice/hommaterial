@@ -365,9 +365,14 @@ internal fun MacroEditor(macro: Macro?, state: UiState, vm: HomeViewModel, onDis
  * it or, with the assistant, picked among those it [suggest]s.
  */
 @Composable
-private fun PhraseList(
+internal fun PhraseList(
     phrases: List<String>,
     suggest: (suspend () -> Result<PhraseSuggestions>)?,
+    title: String = str(R.string.macro_phrases),
+    text: String = str(R.string.macro_phrases_text),
+    hint: String = str(R.string.macro_phrase_hint),
+    addLabel: String = str(R.string.macro_phrase_add),
+    thinking: String = str(R.string.macro_phrases_thinking),
     onChange: (List<String>) -> Unit,
 ) {
     var typed by remember { mutableStateOf("") }
@@ -381,17 +386,17 @@ private fun PhraseList(
         typed = ""
     }
     if (suggesting && suggest != null) {
-        PhraseSuggestionsDialog(phrases, suggest, onAdd = { add(it) }, onDismiss = { suggesting = false })
+        PhraseSuggestionsDialog(phrases, suggest, thinking, onAdd = { add(it) }, onDismiss = { suggesting = false })
     }
     SectionCard {
         Column(Modifier.padding(bottom = 12.dp)) {
             Text(
-                str(R.string.macro_phrases),
+                title,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             )
             Text(
-                str(R.string.macro_phrases_text),
+                text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
@@ -411,14 +416,14 @@ private fun PhraseList(
             OutlinedTextField(
                 value = typed,
                 onValueChange = { typed = it },
-                label = { Text(str(R.string.macro_phrase_add)) },
-                placeholder = { Text(str(R.string.macro_phrase_hint)) },
+                label = { Text(addLabel) },
+                placeholder = { Text(hint) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
                 trailingIcon = {
                     IconButton(onClick = { add() }, enabled = typed.isNotBlank()) {
-                        Icon(Icons.Outlined.Add, contentDescription = str(R.string.macro_phrase_add))
+                        Icon(Icons.Outlined.Add, contentDescription = addLabel)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -439,6 +444,7 @@ private fun PhraseList(
 private fun PhraseSuggestionsDialog(
     phrases: List<String>,
     suggest: suspend () -> Result<PhraseSuggestions>,
+    thinking: String,
     onAdd: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -460,7 +466,7 @@ private fun PhraseSuggestionsDialog(
                     answer == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(str(R.string.macro_phrases_thinking))
+                        Text(thinking)
                     }
                     answer.isFailure -> Text(answer.exceptionOrNull()?.message ?: str(R.string.something_wrong))
                     answer.getOrThrow().isEmpty -> Text(str(R.string.macro_phrases_none))

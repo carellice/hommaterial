@@ -88,6 +88,10 @@ import app.hommaterial.data.NotionStore
 import app.hommaterial.data.PhraseSuggestions
 import app.hommaterial.data.parsePhrases
 import app.hommaterial.data.phrasesPrompt
+import app.hommaterial.data.roomNamesLine
+import app.hommaterial.data.aliasesJson
+import app.hommaterial.data.readAliases
+import app.hommaterial.data.roomNamesPrompt
 import app.hommaterial.data.mapObjects
 import app.hommaterial.data.nextTime
 import app.hommaterial.data.parseQuestions
@@ -166,6 +170,8 @@ data class UiState(
     val rooms: Map<String, String> = emptyMap(),
     /** The rooms the user created, which exist even while no device is in them. */
     val roomList: List<String> = emptyList(),
+    /** The other names of the rooms, by their name, for the voice and the assistant. */
+    val roomAliases: Map<String, List<String>> = emptyMap(),
     val groups: List<Group> = emptyList(),
     /** The order the user gave the tiles of each section of the home. See [Cache.order]. */
     val order: Map<String, List<String>> = emptyMap(),
@@ -382,6 +388,10 @@ private const val PIN_KEY = "monitorPin"
 private const val TEAM_FRESH_MS = 5 * 60_000L
 private const val WEATHER_FRESH_MS = 15 * 60_000L
 
+/** How many questions and answers a follow-up request sees, and for how long after the last one. */
+private const val TALK_KEPT = 4
+private const val TALK_KEPT_MS = 5 * 60_000L
+
 /** A spoken request for the brief of the day, shown in cards like the one of the menu. As BRIEF_SAID in store.js. */
 private val BRIEF_SAID = Regex("""(?i)\briepilogo\b.*\b(giornata|oggi|giorno)\b|\bbrief of (the|my) day\b""")
 // The contacts offered at most when a name said fits more than one.
@@ -463,6 +473,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             hidden = local.hidden(),
             rooms = local.rooms(),
             roomList = local.roomList(),
+            roomAliases = local.roomAliases(),
             groups = local.groups(),
             macros = local.macros(),
             order = local.order(),
@@ -752,7 +763,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // What the app knows without doubt is done here, without asking the assistant.
         if (act(heard)) return
         if (playMusic(heard)) return
-        if (!assistantStore.configured) return answer(parseVoice(heard, voiceDevices()))
+        if (!assistantStore.configured) return answer(parseVoice(heard, voiceDevices(), _state.value.roomAliases))
         if (heard.any { BRIEF_SAID.containsMatchIn(it) }) return brief()
         voiceJob?.cancel()
         voiceJob = viewModelScope.launch {
@@ -1054,7 +1065,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** Does what was [heard] when it is understood without doubt; false when it is not. */
     private fun act(heard: List<String>): Boolean {
         val s = _state.value
-        val result = parseVoice(heard, voiceDevices())
+        val result = parseVoice(heard, voiceDevices(), s.roomAliases)
         if (result is VoiceResult.Run) {
             runVoice(result.command)
             return true
@@ -1146,8 +1157,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * Creates the room [name] or edits the room [old]: gives it the name [name] and puts in it
      * exactly the devices in [members]. Those taken out go back to the room their service gives them.
      */
-    fun saveRoom(old: String?, name: String, members: Set<String>) {
+    fun saveRoom(old: String?, name: String, members: Set<String>, aliases: List<String>? = null) {
         val s = _state.value
+        // The other names go with the room, renamed or not.
+        val names = (aliases ?: s.roomAliases[old].orEmpty()).map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(name, ignoreCase = true) }.distinctBy { it.lowercase() }
+        saveAliases(s.roomAliases - listOfNotNull(old) + (name to names))
         val rooms = s.rooms.toMutableMap()
         for (device in s.devices) {
             val id = device.applianceId
@@ -1240,9 +1255,43 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteRoom(room: String) {
         val s = _state.value
         saveRooms(s.rooms.filterValues { it != room }, s.roomList - room)
+        saveAliases(s.roomAliases - room)
     }
 
-    fun resetRooms() = saveRooms(emptyMap(), emptyList())
+    private fun saveAliases(aliases: Map<String, List<String>>) {
+        val kept = aliases.filterValues { it.isNotEmpty() }
+        local.putRoomAliases(kept)
+        _state.update { it.copy(roomAliases = kept) }
+    }
+
+    /**
+     * Other names for [room], which holds [devices], suggested by the assistant: [names] are those it
+     * has already. The error, when it fails, is the text to show.
+     */
+    suspend fun suggestRoomNames(room: String, devices: List<String>, names: List<String>): Result<PhraseSuggestions> {
+        if (!assistantStore.configured) return Result.failure(Exception(str(R.string.something_wrong)))
+        val others = _state.value.allRooms.filter { it != room }
+        return try {
+            val answer = workersAi.phrases(
+                assistantStore.accountId(),
+                assistantStore.token(),
+                assistantStore.model(),
+                roomNamesPrompt(room, devices, names, others, assistantStore.house(), assistantLanguage),
+            )
+            Result.success(parsePhrases(answer, names + room + others))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            Result.failure(Exception(str(R.string.no_connection)))
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: str(R.string.something_wrong)))
+        }
+    }
+
+    fun resetRooms() {
+        saveRooms(emptyMap(), emptyList())
+        saveAliases(emptyMap())
+    }
 
     private fun saveRooms(rooms: Map<String, String>, list: List<String> = _state.value.roomList) {
         local.putRooms(rooms)
@@ -1706,6 +1755,23 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * done at once; anything more waits for the user to confirm. [said] is what is shown as asked,
      * [extra] more to know (a note to sum up). Gives back what it answered, null when it failed.
      */
+    /** The last questions and answers, for a request that follows on from them; forgotten after quiet minutes. */
+    private val talk = ArrayDeque<Pair<String, String>>()
+    private var talkedAt = 0L
+
+    private fun talkContext(): String {
+        if (System.currentTimeMillis() - talkedAt > TALK_KEPT_MS) talk.clear()
+        if (talk.isEmpty()) return ""
+        return "Earlier in this conversation, most recent last (the request may follow on from it):\n" +
+            talk.joinToString("\n") { (q, a) -> "- User: $q\n  You: $a" }
+    }
+
+    private fun keepTalk(said: String, reply: String) {
+        talk.addLast(said to reply.take(600))
+        while (talk.size > TALK_KEPT) talk.removeFirst()
+        talkedAt = System.currentTimeMillis()
+    }
+
     private suspend fun askAssistant(request: String, said: String, extra: String = "", brief: Boolean = false): AgentPlan? {
         val asked = VoiceReply(System.nanoTime(), said = said, brief = brief)
         _state.update { it.copy(reply = asked) }
@@ -1714,8 +1780,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { if (it.reply?.id == asked.id) it.copy(reply = change(asked.copy(waiting = false))) else it }
         val plan = try {
             val catalog = assistantCatalog()
-            val context = listOf(agentContext(), extra).filter { it.isNotBlank() }.joinToString("\n")
-            val prompt = agentPrompt(catalog, assistantStore.house(), assistantLanguage, nowText(), context)
+            val context = listOf(agentContext(), extra, talkContext()).filter { it.isNotBlank() }.joinToString("\n")
+            val prompt = agentPrompt(catalog, assistantStore.house() + roomNamesLine(_state.value.roomAliases), assistantLanguage, nowText(), context)
             parseAgent(workersAi.agent(assistantStore.accountId(), assistantStore.token(), assistantStore.model(), prompt, request), catalog)
         } catch (e: CancellationException) {
             throw e
@@ -1727,6 +1793,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             show { it.copy(reply = e.message ?: str(R.string.something_wrong)) }
             return null
         }
+        keepTalk(said, plan.reply)
         // What was switched or run is shown too, with what the answer is about.
         val shown = (plan.show + plan.actions.filter { it.kind == "power" || it.kind == "run" }.map { it.key }).distinct()
         val events = if (brief || "agenda" in shown) briefEvents() else null
@@ -2153,6 +2220,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             .put("hidden", JSONArray(s.hidden))
             .put("rooms", JSONObject(s.rooms))
             .put("roomList", JSONArray(s.roomList))
+            .put("roomAliases", aliasesJson(s.roomAliases))
             .put("groups", JSONArray(s.groups.map { it.toJson() }))
             .put("macros", JSONArray(s.macros.map { it.toJson() }))
             .put("schedules", JSONArray(s.schedules.map { it.toJson() }))
@@ -2257,6 +2325,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         fun list(name: String) =
             backup.optJSONArray(name)?.let { a -> (0 until a.length()).map { a.getString(it) } }
         local.putRoomList(list("roomList").orEmpty())
+        local.putRoomAliases(backup.optJSONObject("roomAliases")?.let(::readAliases).orEmpty())
         local.putGroups(backup.optJSONArray("groups")?.mapObjects(Group::fromJson).orEmpty())
         local.putMacros(backup.optJSONArray("macros")?.mapObjects(Macro::fromJson).orEmpty())
         if (BackupSection.SCHEDULES in selected) {
@@ -2313,6 +2382,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 hidden = local.hidden(),
                 rooms = local.rooms(),
                 roomList = local.roomList(),
+                roomAliases = local.roomAliases(),
                 groups = local.groups(),
                 macros = local.macros(),
                 schedules = Schedules.all(app),

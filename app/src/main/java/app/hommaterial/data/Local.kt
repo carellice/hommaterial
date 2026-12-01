@@ -87,6 +87,13 @@ class Cache(context: Context) {
 
     fun putRoomList(rooms: List<String>) = prefs.edit().putString("roomList", JSONArray(rooms).toString()).apply()
 
+    /** The other names of each room, by its name: what it may be called by voice. */
+    fun roomAliases(): Map<String, List<String>> = runCatching { readAliases(JSONObject(prefs.getString("roomAliases", "{}")!!)) }
+        .getOrDefault(emptyMap())
+
+    fun putRoomAliases(aliases: Map<String, List<String>>) =
+        prefs.edit().putString("roomAliases", aliasesJson(aliases).toString()).apply()
+
     fun groups(): List<Group> = runCatching {
         JSONArray(prefs.getString("groups", "[]")).mapObjects(Group::fromJson)
     }.getOrDefault(emptyList())
@@ -159,3 +166,11 @@ class Cache(context: Context) {
         prefs.edit().putString("states", json.toString()).apply()
     }
 }
+
+/** The other names of the rooms as kept and backed up: an object of arrays, by the name of the room. */
+fun aliasesJson(aliases: Map<String, List<String>>): JSONObject =
+    JSONObject().apply { aliases.filterValues { it.isNotEmpty() }.forEach { (room, names) -> put(room, JSONArray(names)) } }
+
+fun readAliases(json: JSONObject): Map<String, List<String>> = json.keys().asSequence().associateWith { room ->
+    json.optJSONArray(room)?.let { a -> (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() } }.orEmpty()
+}.filterValues { it.isNotEmpty() }

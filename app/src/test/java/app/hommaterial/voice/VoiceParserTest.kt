@@ -55,6 +55,16 @@ class VoiceParserTest {
     }
 
     @Test
+    fun otherNamesOfARoomCount() {
+        val aliases = mapOf("Studio" to listOf("camera Flavio"))
+        // The other name tells the device apart as the name of the room would…
+        assertEquals("Luce", ran(parseVoice(listOf("accendi la luce in camera Flavio"), devices, aliases)).devices.single().name)
+        // …and stands for the whole room.
+        val options = asked(parseVoice(listOf("spegni tutto in camera Flavio"), devices, aliases))
+        assertEquals("Studio", options.first().room)
+    }
+
+    @Test
     fun partialNameAsks() {
         val options = asked(run("accendi il forno"))
         assertEquals("Presa forno", options.first().devices.single().name)

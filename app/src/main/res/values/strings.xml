@@ -237,6 +237,11 @@
     <string name="room_create">Create</string>
     <string name="room_rename_title">Rename %1$s</string>
     <string name="room_name">Name</string>
+    <string name="room_names">Other names</string>
+    <string name="room_names_text">The room can be called these ways too, by voice and by the assistant.</string>
+    <string name="room_name_add">Add a name</string>
+    <string name="room_name_hint">For example: Flavio\'s room</string>
+    <string name="room_names_thinking">Looking for other names for this room…</string>
     <string name="room_rename">Rename</string>
     <string name="quick_group_not_found">Group not found, open the app</string>
     <string name="save">Save</string>
@@ -883,6 +888,7 @@
     <string name="ai_event">New event: %1$s, %2$s</string>
     <string name="ai_brief">Brief of the day</string>
     <string name="ai_brief_request">Give me the brief of the day</string>
+    <string name="ai_ask_again">Ask again</string>
     <string name="brief_agenda">Agenda</string>
     <string name="brief_no_events">Nothing on the calendar</string>
     <string name="brief_home">Home</string>

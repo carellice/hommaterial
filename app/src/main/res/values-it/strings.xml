@@ -228,6 +228,11 @@
     <string name="room_create">Crea</string>
     <string name="room_rename_title">Rinomina %1$s</string>
     <string name="room_name">Nome</string>
+    <string name="room_names">Altri nomi</string>
+    <string name="room_names_text">La stanza si può chiamare anche così, a voce e con l\'assistente.</string>
+    <string name="room_name_add">Aggiungi un nome</string>
+    <string name="room_name_hint">Per esempio: camera Flavio</string>
+    <string name="room_names_thinking">Cerco altri nomi per questa stanza…</string>
     <string name="room_rename">Rinomina</string>
     <string name="quick_group_not_found">Gruppo non trovato, apri l\'app</string>
     <string name="save">Salva</string>
@@ -874,6 +879,7 @@
     <string name="ai_event">Nuovo evento: %1$s, %2$s</string>
     <string name="ai_brief">Riepilogo della giornata</string>
     <string name="ai_brief_request">Fammi il riepilogo della giornata</string>
+    <string name="ai_ask_again">Chiedi ancora</string>
     <string name="brief_agenda">Agenda</string>
     <string name="brief_no_events">Niente in calendario</string>
     <string name="brief_home">Casa</string>

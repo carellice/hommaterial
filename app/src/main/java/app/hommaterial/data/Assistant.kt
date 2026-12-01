@@ -382,6 +382,33 @@ ${if (taken.isNotEmpty()) "Phrases of other devices, not to be used: ${taken.joi
 
 private fun bullets(lines: List<String>) = lines.joinToString("\n") { "- $it" }
 
+/** The other names of the rooms, for what the owner says about the home; empty without any. */
+fun roomNamesLine(aliases: Map<String, List<String>>): String = aliases.filterValues { it.isNotEmpty() }.entries
+    .joinToString("\n") { (room, names) -> "The room \"$room\" is also called ${names.joinToString(", ") { "\"$it\"" }}." }
+    .let { if (it.isEmpty()) "" else "\n$it" }
+
+/**
+ * The instructions for suggesting other names of [room], which holds [devices], the way the owner
+ * may call it by voice: [names] it has already, [others] the rooms it must not be mistaken for.
+ */
+fun roomNamesPrompt(
+    room: String,
+    devices: List<String>,
+    names: List<String>,
+    others: List<String>,
+    house: String,
+    language: String,
+): String = """
+You suggest other names for a room of a smart home, so that the owner can call it by voice in other ways
+("tutto spento in camera Flavio" for the room "Cameretta"). Write in $language, the way a person speaks:
+no quotes, no final dot, never the name of another room. Use what the room holds and what the owner says
+of the home to guess whose room it is and what it is for.
+Give 4 "short" names (1 or 2 words, like "camera"), 4 "medium" ones (2 or 3 words, like "camera di Flavio")
+and 4 "long" ones (4 to 6 words, like "la camera da letto di Flavio").
+The room is called: ${room.trim().ifEmpty { "(no name yet)" }}
+${if (devices.isNotEmpty()) "It holds: ${devices.joinToString(", ")}\n" else ""}${if (names.isNotEmpty()) "Its other names already: ${names.joinToString("; ")}\n" else ""}${if (others.isNotEmpty()) "The other rooms: ${others.joinToString("; ")}\n" else ""}${if (house.isNotBlank()) "What the owner says about the home:\n${house.trim()}\n" else ""}
+""".trim()
+
 // --- the agent: requests in words, acted on by the app (as agentPrompt in server/src/assistant.ts) ---
 
 /**

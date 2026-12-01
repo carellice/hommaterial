@@ -125,15 +125,15 @@ fun parsePhrase(heard: List<String>, phrases: List<Pair<String, List<String>>>):
  * Turns what the speech recognizer [heard], its guesses best first, into a command for one of the
  * [devices] or for a whole room. Only switching on and off is understood.
  */
-fun parseVoice(heard: List<String>, devices: List<Device>): VoiceResult {
+fun parseVoice(heard: List<String>, devices: List<Device>, aliases: Map<String, List<String>> = emptyMap()): VoiceResult {
     val switchable = devices.filter { it.hasPower }
-    val readings = heard.map { interpret(it, switchable) }
+    val readings = heard.map { interpret(it, switchable, aliases) }
     // An earlier guess wins over a later one that is equally convincing.
     val best = readings.maxByOrNull { it.first } ?: return VoiceResult.Unknown("")
     return best.second
 }
 
-private fun interpret(sentence: String, devices: List<Device>): Pair<Double, VoiceResult> {
+private fun interpret(sentence: String, devices: List<Device>, aliases: Map<String, List<String>>): Pair<Double, VoiceResult> {
     val all = words(sentence)
     val on = when {
         all.any { it in ON_WORDS } -> true
@@ -144,11 +144,13 @@ private fun interpret(sentence: String, devices: List<Device>): Pair<Double, Voi
     val said = all.filter { it !in ON_WORDS && it !in OFF_WORDS && it !in ALL_WORDS && it !in FILLER_WORDS }
     if (said.isEmpty()) return 0.0 to VoiceResult.Unknown(sentence)
 
+    // A room answers to its name and to each of its other names, at the best of them.
+    fun names(room: String?) = listOfNotNull(room) + aliases[room].orEmpty()
     val rooms = devices.filter { it.room != null }.groupBy { it.room!! }
-        .map { (room, members) -> VoiceCommand(on, members, room) to score(said, words(room), emptyList()) }
+        .map { (room, members) -> VoiceCommand(on, members, room) to names(room).maxOf { score(said, words(it), emptyList()) } }
         .filter { it.second >= MIN_SCORE }
     val singles = devices
-        .map { VoiceCommand(on, listOf(it)) to score(said, words(it.name), words(it.room.orEmpty())) }
+        .map { VoiceCommand(on, listOf(it)) to score(said, words(it.name), names(it.room).flatMap(::words)) }
         .filter { it.second >= MIN_SCORE }
 
     // "Tutto in salotto" means the room; "salotto" alone means it only if no device goes by that name.
