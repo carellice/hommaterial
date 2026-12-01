@@ -1296,7 +1296,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (macro.id in _state.value.busy) return
         _state.update { it.copy(busy = it.busy + macro.id) }
         _haptics.tryEmit(Haptic.Key)
-        viewModelScope.launch {
+        // Not in viewModelScope: the voice panel closes while the waits of the device still run.
+        Quick.scope.launch {
             val outcome = Quick.runMacro(getApplication(), macro.id)
             _haptics.tryEmit(if (outcome.ok) Haptic.Confirm else Haptic.Reject)
             _messages.tryEmit(outcome.message)
