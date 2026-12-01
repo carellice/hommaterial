@@ -10,6 +10,7 @@ import android.nfc.Tag
 import android.nfc.tech.Ndef
 import android.nfc.tech.NdefFormatable
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.core.content.IntentCompat
 import app.hommaterial.R
@@ -54,6 +55,7 @@ internal fun writeTag(tag: Tag, uri: Uri, packageName: String): NfcResult {
                     it.maxSize < message.byteArrayLength -> NfcResult(false, R.string.nfc_too_small)
                     else -> {
                         it.writeNdefMessage(message)
+                        lastWrite = SystemClock.elapsedRealtime()
                         NfcResult(true, R.string.nfc_written)
                     }
                 }
@@ -65,6 +67,7 @@ internal fun writeTag(tag: Tag, uri: Uri, packageName: String): NfcResult {
                 it.connect()
                 it.format(message)
             }
+            lastWrite = SystemClock.elapsedRealtime()
             NfcResult(true, R.string.nfc_written)
         }
     } catch (e: Exception) {
@@ -83,6 +86,14 @@ internal class NfcResult(val written: Boolean, @StringRes val message: Int)
 internal var pendingWrite: ((Tag) -> Unit)? = null
 
 /**
+ * When the last tag was written: the phone still on it reads it again as soon as the app stops
+ * waiting, and that read must not run what was just written.
+ */
+@Volatile
+private var lastWrite = 0L
+private const val AFTER_WRITE_MS = 5_000L
+
+/**
  * Opened by Android when the phone touches a tag the app wrote, even with the app closed: passes
  * what the tag asks for to the same receiver as the shortcuts, and never shows itself.
  */
@@ -91,6 +102,10 @@ class NfcActivity : Activity() {
         super.onCreate(savedInstanceState)
         pendingWrite?.let { write ->
             IntentCompat.getParcelableExtra(intent, NfcAdapter.EXTRA_TAG, Tag::class.java)?.let { tag -> Thread { write(tag) }.start() }
+            finish()
+            return
+        }
+        if (lastWrite != 0L && SystemClock.elapsedRealtime() - lastWrite < AFTER_WRITE_MS) {
             finish()
             return
         }
