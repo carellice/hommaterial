@@ -159,6 +159,8 @@ data class UiState(
     val states: Map<String, DeviceState> = emptyMap(),
     /** applianceIds with a command in flight. */
     val busy: Set<String> = emptySet(),
+    /** The keys of what the last spoken command switched or ran, drawn as cards in the voice panel. */
+    val voiceShown: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
     /** The room the user moved each device to: a name, or an empty text for no room. */
     val rooms: Map<String, String> = emptyMap(),
@@ -340,8 +342,10 @@ data class VoiceReply(
     val links: List<Pair<String, String>> = emptyList(),
     /** The brief of the day: shown with the weather, the agenda, the home and the timers in cards. */
     val brief: Boolean = false,
-    /** For the brief, the events of today and tomorrow; null without a calendar. */
+    /** For the brief and the agenda, the events of today and tomorrow; null without a calendar. */
     val events: List<CalendarEvent>? = null,
+    /** What is drawn in cards under the answer: SHOW_KINDS and keys of the home. */
+    val show: List<String> = emptyList(),
 )
 
 /** Where the assistant stands: its account and what it was taught. */
@@ -732,9 +736,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * answers.
      */
     fun onSpeech(heard: List<String>) {
+        _state.update { it.copy(voiceShown = emptyList()) }
         val s = _state.value
         parsePhrase(heard, s.macros.map { it.id to it.phrases })?.let { id ->
             val macro = s.macros.first { it.id == id }
+            _state.update { it.copy(voiceShown = listOf(Quick.macroKey(macro.id))) }
             _messages.tryEmit(str(R.string.schedule_run, macro.name))
             return runMacro(macro)
         }
@@ -1065,16 +1071,19 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         when (extra) {
             is ExtraCommand.Run -> {
                 val macro = s.macros.first { it.id == extra.macroId }
+                _state.update { it.copy(voiceShown = listOf(Quick.macroKey(macro.id))) }
                 _messages.tryEmit(str(R.string.schedule_run, macro.name))
                 runMacro(macro)
             }
             is ExtraCommand.Remote -> {
                 val remote = remotes.first { it.id == extra.remoteId }
+                _state.update { it.copy(voiceShown = listOf(Quick.remoteKey(remote.id))) }
                 _messages.tryEmit(str(if (extra.on) R.string.voice_on else R.string.voice_off, remote.name))
                 sendRemote(remote, if (extra.on) "turnOn" else "turnOff")
             }
             is ExtraCommand.Group -> {
                 val group = s.groups.first { it.id == extra.groupId }
+                _state.update { it.copy(voiceShown = listOf("group:${group.id}")) }
                 _messages.tryEmit(str(if (extra.on) R.string.voice_on else R.string.voice_off, group.name))
                 setRoomPower(s.devices.filter { it.applianceId in group.devices && it.applianceId !in s.hidden }, extra.on)
             }
@@ -1103,6 +1112,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun runVoice(command: VoiceCommand) {
         dismissVoice()
+        _state.update { it.copy(voiceShown = command.devices.map { d -> d.applianceId }) }
         _messages.tryEmit(command.label())
         if (command.room != null) {
             setRoomPower(command.devices, command.on)
@@ -1717,14 +1727,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             show { it.copy(reply = e.message ?: str(R.string.something_wrong)) }
             return null
         }
+        // What was switched or run is shown too, with what the answer is about.
+        val shown = (plan.show + plan.actions.filter { it.kind == "power" || it.kind == "run" }.map { it.key }).distinct()
+        val events = if (brief || "agenda" in shown) briefEvents() else null
         if (brief) {
-            val events = briefEvents()
             show { it.copy(reply = plan.reply, events = events) }
         } else if (plan.needsConfirm) {
-            show { it.copy(reply = plan.reply.ifEmpty { str(R.string.ai_confirm_text) }, actions = plan.actions) }
+            show { it.copy(reply = plan.reply.ifEmpty { str(R.string.ai_confirm_text) }, actions = plan.actions, show = plan.show, events = events) }
         } else {
             val done = doAgent(plan.actions)
-            show { it.copy(reply = if (done) plan.reply.ifEmpty { str(R.string.ai_done) } else str(R.string.ai_partly)) }
+            show { it.copy(reply = if (done) plan.reply.ifEmpty { str(R.string.ai_done) } else str(R.string.ai_partly), show = shown, events = events) }
         }
         return plan
     }

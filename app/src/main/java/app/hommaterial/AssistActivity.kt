@@ -115,6 +115,7 @@ import kotlinx.coroutines.delay
 
 /** How long the outcome of a command stays in sight before the panel goes away by itself. */
 private const val DONE_MS = 2_200L
+private const val DONE_CARDS_MS = 6_000L
 
 /** How long the panel waits for something to show after a command, before going away. */
 private const val THINKING_MS = 20_000L
@@ -269,7 +270,8 @@ private fun AssistPanel(state: UiState, vm: HomeViewModel, onOpenApp: () -> Unit
         when {
             asking -> {}
             phase == Phase.DONE -> {
-                delay(DONE_MS)
+                // Longer with cards: a touch on one may switch the thing back.
+                delay(if (state.voiceShown.isEmpty()) DONE_MS else DONE_CARDS_MS)
                 close()
             }
             phase == Phase.THINKING -> {
@@ -334,6 +336,9 @@ private fun AssistPanel(state: UiState, vm: HomeViewModel, onOpenApp: () -> Unit
                 },
                 onOpenApp = onOpenApp,
                 onClose = close,
+                cards = if (phase == Phase.DONE && state.voiceShown.isNotEmpty()) {
+                    { app.hommaterial.ui.ReplyCards(state.voiceShown, null, vm, Modifier.padding(end = 8.dp, bottom = 12.dp)) }
+                } else null,
             )
         }
     }
@@ -351,6 +356,8 @@ private fun Panel(
     onType: () -> Unit,
     onOpenApp: () -> Unit,
     onClose: () -> Unit,
+    /** What the command switched or ran, in cards under the words. */
+    cards: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = rememberInfiniteTransition(label = "panel")
@@ -406,6 +413,7 @@ private fun Panel(
                     IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = str(R.string.close)) }
                 }
                 Words(phase, heard, outcome, prompt, Modifier.padding(end = 8.dp, top = 4.dp, bottom = 16.dp))
+                cards?.invoke()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Wave(phase, level, Modifier.weight(1f).height(40.dp))
                     Spacer(Modifier.width(8.dp))

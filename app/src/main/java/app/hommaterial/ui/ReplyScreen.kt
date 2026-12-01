@@ -178,10 +178,10 @@ fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
                                         text ?: str(R.string.alexa_no_reply),
-                                        style = if (text != null && !reply.brief) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                                        style = if (text != null && !reply.brief && reply.show.isEmpty()) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                                         color = if (text != null) colors.onSurface else colors.onSurfaceVariant,
                                     )
-                                    if (reply.brief) BriefCards(reply, vm)
+                                    if (reply.brief) BriefCards(reply, vm) else if (reply.show.isNotEmpty()) ReplyCards(reply.show, reply.events, vm)
                                     reply.actions.forEachIndexed { i, action -> ActionRow(action, i) }
                                     if (reply.links.isNotEmpty()) WebLinks(reply.links, Modifier.padding(top = 8.dp))
                                 }

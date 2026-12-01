@@ -407,14 +407,14 @@ data class AgentAction(
 )
 
 /** What the assistant answered: the words and what it would do. */
-data class AgentPlan(val reply: String, val actions: List<AgentAction>) {
+data class AgentPlan(val reply: String, val actions: List<AgentAction>, val show: List<String> = emptyList()) {
     /** Switching or running one thing is done at once; anything more waits for a yes. */
     val needsConfirm: Boolean get() = actions.size > 1 || actions.any { it.kind in setOf("automation", "list", "event") }
 }
 
 /** Kept word for word the same as AGENT_RULES in server/src/assistant.ts. */
 private const val AGENT_RULES = """You are the assistant of a smart home app. Answer in {language}. Now it is {now}.
-Return JSON {"reply": text for the user, "actions": [...]}. Actions, by the ids below:
+Return JSON {"reply": text for the user, "actions": [...], "show": [...]}. Actions, by the ids below:
 - {"do":"power","target":id,"on":true|false}: switch a device (d...), a group (g...) or a remote (r...) on or off.
 - {"do":"run","target":id}: run a custom device (m...).
 - {"do":"later","target":id,"on":true|false,"minutes":n}: the same, in n minutes from now ("tra 20 minuti", "alle 23").
@@ -437,7 +437,10 @@ What is about nothing of this app (general knowledge, advice, conversation, a qu
 by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather when none is given below), say so briefly.
 The weather, the degrees outside, rain or what to wear are answered from the weather below, never from the sensors of the home.
 The reply is read aloud: short plain sentences, no lists, no markdown, never the ids. When acting, say briefly what you do.
-Use only what is listed; when something asked for is not there, say so and do nothing about it."""
+Use only what is listed; when something asked for is not there, say so and do nothing about it.
+"show" lists what the reply is about, drawn as cards under it: "weather" (the weather, the degrees outside, what to wear),
+"agenda" (the calendar), "timers" (timers and schedules), "climate" (the temperatures of the whole home), and the ids
+of the things asked about or acted on (a sensor for its temperature, a device for whether it is on). Empty when nothing fits."""
 
 /** The instructions for a request in words, with what the client knows besides the home in [context]. */
 fun agentPrompt(catalog: AssistantCatalog, house: String, language: String, now: String, context: String): String = buildString {
@@ -482,6 +485,9 @@ fun historyLine(name: String, readings: List<Reading>, zone: java.time.ZoneId = 
     }
     return "\"$name\" by day (MM-DD min-max): ${parts.joinToString("; ")}"
 }
+
+/** What the reply may show besides the things of the home: see "show" in AGENT_RULES. */
+val SHOW_KINDS = setOf("weather", "agenda", "timers", "climate")
 
 private val AUTOMATION_TRIGGERS = setOf("temperatureAbove", "temperatureBelow", "humidityAbove", "humidityBelow", "on", "off")
 
@@ -550,7 +556,10 @@ fun parseAgent(answer: JSONObject, catalog: AssistantCatalog): AgentPlan {
         }
     }
     val reply = if (answer.isNull("reply")) "" else answer.optString("reply").trim()
-    return AgentPlan(reply, actions)
+    // What to draw under the reply: the words of SHOW_KINDS as they are, the things of the home by their key.
+    val show = answer.optJSONArray("show")?.let { a -> (0 until a.length()).map { a.optString(it).trim() } }.orEmpty()
+        .mapNotNull { if (it.lowercase() in SHOW_KINDS) it.lowercase() else catalog[it]?.key }.distinct()
+    return AgentPlan(reply, actions, show)
 }
 
 private const val SCHEMA_AGENT = """
@@ -560,7 +569,8 @@ private const val SCHEMA_AGENT = """
   "do":{"type":"string"},"target":{"type":"string"},"on":{"type":"boolean"},"minutes":{"type":"number"},
   "sensor":{"type":"string"},"when":{"type":"string"},"threshold":{"type":"number"},
   "list":{"type":"string"},"items":{"type":"array","items":{"type":"string"}},
-  "title":{"type":"string"},"start":{"type":"string"},"end":{"type":"string"},"date":{"type":"string"}},"required":["do"]}}},
+  "title":{"type":"string"},"start":{"type":"string"},"end":{"type":"string"},"date":{"type":"string"}},"required":["do"]}},
+ "show":{"type":"array","items":{"type":"string"}}},
  "required":["reply","actions"]}
 """
 

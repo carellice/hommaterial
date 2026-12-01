@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Schedule
@@ -46,6 +48,9 @@ import app.hommaterial.HomeViewModel
 import app.hommaterial.R
 import app.hommaterial.VoiceReply
 import app.hommaterial.data.CalendarEvent
+import app.hommaterial.data.Device
+import app.hommaterial.data.SHOW_KINDS
+import app.hommaterial.quick.Quick
 import app.hommaterial.quick.clock
 import app.hommaterial.str
 import java.time.Instant
@@ -56,39 +61,88 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 
 /*
- * The brief of the day in cards, under the words of the assistant: the weather, the agenda of today
- * and tomorrow, what is on at home, the temperatures, the timers. Read live from the state, but the
- * events, which come with the reply. The web app: BriefCards in ui/brief.js.
+ * What an answer of the assistant is about, in cards under its words: the weather, the agenda of
+ * today and tomorrow, the things of the home (a touch switches them), the temperatures, the timers.
+ * The brief shows them all. Read live from the state, but the events, which come with the reply.
+ * The web app shows the brief alike: BriefCards in ui/brief.js.
  */
 
 @Composable
-internal fun BriefCards(reply: VoiceReply, vm: HomeViewModel) {
+internal fun BriefCards(reply: VoiceReply, vm: HomeViewModel) = ReplyCards(null, reply.events, vm)
+
+/** One thing of the home in a card: [onClick] switches or runs it, when it can be; [toggle] when it is a switch. */
+private data class Chip(
+    val icon: ImageVector,
+    val name: String,
+    val status: String,
+    val lit: Boolean,
+    val toggle: Boolean,
+    val onClick: (() -> Unit)?,
+)
+
+/**
+ * The cards of [show] (SHOW_KINDS and keys of the home), or everything when null, as in the brief.
+ * [events] is the agenda, null without a calendar.
+ */
+@Composable
+internal fun ReplyCards(show: List<String>?, events: List<CalendarEvent>?, vm: HomeViewModel, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
+    val all = show == null
+    val asked = show.orEmpty()
+    fun wants(kind: String) = all || kind in asked
     val devices = state.devices.filter { it.applianceId !in state.hidden }
-    val switchable = devices.filter { it.hasPower }
-        .sortedByDescending { state.states[it.applianceId]?.let { s -> s.reachable && s.power == true } == true }
-    val climate = devices.mapNotNull { d -> state.states[d.applianceId]?.takeIf { it.temperature?.isNaN() == false }?.let { d to it } }
-    val timers = state.timers.map { (id, at) -> Triple(Icons.Outlined.Timer, state.devices.find { it.applianceId == id }?.name ?: id, at) } +
-        state.schedules.filter { it.enabled }.map { Triple(Icons.Outlined.Schedule, it.label, it.at) }
+    fun deviceChip(d: Device): Chip {
+        val st = state.states[d.applianceId]
+        val reachable = st?.reachable != false
+        val lit = reachable && st?.power == true
+        val status = if (!reachable) str(R.string.brief_unreachable) else str(if (lit) R.string.on else R.string.off)
+        return Chip(iconFor(d), d.name, status, lit, toggle = true) { vm.setPower(d, !lit) }
+    }
+    // The things asked about, each once: a group stands for its devices.
+    val keys = asked.filter { it !in SHOW_KINDS }.flatMap { key ->
+        state.groups.find { "group:${it.id}" == key }?.devices ?: listOf(key)
+    }.distinct()
+    val chips = if (all) {
+        devices.filter { it.hasPower }.map(::deviceChip).sortedByDescending { it.lit }
+    } else {
+        keys.mapNotNull { key ->
+            devices.find { it.applianceId == key }?.takeIf { it.hasPower }?.let(::deviceChip)
+                ?: state.macros.find { Quick.macroKey(it.id) == key }?.let { m ->
+                    val busy = m.id in state.busy
+                    Chip(Icons.Outlined.AutoAwesome, m.name, str(if (busy) R.string.brief_running else R.string.brief_custom), busy, toggle = false) {
+                        vm.runMacro(m)
+                    }
+                }
+                ?: state.shownRemotes.find { Quick.remoteKey(it.id) == key }?.let { r ->
+                    Chip(iconFor(r), r.name, str(R.string.brief_remote), lit = true, toggle = false, onClick = null)
+                }
+        }
+    }
+    val climate = devices.filter { all || "climate" in asked || it.applianceId in keys }
+        .mapNotNull { d -> state.states[d.applianceId]?.takeIf { it.temperature?.isNaN() == false }?.let { d to it } }
+    val timers = if (!wants("timers")) emptyList() else {
+        state.timers.map { (id, at) -> Triple(Icons.Outlined.Timer, state.devices.find { it.applianceId == id }?.name ?: id, at) } +
+            state.schedules.filter { it.enabled }.map { Triple(Icons.Outlined.Schedule, it.label, it.at) }
+    }
     var index = 0
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.weather != null) Appear(index++) { WeatherHomeCard(state, vm) }
-        reply.events?.let { events -> Appear(index++) { AgendaCard(events) } }
-        if (switchable.isNotEmpty()) Appear(index++) {
-            val on = switchable.count { state.states[it.applianceId]?.let { s -> s.reachable && s.power == true } == true }
+    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (wants("weather") && state.weather != null) Appear(index++) { WeatherHomeCard(state, vm) }
+        if (wants("agenda") && events != null) Appear(index++) { AgendaCard(events) }
+        if (chips.isNotEmpty()) Appear(index++) {
+            val on = chips.count { it.lit }
             BriefSection(
                 Icons.Outlined.Home, str(R.string.brief_home), Color(0xFFF5A623),
-                if (on == 0) str(R.string.brief_all_off) else str(R.string.brief_on_count, on, switchable.size),
+                if (!all) null else if (on == 0) str(R.string.brief_all_off) else str(R.string.brief_on_count, on, chips.size),
             ) {
-                switchable.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { d ->
-                            val s = state.states[d.applianceId]
-                            val reachable = s?.reachable != false
-                            val lit = reachable && s?.power == true
-                            DeviceChip(iconFor(d), d.name, if (!reachable) str(R.string.brief_unreachable) else str(if (lit) R.string.on else R.string.off), lit, Modifier.weight(1f))
+                // Alone, a thing takes the whole width.
+                if (chips.size == 1) {
+                    DeviceChip(chips.single(), Modifier.fillMaxWidth(), large = true)
+                } else {
+                    chips.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { DeviceChip(it, Modifier.weight(1f)) }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -179,21 +233,37 @@ private fun AgendaCard(events: List<CalendarEvent>) {
     }
 }
 
-/** A device of the home: lit in the colors of the app when on, faint when off. */
+/** A thing of the home: lit in the colors of the app when on, faint when off; a touch switches or runs it. */
 @Composable
-private fun DeviceChip(icon: ImageVector, name: String, status: String, lit: Boolean, modifier: Modifier) {
+private fun DeviceChip(chip: Chip, modifier: Modifier, large: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val lit = chip.lit
     Row(
-        modifier.clip(corners(16.dp)).background(if (lit) colors.primaryContainer else colors.surfaceContainerHighest.copy(alpha = 0.6f)).padding(10.dp),
+        modifier
+            .clip(corners(if (large) 20.dp else 16.dp))
+            .background(if (lit) colors.primaryContainer else colors.surfaceContainerHighest.copy(alpha = 0.6f))
+            .then(if (chip.onClick != null) Modifier.clickable(onClick = chip.onClick) else Modifier)
+            .padding(if (large) 14.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(if (lit) colors.primary else colors.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (lit) colors.onPrimary else colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Box(
+            Modifier.size(if (large) 48.dp else 32.dp).clip(CircleShape).background(if (lit) colors.primary else colors.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(chip.icon, null, tint = if (lit) colors.onPrimary else colors.onSurfaceVariant, modifier = Modifier.size(if (large) 26.dp else 18.dp))
         }
-        Column(Modifier.padding(start = 10.dp)) {
-            Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (lit) colors.onPrimaryContainer else colors.onSurface)
-            Text(status, style = MaterialTheme.typography.labelSmall, color = if (lit) colors.onPrimaryContainer else colors.onSurfaceVariant, modifier = Modifier.alpha(0.8f))
+        Column(Modifier.padding(start = if (large) 14.dp else 10.dp).weight(1f)) {
+            Text(
+                chip.name, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (lit) colors.onPrimaryContainer else colors.onSurface,
+            )
+            Text(
+                chip.status, style = if (large) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+                color = if (lit) colors.onPrimaryContainer else colors.onSurfaceVariant, modifier = Modifier.alpha(0.8f),
+            )
         }
+        // Alone and switchable: a switch says it can be touched.
+        if (large && chip.toggle && chip.onClick != null) AppSwitch(checked = lit, onCheckedChange = { chip.onClick.invoke() })
     }
 }
 

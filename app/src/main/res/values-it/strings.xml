@@ -882,6 +882,9 @@
     <string name="brief_climate">Temperature</string>
     <string name="brief_timers">Timer e programmi</string>
     <string name="brief_unreachable">Non raggiungibile</string>
+    <string name="brief_running">In esecuzione…</string>
+    <string name="brief_custom">Personalizzato · tocca per eseguire</string>
+    <string name="brief_remote">Telecomando</string>
     <string name="ai_summary">Riassumi con l\'AI</string>
     <string name="ai_summary_of">Riassunto di «%1$s»</string>
     <string name="ai_summary_request">Riassumi questa nota</string>

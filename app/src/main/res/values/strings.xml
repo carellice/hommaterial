@@ -891,6 +891,9 @@
     <string name="brief_climate">Temperatures</string>
     <string name="brief_timers">Timers and schedules</string>
     <string name="brief_unreachable">Unreachable</string>
+    <string name="brief_running">Running…</string>
+    <string name="brief_custom">Custom device · tap to run</string>
+    <string name="brief_remote">Remote</string>
     <string name="ai_summary">Sum up with AI</string>
     <string name="ai_summary_of">Summary of “%1$s”</string>
     <string name="ai_summary_request">Sum up this note</string>

@@ -8,6 +8,7 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
@@ -504,14 +506,28 @@ private fun WebSearchKeyDialog(vm: HomeViewModel, onDismiss: () -> Unit) {
 @Composable
 internal fun WebLinks(links: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    Column(modifier) {
-        Text(str(R.string.web_search_sources), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val colors = MaterialTheme.colorScheme
+    // Each site a card: its first letter in a circle of its own color, the title, the address.
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(str(R.string.web_search_sources), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         for ((title, url) in links) {
-            TextButton(onClick = { runCatching { uri.openUri(url) } }, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                    Text(android.net.Uri.parse(url).host.orEmpty().removePrefix("www."), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val host = android.net.Uri.parse(url).host.orEmpty().removePrefix("www.")
+            val hue = Color.hsv((host.hashCode().mod(360)).toFloat(), 0.45f, 0.85f)
+            Surface(
+                onClick = { runCatching { uri.openUri(url) } },
+                shape = corners(16.dp),
+                color = colors.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(hue.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                        Text(host.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = hue)
+                    }
+                    Column(Modifier.padding(horizontal = 12.dp).weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(host, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
         }

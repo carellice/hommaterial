@@ -361,6 +361,7 @@ const SCHEMA_AGENT = {
         required: ['do'],
       },
     },
+    show: { type: 'array', items: { type: 'string' } },
   },
   required: ['reply', 'actions'],
 }
@@ -378,7 +379,7 @@ ${catalog.describe(true)}${context.trim() ? `\n${context.trim()}` : ''}`.trim()
 
 /** Kept word for word the same as AGENT_RULES in Assistant.kt. */
 const AGENT_RULES = `You are the assistant of a smart home app. Answer in {language}. Now it is {now}.
-Return JSON {"reply": text for the user, "actions": [...]}. Actions, by the ids below:
+Return JSON {"reply": text for the user, "actions": [...], "show": [...]}. Actions, by the ids below:
 - {"do":"power","target":id,"on":true|false}: switch a device (d...), a group (g...) or a remote (r...) on or off.
 - {"do":"run","target":id}: run a custom device (m...).
 - {"do":"later","target":id,"on":true|false,"minutes":n}: the same, in n minutes from now ("tra 20 minuti", "alle 23").
@@ -401,7 +402,10 @@ What is about nothing of this app (general knowledge, advice, conversation, a qu
 by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather when none is given below), say so briefly.
 The weather, the degrees outside, rain or what to wear are answered from the weather below, never from the sensors of the home.
 The reply is read aloud: short plain sentences, no lists, no markdown, never the ids. When acting, say briefly what you do.
-Use only what is listed; when something asked for is not there, say so and do nothing about it.`
+Use only what is listed; when something asked for is not there, say so and do nothing about it.
+"show" lists what the reply is about, drawn as cards under it: "weather" (the weather, the degrees outside, what to wear),
+"agenda" (the calendar), "timers" (timers and schedules), "climate" (the temperatures of the whole home), and the ids
+of the things asked about or acted on (a sensor for its temperature, a device for whether it is on). Empty when nothing fits.`
 
 type Reading = { at: number; temperature: number; humidity: number | null }
 

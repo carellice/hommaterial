@@ -179,6 +179,9 @@ class AssistantTest {
         assertTrue(plan.needsConfirm)
         // Only a single switch is done without asking.
         assertFalse(parseAgent(JSONObject("""{"reply":"","actions":[{"do":"power","target":"d1","on":true}]}"""), catalog()).needsConfirm)
+        // What to show: the kinds as they are, the things by their key, nothing unknown.
+        val shown = parseAgent(JSONObject("""{"reply":"","actions":[],"show":["Weather","d3","x9","d3","agenda"]}"""), catalog()).show
+        assertEquals(listOf("weather", "temp", "agenda"), shown)
         val day = java.time.ZoneOffset.UTC
         val line = historyLine("Termometro", listOf(Reading(0, 20.0, 50), Reading(3_600_000, 22.5, null)), day)
         assertEquals("\"Termometro\" by day (MM-DD min-max): 01-01 20.0-22.5°C 50.0-50.0%", line)

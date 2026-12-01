@@ -102,7 +102,7 @@ private val AC_FANS = listOf(
     4 to R.string.ac_fan_high,
 )
 
-private fun iconFor(remote: Remote): ImageVector = when (remote.kind) {
+internal fun iconFor(remote: Remote): ImageVector = when (remote.kind) {
     RemoteKind.TV -> Icons.Outlined.Tv
     RemoteKind.AIR_CONDITIONER -> Icons.Outlined.AcUnit
     else -> Icons.Outlined.SettingsRemote
