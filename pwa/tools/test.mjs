@@ -160,6 +160,10 @@ await test('more devices in one sentence', () => {
   const off = ran(parseVoice(['spegni plafoniera, monitor e portatile lavoro in camera di Flavio'], home));
   assert.deepEqual(off.devices.map((d) => d.applianceId), ['a', 'b', 'c']);
   assert.equal(off.on, false);
+  const mixed = parseVoice(['accendi plafoniera e spegni stufa elettrica in camera di Flavio'],
+    [...home, { applianceId: 'e', name: 'Stufa elettrica', room: 'Camera di Flavio', hasPower: true }]);
+  assert.deepEqual([mixed.command.on, mixed.command.devices.map((d) => d.applianceId)], [true, ['a']]);
+  assert.deepEqual(mixed.more.map((c) => [c.on, c.devices.map((d) => d.applianceId)]), [[false, ['e']]]);
   assert.equal(parseVoice(['spegni plafoniera e monitor'], home).type, 'ask');
 });
 await test('exact name runs at once', () => {

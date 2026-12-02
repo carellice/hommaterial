@@ -836,7 +836,7 @@ export function completionWords(lists) {
 function act(heard) {
   const result = parseVoice(heard, voiceDevices(), state.roomAliases);
   if (result.type === 'run') {
-    runVoice(result.command);
+    runVoice(result.command, result.more);
     return true;
   }
   // What is not a device is tried when no device was clearly meant.
@@ -1094,11 +1094,14 @@ export function voiceLabel(command) {
   return str(command.on ? 'voice_on' : 'voice_off', command.devices.map((d) => d.name).join(', '));
 }
 
-export function runVoice(command) {
+export function runVoice(command, more = []) {
+  const all = [command, ...more];
   dismissVoice();
-  say(voiceLabel(command));
-  if (command.room != null || command.devices.length > 1) setRoomPower(command.devices, command.on);
-  else setPower(command.devices[0], command.on);
+  say(all.map(voiceLabel).join('; '));
+  for (const c of all) {
+    if (c.room != null || c.devices.length > 1) setRoomPower(c.devices, c.on);
+    else setPower(c.devices[0], c.on);
+  }
 }
 
 export const dismissVoice = () => update({ voice: null });

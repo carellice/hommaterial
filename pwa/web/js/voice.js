@@ -134,7 +134,7 @@ function interpret(sentence, devices, aliases) {
   const certain = top[1] === 1 && ranked.filter(([, s]) => s === 1).length === 1 && top[0].room == null;
   if (!certain && !wholeRoom) {
     const many = several(sentence, on, devices, names);
-    if (many) return [1, { type: 'run', command: many }];
+    if (many) return [1, { type: 'run', command: many[0], more: many.slice(1) }];
   }
   // A whole room is always confirmed: it is a lot to switch on a misheard word.
   const result = certain
@@ -147,12 +147,14 @@ const AND_WORDS = new Set(['e', 'ed', 'and']);
 
 /**
  * Several devices named in one [sentence], joined by "e" or commas: "spegni plafoniera, monitor e
- * portatile in camera di Flavio". A room said anywhere holds them all. Each must be named without
- * doubt, else null: one misheard name and the sentence is read as usual. Kept the same as several
- * in voice/VoiceParser.kt.
+ * portatile in camera di Flavio". Each takes the last verb said before it, so one sentence can switch
+ * some on and others off: "accendi plafoniera e spegni stufa". A room said anywhere holds them all.
+ * Each must be named without doubt, else null: one misheard name and the sentence is read as usual.
+ * One command for those switched on and one for those off, in the order said. Kept the same as
+ * several in voice/VoiceParser.kt.
  */
 function several(sentence, on, devices, names) {
-  const all = words(sentence.replaceAll(',', ' e ')).filter((it) => !ON_WORDS.has(it) && !OFF_WORDS.has(it));
+  const all = words(sentence.replaceAll(',', ' e '));
   if (!all.some((it) => AND_WORDS.has(it))) return null;
   // The longest room name said wins: "camera di Flavio" over "camera".
   let room = null;
@@ -164,20 +166,32 @@ function several(sentence, on, devices, names) {
     }
   }
   const pool = room == null ? devices : devices.filter((d) => d.room === room);
-  const parts = [[]];
+  let verb = on;
+  const parts = [{ on: verb, said: [] }];
   for (const w of all) {
-    if (AND_WORDS.has(w)) parts.push([]);
-    else if (!FILLER_WORDS.has(w)) parts[parts.length - 1].push(w);
+    if (ON_WORDS.has(w) || OFF_WORDS.has(w)) {
+      verb = ON_WORDS.has(w);
+      // A verb opens its own part: "accendi plafoniera spegni stufa" as well.
+      const last = parts[parts.length - 1];
+      if (last.said.length) parts.push({ on: verb, said: [] });
+      else last.on = verb;
+    } else if (AND_WORDS.has(w)) parts.push({ on: verb, said: [] });
+    else if (!FILLER_WORDS.has(w)) parts[parts.length - 1].said.push(w);
   }
-  const named = parts.filter((part) => part.length && !part.every((w) => roomWords.some((it) => alike(w, it))));
+  const named = parts.filter(({ said }) => said.length && !said.every((w) => roomWords.some((it) => alike(w, it))));
   if (named.length < 2) return null;
-  const chosen = [];
+  const commands = [];
+  const seen = new Set();
   for (const part of named) {
-    const exact = pool.filter((d) => score(part, words(d.name), names(d.room).flatMap(words)) === 1);
+    const exact = pool.filter((d) => score(part.said, words(d.name), names(d.room).flatMap(words)) === 1);
     if (exact.length !== 1) return null;
-    if (!chosen.includes(exact[0])) chosen.push(exact[0]);
+    if (seen.has(exact[0])) continue;
+    seen.add(exact[0]);
+    let command = commands.find((c) => c.on === part.on);
+    if (!command) commands.push((command = { on: part.on, devices: [], room: null }));
+    command.devices.push(exact[0]);
   }
-  return { on, devices: chosen, room: null };
+  return commands;
 }
 
 // Kept the same as completeCommand in voice/Autocomplete.kt.

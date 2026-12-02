@@ -8,8 +8,8 @@ import java.text.Normalizer
 data class VoiceCommand(val on: Boolean, val devices: List<Device>, val room: String? = null)
 
 sealed interface VoiceResult {
-    /** Understood without doubt. */
-    data class Run(val command: VoiceCommand) : VoiceResult
+    /** Understood without doubt; [more] when the sentence also switched others the other way. */
+    data class Run(val command: VoiceCommand, val more: List<VoiceCommand> = emptyList()) : VoiceResult
 
     /** Understood in part: the user picks among [options], best first. */
     data class Ask(val heard: String, val options: List<VoiceCommand>) : VoiceResult
@@ -157,7 +157,7 @@ private fun interpret(sentence: String, devices: List<Device>, aliases: Map<Stri
     val ranked = (if (wholeRoom) rooms + singles else singles + rooms).sortedByDescending { it.second }
     val top = ranked.firstOrNull() ?: return 0.0 to VoiceResult.Unknown(sentence)
     val certain = top.second == 1.0 && ranked.count { it.second == 1.0 } == 1 && top.first.room == null
-    if (!certain && !wholeRoom) several(sentence, on, devices, ::names)?.let { return 1.0 to VoiceResult.Run(it) }
+    if (!certain && !wholeRoom) several(sentence, on, devices, ::names)?.let { return 1.0 to VoiceResult.Run(it.first(), it.drop(1)) }
     val result = if (certain) {
         VoiceResult.Run(top.first)
     } else {
@@ -171,11 +171,13 @@ private val AND_WORDS = setOf("e", "ed", "and")
 
 /**
  * Several devices named in one [sentence], joined by "e" or commas: "spegni plafoniera, monitor e
- * portatile in camera di Flavio". A room said anywhere holds them all. Each must be named without
- * doubt, else null: one misheard name and the sentence is read as usual.
+ * portatile in camera di Flavio". Each takes the last verb said before it, so one sentence can switch
+ * some on and others off: "accendi plafoniera e spegni stufa". A room said anywhere holds them all.
+ * Each must be named without doubt, else null: one misheard name and the sentence is read as usual.
+ * One command for those switched on and one for those off, in the order said.
  */
-private fun several(sentence: String, on: Boolean, devices: List<Device>, names: (String?) -> List<String>): VoiceCommand? {
-    val all = words(sentence.replace(",", " e ")).filter { it !in ON_WORDS && it !in OFF_WORDS }
+private fun several(sentence: String, on: Boolean, devices: List<Device>, names: (String?) -> List<String>): List<VoiceCommand>? {
+    val all = words(sentence.replace(",", " e "))
     if (all.none { it in AND_WORDS }) return null
     // The longest room name said wins: "camera di Flavio" over "camera".
     val (room, roomWords) = devices.mapNotNull { it.room }.distinct()
@@ -183,14 +185,25 @@ private fun several(sentence: String, on: Boolean, devices: List<Device>, names:
         .filter { (_, w) -> w.isNotEmpty() && w.all { x -> all.any { alike(it, x) } } }
         .maxByOrNull { it.second.size } ?: (null to emptyList())
     val pool = if (room == null) devices else devices.filter { it.room == room }
-    val parts = mutableListOf(mutableListOf<String>())
-    for (w in all) if (w in AND_WORDS) parts += mutableListOf<String>() else if (w !in FILLER_WORDS) parts.last() += w
-    val named = parts.filter { part -> part.isNotEmpty() && !part.all { w -> roomWords.any { alike(w, it) } } }
-    if (named.size < 2) return null
-    val chosen = named.map { part ->
-        pool.filter { score(part, words(it.name), names(it.room).flatMap(::words)) == 1.0 }.singleOrNull() ?: return null
+    var verb = on
+    val parts = mutableListOf(verb to mutableListOf<String>())
+    for (w in all) {
+        when {
+            w in ON_WORDS || w in OFF_WORDS -> {
+                verb = w in ON_WORDS
+                // A verb opens its own part: "accendi plafoniera spegni stufa" as well.
+                if (parts.last().second.isEmpty()) parts[parts.lastIndex] = verb to parts.last().second else parts += verb to mutableListOf()
+            }
+            w in AND_WORDS -> parts += verb to mutableListOf()
+            w !in FILLER_WORDS -> parts.last().second += w
+        }
     }
-    return VoiceCommand(on, chosen.distinct())
+    val named = parts.filter { (_, part) -> part.isNotEmpty() && !part.all { w -> roomWords.any { alike(w, it) } } }
+    if (named.size < 2) return null
+    val chosen = named.map { (switchOn, part) ->
+        switchOn to (pool.filter { score(part, words(it.name), names(it.room).flatMap(::words)) == 1.0 }.singleOrNull() ?: return null)
+    }.distinctBy { it.second }
+    return chosen.groupBy({ it.first }, { it.second }).map { (switchOn, list) -> VoiceCommand(switchOn, list) }
 }
 
 private val OPEN_WORDS = setOf("apri", "aprire", "aprimi", "apra", "open")

@@ -78,6 +78,13 @@ class VoiceParserTest {
         val off = ran(parseVoice(listOf("spegni plafoniera, monitor e portatile lavoro in camera di Flavio"), home))
         assertEquals(listOf("a", "b", "c"), off.devices.map { it.applianceId })
         assertEquals(false, off.on)
+        // Each device takes the last verb said before it.
+        val home2 = home + device("e", "Stufa elettrica", "Camera di Flavio")
+        val mixed = parseVoice(listOf("accendi plafoniera e spegni stufa elettrica in camera di Flavio"), home2) as VoiceResult.Run
+        assertEquals(listOf("a"), mixed.command.devices.map { it.applianceId })
+        assertTrue(mixed.command.on)
+        assertEquals(listOf("e"), mixed.more.single().devices.map { it.applianceId })
+        assertEquals(false, mixed.more.single().on)
         // Without the room the plafoniera is not told apart: asked as usual.
         assertTrue(parseVoice(listOf("spegni plafoniera e monitor"), home) is VoiceResult.Ask)
     }

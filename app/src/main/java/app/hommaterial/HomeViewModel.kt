@@ -1067,7 +1067,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val result = parseVoice(heard, voiceDevices(), s.roomAliases)
         if (result is VoiceResult.Run) {
-            runVoice(result.command)
+            runVoice(result.command, result.more)
             return true
         }
         // What is not a device is tried when no device was clearly meant.
@@ -1106,7 +1106,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** Tells what was understood only in part, or not at all. */
     private fun answer(result: VoiceResult) {
         when (result) {
-            is VoiceResult.Run -> runVoice(result.command)
+            is VoiceResult.Run -> runVoice(result.command, result.more)
             is VoiceResult.Ask -> _state.update { it.copy(voice = result) }
             is VoiceResult.Unknown -> {
                 _haptics.tryEmit(Haptic.Reject)
@@ -1121,14 +1121,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun runVoice(command: VoiceCommand) {
+    fun runVoice(command: VoiceCommand, more: List<VoiceCommand> = emptyList()) {
+        val all = listOf(command) + more
         dismissVoice()
-        _state.update { it.copy(voiceShown = command.devices.map { d -> d.applianceId }) }
-        _messages.tryEmit(command.label())
-        if (command.room != null || command.devices.size > 1) {
-            setRoomPower(command.devices, command.on)
-        } else {
-            setPower(command.devices.single(), command.on)
+        _state.update { it.copy(voiceShown = all.flatMap { c -> c.devices.map { d -> d.applianceId } }) }
+        _messages.tryEmit(all.joinToString("; ") { it.label() })
+        for (c in all) {
+            if (c.room != null || c.devices.size > 1) setRoomPower(c.devices, c.on) else setPower(c.devices.single(), c.on)
         }
     }
 
