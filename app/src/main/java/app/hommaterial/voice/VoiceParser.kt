@@ -167,6 +167,54 @@ private fun interpret(sentence: String, devices: List<Device>, aliases: Map<Stri
     return top.second to result
 }
 
+/**
+ * A question about what is on: whether one device is ([single]), or which of [devices] are on in [room],
+ * or in the whole home when [room] is null. [ending] is the last letter of "accesa", "spento"… as said,
+ * to answer in the same form.
+ */
+data class StatusQuery(val devices: List<Device>, val room: String?, val single: Boolean, val ending: Char = 'o')
+
+private val STATE_WORDS = setOf("acceso", "accesa", "accesi", "accese", "spento", "spenta", "spenti", "spente")
+private val ASK_WORDS = setOf("is", "are", "what", "which", "whats")
+private val WHICH_WORDS = setOf("quali", "quale", "cosa", "che", "what", "which", "whats")
+private val STATUS_WORDS = setOf(
+    "sono", "c", "ci", "o", "dispositivi", "dispositivo", "qualcosa",
+    "is", "are", "s", "or", "devices", "device", "anything", "something",
+)
+private val HOME_WORDS = setOf("casa", "home", "house")
+
+/**
+ * A question about the state of the home in what was [heard]: "la plafoniera in camera di Flavio è
+ * accesa?", "quali dispositivi sono accesi in cucina?", "what is on at home?". Null when it is not
+ * one, or when the device or room is not named without doubt: the assistant then answers.
+ */
+fun parseStatus(heard: List<String>, devices: List<Device>, aliases: Map<String, List<String>> = emptyMap()): StatusQuery? =
+    heard.firstNotNullOfOrNull { statusOf(it, devices.filter { d -> d.hasPower }, aliases) }
+
+private fun statusOf(sentence: String, devices: List<Device>, aliases: Map<String, List<String>>): StatusQuery? {
+    val all = words(sentence)
+    val state = all.firstOrNull { it in STATE_WORDS }
+    val english = all.firstOrNull() in ASK_WORDS && all.any { it == "on" || it == "off" }
+    if (state == null && !english) return null
+    // "Spegni la luce accesa" is a command, not a question.
+    if (all.any { (it in ON_WORDS || it in OFF_WORDS) && it != "on" && it != "off" }) return null
+    val rest = all.filter {
+        it !in STATE_WORDS && it != "on" && it != "off" && it !in WHICH_WORDS && it !in STATUS_WORDS &&
+            it !in FILLER_WORDS && it !in ALL_WORDS
+    }
+    fun names(room: String?) = listOfNotNull(room) + aliases[room].orEmpty()
+    val ending = state?.last() ?: 'o'
+    if (all.none { it in WHICH_WORDS }) {
+        val device = devices.filter { score(rest, words(it.name), names(it.room).flatMap(::words)) == 1.0 }.singleOrNull()
+        return device?.let { StatusQuery(listOf(it), null, single = true, ending = ending) }
+    }
+    if (rest.all { it in HOME_WORDS }) return StatusQuery(devices, null, single = false)
+    val room = devices.mapNotNull { it.room }.distinct()
+        .filter { r -> names(r).any { n -> score(rest, words(n).filter { it !in FILLER_WORDS }, emptyList()) == 1.0 } }
+        .singleOrNull() ?: return null
+    return StatusQuery(devices.filter { it.room == room }, room, single = false)
+}
+
 private val AND_WORDS = setOf("e", "ed", "and")
 
 /**

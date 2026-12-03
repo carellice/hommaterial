@@ -56,6 +56,13 @@
     <string name="voice_off">Spegni %1$s</string>
     <string name="voice_room_on">Accendi tutto in %1$s</string>
     <string name="voice_room_off">Spegni tutto in %1$s</string>
+    <string name="voice_state_on">%1$s è acces%2$s</string>
+    <string name="voice_state_off">%1$s è spent%2$s</string>
+    <string name="voice_state_unknown">%1$s non risponde</string>
+    <string name="voice_state_room">In %1$s sono accesi: %2$s</string>
+    <string name="voice_state_room_none">In %1$s è tutto spento</string>
+    <string name="voice_state_home">In casa sono accesi: %1$s</string>
+    <string name="voice_state_home_none">In casa è tutto spento</string>
     <string name="voice_nothing_heard">Non ho sentito niente</string>
     <string name="voice_open_app">Apro %1$s</string>
     <string name="voice_timer_set">Timer di %1$s avviato</string>

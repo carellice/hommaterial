@@ -58,6 +58,13 @@
     <string name="voice_off">Turn off %1$s</string>
     <string name="voice_room_on">Turn on everything in %1$s</string>
     <string name="voice_room_off">Turn off everything in %1$s</string>
+    <string name="voice_state_on">%1$s is on</string>
+    <string name="voice_state_off">%1$s is off</string>
+    <string name="voice_state_unknown">%1$s is not responding</string>
+    <string name="voice_state_room">On in %1$s: %2$s</string>
+    <string name="voice_state_room_none">Everything in %1$s is off</string>
+    <string name="voice_state_home">On at home: %1$s</string>
+    <string name="voice_state_home_none">Everything at home is off</string>
     <string name="voice_nothing_heard">I did not hear anything</string>
     <string name="voice_open_app">Opening %1$s</string>
     <string name="voice_timer_set">Timer set for %1$s</string>

@@ -26,6 +26,26 @@ class VoiceParserTest {
     private fun asked(result: VoiceResult) = (result as VoiceResult.Ask).options
 
     @Test
+    fun questionsAboutWhatIsOnAreToldApartFromCommands() {
+        val home = listOf(
+            device("a", "Plafoniera", "Camera di Flavio"),
+            device("b", "Monitor", "Camera di Flavio"),
+            device("d", "Plafoniera", "Salotto"),
+        )
+        val one = parseStatus(listOf("la plafoniera in camera di Flavio è accesa?"), home)!!
+        assertEquals(Triple(true, listOf("a"), 'a'), Triple(one.single, one.devices.map { it.applianceId }, one.ending))
+        val room = parseStatus(listOf("quali dispositivi sono accesi in camera di Flavio?"), home)!!
+        assertEquals(Triple(false, "Camera di Flavio", 2), Triple(room.single, room.room, room.devices.size))
+        val all = parseStatus(listOf("quali dispositivi sono accesi in casa?"), home)!!
+        assertEquals(null to 3, all.room to all.devices.size)
+        assertEquals(3, parseStatus(listOf("what is on?"), home)!!.devices.size)
+        assertEquals("b", parseStatus(listOf("is the monitor on?"), home)!!.devices.single().applianceId)
+        assertEquals(null, parseStatus(listOf("la plafoniera è accesa?"), home))
+        assertEquals(null, parseStatus(listOf("accendi la plafoniera in salotto"), home))
+        assertEquals(null, parseStatus(listOf("spegni la luce accesa"), home))
+    }
+
+    @Test
     fun exactNameRunsAtOnce() {
         val command = ran(run("accendi la lampada"))
         assertEquals("Lampada", command.devices.single().name)

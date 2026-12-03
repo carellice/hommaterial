@@ -4,7 +4,7 @@
 import { Prefs } from './prefs.js';
 import { api, get, post, del, onSessionLost, OfflineError, SessionError } from './net.js';
 import { str, plural, lang, clock, setLanguage as applyLanguage } from '/shared/i18n.js';
-import { parseVoice, parseExtras, parsePhrase, parseWebSearch } from './voice.js';
+import { parseVoice, parseExtras, parsePhrase, parseStatus, parseWebSearch } from './voice.js';
 import {
   LAYOUT_GRID, REST_ITEMS, FIRST_REST_ITEMS, emptyState, macroKey, remoteKey, placed, placeOf, allRooms, shownRemotes, remoteKind, isLg,
   standardCommands, commandLabel, describe, conditionText, ACTION_POWER, ACTION_REMOTE, ACTION_MACRO,
@@ -832,6 +832,22 @@ export function completionWords(lists) {
   };
 }
 
+/** Says whether a device is on, or what is on in a room or at home, when [heard] asks it; false when it does not. */
+function tellState(heard) {
+  const query = parseStatus(heard, voiceDevices(), state.roomAliases);
+  if (!query) return false;
+  const on = query.devices.filter((d) => state.states[d.applianceId]?.power === true);
+  const names = on.map((d) => d.name).join(', ');
+  if (query.single) {
+    const device = query.devices[0];
+    const st = state.states[device.applianceId];
+    if (!st || st.reachable === false || st.power == null) say(str('voice_state_unknown', device.name));
+    else say(str(st.power ? 'voice_state_on' : 'voice_state_off', device.name, query.ending));
+  } else if (query.room == null) say(on.length ? str('voice_state_home', names) : str('voice_state_home_none'));
+  else say(on.length ? str('voice_state_room', query.room, names) : str('voice_state_room_none', query.room));
+  return true;
+}
+
 /** Does what was [heard] when it is understood without doubt; false when it is not. */
 function act(heard) {
   const result = parseVoice(heard, voiceDevices(), state.roomAliases);
@@ -1076,6 +1092,8 @@ export async function onSpeech(heard) {
   const query = parseWebSearch(heard);
   if (query) return webSearch(query);
   // What the app knows without doubt is done here, without asking the assistant.
+  // A question first: "is the lamp on?" holds "on" and must not switch it.
+  if (tellState(heard)) return;
   if (act(heard)) return;
   if (state.assistant.configured) {
     if (heard.some((it) => BRIEF_SAID.test(it))) return askBrief();

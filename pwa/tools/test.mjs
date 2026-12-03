@@ -11,7 +11,7 @@ process.env.DATA_DIR = (await import('node:fs')).mkdtempSync((await import('node
 const { setLanguage } = await import('../shared/i18n.js');
 setLanguage('it');
 const { switchBotSign, toDevice, toState } = await import('../server/src/switchbot.ts');
-const { parseVoice, parseExtras, parsePhrase, completeCommand, parseWebSearch } = await import('../web/js/voice.js');
+const { parseVoice, parseExtras, parsePhrase, parseStatus, completeCommand, parseWebSearch } = await import('../web/js/voice.js');
 const { parseTavily, webSearchScope } = await import('../server/src/websearch.ts');
 const model = await import('../shared/model.js');
 const { remoteKind } = model;
@@ -165,6 +165,21 @@ await test('more devices in one sentence', () => {
   assert.deepEqual([mixed.command.on, mixed.command.devices.map((d) => d.applianceId)], [true, ['a']]);
   assert.deepEqual(mixed.more.map((c) => [c.on, c.devices.map((d) => d.applianceId)]), [[false, ['e']]]);
   assert.equal(parseVoice(['spegni plafoniera e monitor'], home).type, 'ask');
+});
+await test('questions about what is on are told apart from commands', () => {
+  const home = [['a', 'Plafoniera', 'Camera di Flavio'], ['b', 'Monitor', 'Camera di Flavio'], ['d', 'Plafoniera', 'Salotto']]
+    .map(([applianceId, name, room]) => ({ applianceId, name, room, hasPower: true }));
+  const one = parseStatus(['la plafoniera in camera di Flavio è accesa?'], home);
+  assert.deepEqual([one.single, one.devices.map((d) => d.applianceId), one.ending], [true, ['a'], 'a']);
+  const room = parseStatus(['quali dispositivi sono accesi in camera di Flavio?'], home);
+  assert.deepEqual([room.single, room.room, room.devices.length], [false, 'Camera di Flavio', 2]);
+  const all = parseStatus(['quali dispositivi sono accesi in casa?'], home);
+  assert.deepEqual([all.room, all.devices.length], [null, 3]);
+  assert.equal(parseStatus(['what is on?'], home).devices.length, 3);
+  assert.equal(parseStatus(['is the monitor on?'], home).devices[0].applianceId, 'b');
+  assert.equal(parseStatus(['la plafoniera è accesa?'], home), null);
+  assert.equal(parseStatus(['accendi la plafoniera in salotto'], home), null);
+  assert.equal(parseStatus(['spegni la luce accesa'], home), null);
 });
 await test('exact name runs at once', () => {
   const command = ran(run('accendi la lampada'));

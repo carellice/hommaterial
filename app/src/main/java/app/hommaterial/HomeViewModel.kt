@@ -134,6 +134,7 @@ import app.hommaterial.voice.VoiceCommand
 import app.hommaterial.voice.VoiceResult
 import app.hommaterial.voice.parseExtras
 import app.hommaterial.voice.parsePhrase
+import app.hommaterial.voice.parseStatus
 import app.hommaterial.voice.parseVoice
 import java.io.File
 import java.security.MessageDigest
@@ -761,6 +762,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (searchWeb(heard)) return
         if (setClock(heard)) return
         // What the app knows without doubt is done here, without asking the assistant.
+        // A question first: "is the lamp on?" holds "on" and must not switch it.
+        if (tellState(heard)) return
         if (act(heard)) return
         if (playMusic(heard)) return
         if (!assistantStore.configured) return answer(parseVoice(heard, voiceDevices(), _state.value.roomAliases))
@@ -1061,6 +1064,34 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun voiceDevices(): List<Device> = _state.value.let { s -> s.placed.filter { it.applianceId !in s.hidden } }
+
+    /** Says whether a device is on, or what is on in a room or at home, when [heard] asks it; false when it does not. */
+    private fun tellState(heard: List<String>): Boolean {
+        val s = _state.value
+        val query = parseStatus(heard, voiceDevices(), s.roomAliases) ?: return false
+        val on = query.devices.filter { s.states[it.applianceId]?.power == true }
+        val text = if (query.single) {
+            val device = query.devices.single()
+            val st = s.states[device.applianceId]
+            when {
+                st == null || !st.reachable || st.power == null -> str(R.string.voice_state_unknown, device.name)
+                st.power -> str(R.string.voice_state_on, device.name, query.ending)
+                else -> str(R.string.voice_state_off, device.name, query.ending)
+            }
+        } else {
+            val names = on.joinToString(", ") { it.name }
+            when {
+                query.room == null && on.isEmpty() -> str(R.string.voice_state_home_none)
+                query.room == null -> str(R.string.voice_state_home, names)
+                on.isEmpty() -> str(R.string.voice_state_room_none, query.room)
+                else -> str(R.string.voice_state_room, query.room, names)
+            }
+        }
+        _state.update { it.copy(voiceShown = (if (query.single) query.devices else on).map { d -> d.applianceId }) }
+        _haptics.tryEmit(Haptic.Confirm)
+        _messages.tryEmit(text)
+        return true
+    }
 
     /** Does what was [heard] when it is understood without doubt; false when it is not. */
     private fun act(heard: List<String>): Boolean {

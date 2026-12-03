@@ -104,6 +104,54 @@ export function parseVoice(heard, devices, aliases = {}) {
   return best ? best[1] : { type: 'unknown', heard: '' };
 }
 
+const STATE_WORDS = new Set(['acceso', 'accesa', 'accesi', 'accese', 'spento', 'spenta', 'spenti', 'spente']);
+const ASK_WORDS = new Set(['is', 'are', 'what', 'which', 'whats']);
+const WHICH_WORDS = new Set(['quali', 'quale', 'cosa', 'che', 'what', 'which', 'whats']);
+const STATUS_WORDS = new Set([
+  'sono', 'c', 'ci', 'o', 'dispositivi', 'dispositivo', 'qualcosa',
+  'is', 'are', 's', 'or', 'devices', 'device', 'anything', 'something',
+]);
+const HOME_WORDS = new Set(['casa', 'home', 'house']);
+
+/**
+ * A question about the state of the home in what was [heard]: "la plafoniera in camera di Flavio è
+ * accesa?", "quali dispositivi sono accesi in cucina?", "what is on at home?". Gives {devices, room,
+ * single, ending}: whether one device is on (single), or which of devices are on in room, or in the
+ * whole home when room is null; ending is the last letter of "accesa", "spento"… as said. Null when
+ * it is not one, or when the device or room is not named without doubt: the assistant then answers.
+ * As parseStatus in VoiceParser.kt.
+ */
+export function parseStatus(heard, devices, aliases = {}) {
+  const switchable = devices.filter((d) => d.hasPower);
+  for (const sentence of heard) {
+    const query = statusOf(sentence, switchable, aliases);
+    if (query) return query;
+  }
+  return null;
+}
+
+function statusOf(sentence, devices, aliases) {
+  const all = words(sentence);
+  const state = all.find((it) => STATE_WORDS.has(it));
+  const english = ASK_WORDS.has(all[0]) && all.some((it) => it === 'on' || it === 'off');
+  if (!state && !english) return null;
+  // "Spegni la luce accesa" is a command, not a question.
+  if (all.some((it) => (ON_WORDS.has(it) || OFF_WORDS.has(it)) && it !== 'on' && it !== 'off')) return null;
+  const rest = all.filter((it) => !STATE_WORDS.has(it) && it !== 'on' && it !== 'off' && !WHICH_WORDS.has(it)
+    && !STATUS_WORDS.has(it) && !FILLER_WORDS.has(it) && !ALL_WORDS.has(it));
+  const names = (room) => (room ? [room, ...(aliases[room] ?? [])] : []);
+  const ending = state ? state.at(-1) : 'o';
+  if (!all.some((it) => WHICH_WORDS.has(it))) {
+    const found = devices.filter((d) => score(rest, words(d.name), names(d.room).flatMap(words)) === 1);
+    return found.length === 1 ? { devices: found, room: null, single: true, ending } : null;
+  }
+  if (rest.every((it) => HOME_WORDS.has(it))) return { devices, room: null, single: false, ending: 'o' };
+  const rooms = [...new Set(devices.map((d) => d.room).filter(Boolean))]
+    .filter((r) => names(r).some((n) => score(rest, words(n).filter((it) => !FILLER_WORDS.has(it)), []) === 1));
+  if (rooms.length !== 1) return null;
+  return { devices: devices.filter((d) => d.room === rooms[0]), room: rooms[0], single: false, ending: 'o' };
+}
+
 function interpret(sentence, devices, aliases) {
   const all = words(sentence);
   let on;
