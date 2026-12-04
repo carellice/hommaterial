@@ -111,7 +111,7 @@ export function signing(rid: string, refreshToken: string, accessToken: string, 
 
 let refreshing: Promise<void> | null = null
 
-async function call(method: string, path: string, query: Record<string, string> | null = null, body: unknown = null, refresh = true): Promise<any> {
+async function call(method: string, path: string, query: Record<string, string> | null = null, body: unknown = null, refresh = true, retried = false): Promise<any> {
   let a = accountOf()
   if (!a) throw new HttpError(400, str('tuya_not_connected'))
   // The token is renewed a minute before it runs out.
@@ -127,7 +127,8 @@ async function call(method: string, path: string, query: Record<string, string> 
   const key = signing(rid, a.refreshToken, a.accessToken, 0, []).secret
   const encQuery = plainQuery ? encrypt(plainQuery, key) : null
   const encBody = plainBody ? encrypt(plainBody, key) : null
-  const { headers, secret } = signing(rid, a.refreshToken, a.accessToken, Date.now(), [encQuery, encBody].filter((x) => x != null) as string[])
+  // The renewal goes without the access token, as the SDK does: an expired one makes Tuya refuse it with 1010.
+  const { headers, secret } = signing(rid, a.refreshToken, refresh ? a.accessToken : '', Date.now(), [encQuery, encBody].filter((x) => x != null) as string[])
   const url = new URL(a.endpoint + path)
   if (encQuery) url.searchParams.set('encdata', encQuery)
   const response = await request(url.toString(), {
@@ -137,6 +138,11 @@ async function call(method: string, path: string, query: Record<string, string> 
   })
   const answer = await response.json().catch(() => null) as any
   if (!response.ok || !answer) throw new HttpError(502, str('tuya_error', response.status))
+  // A token Tuya calls expired before its time (1010): renewed once, then the call is tried again.
+  if (!answer.success && String(answer.code) === '1010' && refresh && !retried) {
+    setSecret('tuya', { ...accountOf()!, expiresAt: 0 })
+    return call(method, path, query, body, true, true)
+  }
   if (!answer.success) throw new HttpError(502, str('tuya_refused', `${answer.code ?? ''} ${answer.msg ?? ''}`.trim()))
   if (typeof answer.result !== 'string') return answer.result
   const text = decrypt(answer.result, secret)
