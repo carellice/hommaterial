@@ -217,6 +217,7 @@ button { cursor: pointer; }
 }
 .filled-btn { background: var(--primary); color: var(--on-primary); }
 .tonal-btn { background: var(--secondary-container); color: var(--on-secondary-container); }
+a.filled-btn, a.tonal-btn { display: inline-block; text-decoration: none; }
 .filled-btn:disabled, .tonal-btn:disabled {
   background: color-mix(in srgb, var(--on-surface) 12%, transparent);
   color: color-mix(in srgb, var(--on-surface) 38%, transparent);

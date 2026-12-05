@@ -76,9 +76,8 @@ object ServerSync {
     // --- what the server says of the accounts it uses ---------------------------------------------
 
     val switchBotLinked: Boolean get() = store.status.optBoolean("switchBot")
-    /** The account of Meross and of Tuya / Smart Life the server is linked to; null when it is not. */
-    val merossAccount: String? get() = store.status.optJSONObject("meross")?.takeIf { it.optBoolean("linked") }?.optString("account")
-    val tuyaAccount: String? get() = store.status.optJSONObject("tuya")?.takeIf { it.optBoolean("linked") }?.optString("account")
+    /** The Amazon site of the Alexa account the server is linked to; null when it is not. */
+    val alexaMarketplace: String? get() = store.status.optJSONObject("alexa")?.takeIf { it.optBoolean("linked") }?.optString("marketplace")
     val assistantLinked: Boolean get() = store.status.optJSONObject("assistant")?.optBoolean("configured") == true
     val assistantAccount: String get() = store.status.optJSONObject("assistant")?.optString("accountId").orEmpty()
     val assistantModel: String get() = store.status.optJSONObject("assistant")?.optString("model").orEmpty()

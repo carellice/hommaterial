@@ -1,6 +1,5 @@
-import * as meross from './meross.ts'
+import * as alexa from './alexa.ts'
 import * as switchBot from './switchbot.ts'
-import * as tuya from './tuya.ts'
 
 // The smart home devices of the account, from every service it has linked. Each service is a
 // provider: it lists its devices, reads their states and sends them commands. A device's
@@ -35,7 +34,7 @@ export type Provider = {
 
 export { emptyState } from '../../shared/model.js'
 
-const PROVIDERS: Provider[] = [switchBot.provider, meross.provider, tuya.provider]
+const PROVIDERS: Provider[] = [switchBot.provider, alexa.provider]
 
 const split = (applianceId: string) => {
   const i = applianceId.indexOf(':')

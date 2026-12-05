@@ -16,9 +16,8 @@ import * as football from './football.ts'
 import { HttpError, setAccountLanguage } from './errors.ts'
 import * as lgtv from './lgtv.ts'
 import { send as push, subscribe, unsubscribe, vapidPublicKey } from './push.ts'
-import * as meross from './meross.ts'
+import * as alexa from './alexa.ts'
 import * as switchBot from './switchbot.ts'
-import * as tuya from './tuya.ts'
 import * as music from './music.ts'
 import * as websearch from './websearch.ts'
 import * as mcp from './mcp.ts'
@@ -210,8 +209,7 @@ route('POST', '/api/account/delete', async (req, res, _p, _u, user) => {
 function status() {
   return {
     switchBot: switchBot.connected(),
-    meross: { linked: meross.connected(), account: meross.account() },
-    tuya: { linked: tuya.connected(), account: tuya.username() },
+    alexa: { linked: alexa.connected(), marketplace: alexa.marketplace() },
     assistant: { configured: assistant.configured(), accountId: assistant.keys()?.accountId ?? '', model: assistant.model() },
     calendar: { client: calendar.client() != null, linked: calendar.linked(), account: calendar.account() },
     notion: { linked: notion.linked(), workspace: notion.workspace() },
@@ -467,7 +465,7 @@ route('POST', '/api/switchbot/remotes', async (_req, res) => {
   ok(res)
 })
 
-// --- Meross (meross.ts) and Tuya / Smart Life (tuya.ts): their devices come with the next refresh ---
+// --- Alexa (alexa.ts), optional: its devices come with the next refresh ---------------------------
 
 /** Reads the devices again after a service was linked or unlinked, and tells the clients either way. */
 async function servicesChanged() {
@@ -475,35 +473,23 @@ async function servicesChanged() {
   data.touch()
 }
 
-route('POST', '/api/meross/connect', async (req, res) => {
-  const { email, password, mfa } = await readJson<{ email?: string; password?: string; mfa?: string }>(req)
-  await meross.connect(text(email, 200).trim(), text(password, 300), text(mfa, 20).trim())
+/** A new sign-in on the Amazon site [marketplace]: the page to open, and the cookies the Android WebView sets. */
+route('POST', '/api/alexa/attempt', async (req, res) => {
+  const { marketplace } = await readJson<{ marketplace?: string }>(req)
+  const { url, frc, mapMd } = alexa.startLogin(text(marketplace, 40))
+  json(res, 200, { url, frc, mapMd })
+})
+
+/** The final address of the sign-in (or its code): the server gets the code, never the password. */
+route('POST', '/api/alexa/connect', async (req, res) => {
+  const { landing } = await readJson<{ landing?: string }>(req)
+  await alexa.finishLogin(text(landing, 20_000))
   await servicesChanged()
   ok(res)
 })
 
-route('POST', '/api/meross/disconnect', async (_req, res) => {
-  meross.disconnect()
-  await servicesChanged()
-  ok(res)
-})
-
-/** The QR code to scan with the Smart Life app, as rows of modules ("1" dark) for the client to draw. */
-route('POST', '/api/tuya/qr', async (req, res) => {
-  const { userCode } = await readJson<{ userCode?: string }>(req)
-  const code = text(userCode, 100).trim()
-  if (!code) throw new HttpError(400, str('tuya_user_code_missing'))
-  json(res, 200, { rows: await tuya.startLogin(code) })
-})
-
-route('POST', '/api/tuya/poll', async (_req, res) => {
-  const linked = await tuya.finishLogin()
-  if (linked) await servicesChanged()
-  json(res, 200, { linked })
-})
-
-route('POST', '/api/tuya/disconnect', async (_req, res) => {
-  tuya.disconnect()
+route('POST', '/api/alexa/disconnect', async (_req, res) => {
+  alexa.disconnect()
   await servicesChanged()
   ok(res)
 })

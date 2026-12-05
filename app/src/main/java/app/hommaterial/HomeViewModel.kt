@@ -214,9 +214,8 @@ data class UiState(
     /** Whether the SwitchBot account is linked, for the infrared remotes of its hubs. */
     val switchBot: Boolean = false,
     val switchBotRemotes: List<Remote> = emptyList(),
-    /** The account of Meross and of Tuya / Smart Life linked on the home server; null when not linked. */
-    val meross: String? = null,
-    val tuya: String? = null,
+    /** The Amazon site of the Alexa account linked on the home server; null when not linked. */
+    val alexa: String? = null,
     /** The buttons added by hand to each remote, by remote. See [SwitchBot.buttons]. */
     val remoteButtons: Map<String, List<String>> = emptyMap(),
     val acSettings: Map<String, AcSetting> = emptyMap(),
@@ -520,8 +519,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             notionLists = notionStore.lists(),
             notionNotes = notionStore.notes(),
             switchBot = switchBot.connected,
-            meross = if (ServerSync.active) ServerSync.merossAccount else null,
-            tuya = if (ServerSync.active) ServerSync.tuyaAccount else null,
+            alexa = if (ServerSync.active) ServerSync.alexaMarketplace else null,
             switchBotRemotes = switchBot.remotes(),
             remoteButtons = switchBot.buttons(),
             acSettings = switchBot.acSettings(),
@@ -1495,22 +1493,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // --- Meross and Tuya / Smart Life, linked on the home server ----------------------------------
+    // --- Alexa, optional, linked on the home server ------------------------------------------------
 
-    /** Links Meross on the server; null when it went, the reason otherwise. */
-    suspend fun connectMeross(email: String, password: String, mfa: String): String? = serviceCall {
-        ServerSync.call("POST", "/api/meross/connect", JSONObject().put("email", email.trim()).put("password", password).put("mfa", mfa.trim()))
-        _messages.tryEmit(str(R.string.meross_linked_ok))
-    }
-
-    fun disconnectMeross() {
-        viewModelScope.launch { serviceCall { ServerSync.call("POST", "/api/meross/disconnect", JSONObject()) }?.let { _messages.tryEmit(it) } }
-    }
-
-    /** The QR code of a new sign-in to Tuya, as rows of modules ("1" dark); or the reason it failed. */
-    suspend fun tuyaQr(userCode: String): Pair<List<String>?, String?> = try {
-        val rows = ServerSync.call("POST", "/api/tuya/qr", JSONObject().put("userCode", userCode.trim())).getJSONArray("rows")
-        (0 until rows.length()).map(rows::getString) to null
+    /** A new sign-in to Amazon on [marketplace], made by the server; or the reason it failed. */
+    suspend fun alexaAttempt(marketplace: String): Pair<AlexaAttempt?, String?> = try {
+        val o = ServerSync.call("POST", "/api/alexa/attempt", JSONObject().put("marketplace", marketplace))
+        AlexaAttempt(o.getString("url"), o.getString("frc"), o.getString("mapMd")) to null
     } catch (e: CancellationException) {
         throw e
     } catch (e: java.io.IOException) {
@@ -1519,16 +1507,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         null to (e.message ?: str(R.string.something_wrong))
     }
 
-    /** Whether the QR code was scanned and accepted in the Smart Life app. */
-    suspend fun tuyaPoll(): Boolean {
-        var linked = false
-        serviceCall { linked = ServerSync.call("POST", "/api/tuya/poll", JSONObject()).optBoolean("linked") }?.let { _messages.tryEmit(it) }
-        if (linked) _messages.tryEmit(str(R.string.tuya_linked_ok))
-        return linked
+    /** Completes the sign-in with the final address of the Amazon page; null when it went, the reason otherwise. */
+    suspend fun connectAlexa(landing: String): String? = serviceCall {
+        ServerSync.call("POST", "/api/alexa/connect", JSONObject().put("landing", landing))
+        _messages.tryEmit(str(R.string.alexa_linked_ok))
     }
 
-    fun disconnectTuya() {
-        viewModelScope.launch { serviceCall { ServerSync.call("POST", "/api/tuya/disconnect", JSONObject()) }?.let { _messages.tryEmit(it) } }
+    fun disconnectAlexa() {
+        viewModelScope.launch { serviceCall { ServerSync.call("POST", "/api/alexa/disconnect", JSONObject()) }?.let { _messages.tryEmit(it) } }
     }
 
     /** Runs [block] on the server, then takes what changed there; null when it went, the reason otherwise. */
@@ -3008,3 +2994,6 @@ fun VoiceCommand.label(): String = when {
     room != null -> str(if (on) R.string.voice_room_on else R.string.voice_room_off, room)
     else -> str(if (on) R.string.voice_on else R.string.voice_off, devices.joinToString(", ") { it.name })
 }
+
+/** A sign-in to Amazon started by the server: the page to open and the cookies it wants set. */
+data class AlexaAttempt(val url: String, val frc: String, val mapMd: String)

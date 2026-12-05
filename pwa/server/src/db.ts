@@ -218,6 +218,11 @@ export function forgetAlexa() {
   setMeta('alexa_gone', '1')
 }
 
+/** Meross and Tuya / Smart Life are no longer services of the app: the keys they left go. */
+export function forgetRemovedServices() {
+  db.exec("DELETE FROM meta WHERE key IN ('meross', 'meross_abilities', 'tuya', 'tuya_pending', 'tuya_specs')")
+}
+
 // --- history of the sensors --------------------------------------------------------------------
 
 const HISTORY_KEEP_MS = 7 * 24 * 60 * 60_000

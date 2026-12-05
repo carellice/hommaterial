@@ -18,7 +18,7 @@ import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Power
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.DevicesOther
@@ -572,9 +572,7 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
                     }
                 }
 
-                Section(R.string.s_meross, R.string.meross_text) { MerossSettings(state, vm) }
-
-                Section(R.string.s_tuya, R.string.tuya_text) { TuyaSettings(state, vm) }
+                Section(R.string.s_alexa, R.string.alexa_text) { AlexaSettings(state, vm) }
 
                 Section(R.string.s_lgtv, R.string.lgtv_text) {
                     for (tv in state.lgTvs) {
@@ -893,8 +891,7 @@ private fun sectionKeys(@StringRes title: Int): Int? = when (title) {
     R.string.s_server -> R.string.settings_keys_server
     R.string.s_switchbot -> R.string.settings_keys_switchbot
     R.string.s_lgtv -> R.string.settings_keys_lgtv
-    R.string.s_meross -> R.string.settings_keys_meross
-    R.string.s_tuya -> R.string.settings_keys_tuya
+    R.string.s_alexa -> R.string.settings_keys_alexa
     R.string.s_calendar -> R.string.settings_keys_calendar
     R.string.s_lists -> R.string.settings_keys_lists
     R.string.s_notion -> R.string.settings_keys_notion
@@ -997,8 +994,7 @@ private fun sectionIcon(@StringRes title: Int): ImageVector? = when (title) {
     R.string.s_server -> Icons.Outlined.Dns
     R.string.s_switchbot -> Icons.Outlined.SettingsRemote
     R.string.s_lgtv -> Icons.Outlined.Tv
-    R.string.s_meross -> Icons.Outlined.Power
-    R.string.s_tuya -> Icons.Outlined.Lightbulb
+    R.string.s_alexa -> Icons.Outlined.Home
     R.string.s_assistant -> Icons.Outlined.AutoAwesome
     R.string.s_ai_examples -> Icons.Outlined.Lightbulb
     R.string.s_voice -> Icons.Outlined.RecordVoiceOver

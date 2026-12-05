@@ -2,9 +2,8 @@
 
 ## Progetti da cui deriva il funzionamento
 
-Hommaterial non include codice di questi progetti. Fino alla versione 1.90
-l'app parlava con Alexa, e il modo in cui accedeva ad Amazon era stato ricavato
-studiandoli. Senza il loro lavoro questa app non sarebbe nata.
+Hommaterial non include codice di questi progetti. Il modo in cui il server di
+casa accede ad Alexa, facoltativa, è stato ricavato studiandoli. Senza il loro lavoro questa app non sarebbe nata.
 
 | Progetto | Autore | Licenza | Cosa ne deriva |
 |---|---|---|---|

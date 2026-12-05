@@ -5,7 +5,7 @@ import * as devices from './devices.ts'
 import * as assistant from './assistant.ts'
 import * as football from './football.ts'
 import { type Device, type DeviceState, emptyState } from './devices.ts'
-import { currentUserId, edit, forgetAlexa, get, getSecret, record, setSecret, withUser } from './db.ts'
+import { currentUserId, edit, forgetAlexa, forgetRemovedServices, get, getSecret, record, setSecret, withUser } from './db.ts'
 import { HttpError, OfflineError } from './errors.ts'
 import * as lgtv from './lgtv.ts'
 import { send as push } from './push.ts'
@@ -463,7 +463,7 @@ function step(userId: number) {
 }
 
 export function start() {
-  for (const id of userIds()) withUser(id, forgetAlexa)
+  for (const id of userIds()) withUser(id, () => { forgetAlexa(); forgetRemovedServices() })
   const run = () => {
     for (const id of userIds()) {
       try {

@@ -18,7 +18,7 @@ import { CalendarSettings } from './calendar.js';
 import { NotionSettings } from './notes.js';
 import { ListsSettings } from './lists.js';
 import { SwitchBotDialog } from './remotes.js';
-import { MerossSettings, TuyaSettings } from './services.js';
+import { AlexaSettings } from './services.js';
 import { LgTvDialog, LgRenameDialog } from './lgtv.js';
 import { AssistantSettings } from './assistant.js';
 import { AccountSettings } from './account.js';
@@ -36,7 +36,7 @@ const AI_EXAMPLES = Array.from({ length: 10 }, (_, i) => `ai_example_${i + 1}`);
 // The words each section is looked for by, beyond its title: settings_keys_<name>.
 const SEARCH_KEYS = { aiExamples: 'ai_examples' };
 
-const SECTION_ICONS = { appearance: 'palette', notifications: 'notifications', team: 'sports_soccer', weather: 'partly_cloudy_day', switchbot: 'settings_remote', meross: 'outlet', tuya: 'lightbulb', lgtv: 'tv', assistant: 'auto_awesome', aiExamples: 'lightbulb', voice: 'record_voice_over', calendar: 'calendar_month', lists: 'checklist', notion: 'description', updates: 'system_update', rooms: 'meeting_room', devices: 'devices_other', groups: 'layers', macros: 'extension', monitor: 'tablet_android', timers: 'timer', alerts: 'warning', backup: 'backup', data: 'storage', account: 'account_circle', server: 'dns', hints: 'tips_and_updates', about: 'info' };
+const SECTION_ICONS = { appearance: 'palette', notifications: 'notifications', team: 'sports_soccer', weather: 'partly_cloudy_day', switchbot: 'settings_remote', alexa: 'home', lgtv: 'tv', assistant: 'auto_awesome', aiExamples: 'lightbulb', voice: 'record_voice_over', calendar: 'calendar_month', lists: 'checklist', notion: 'description', updates: 'system_update', rooms: 'meeting_room', devices: 'devices_other', groups: 'layers', macros: 'extension', monitor: 'tablet_android', timers: 'timer', alerts: 'warning', backup: 'backup', data: 'storage', account: 'account_circle', server: 'dns', hints: 'tips_and_updates', about: 'info' };
 
 function Section({ title, text, icon, open, onToggle, children }) {
   return html`
@@ -209,8 +209,7 @@ export function SettingsScreen({ onBack }) {
             <${Setting} title=${str('switchbot_unlink')} onClick=${() => setDialog({ type: 'unlinkSwitchBot' })} />`
           : html`<${Setting} title=${str('switchbot_connect')} text=${str('switchbot_connect_text')} onClick=${() => setDialog({ type: 'switchBot' })} />`)}
 
-        ${section('meross', 's_meross', 'meross_text', html`<${MerossSettings} s=${s} />`)}
-        ${section('tuya', 's_tuya', 'tuya_text', html`<${TuyaSettings} s=${s} />`)}
+        ${section('alexa', 's_alexa', 'alexa_text', html`<${AlexaSettings} s=${s} />`)}
 
         ${section('lgtv', 's_lgtv', 'srv_lgtv_text', html`
           ${s.lgTvs.map((tv) => html`<${Setting} key=${tv.id} title=${tv.name} text=${str('lgtv_test', tv.host)}

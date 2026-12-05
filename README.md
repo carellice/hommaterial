@@ -25,9 +25,9 @@ Per pubblicare una nuova versione da questo PC usa `release.bat`: [guida al rila
 
 Un'app Android nativa, veloce e minimale, open source e attenta alla privacy.
 La domotica passa dal **server di casa** che installi tu (per esempio su CasaOS):
-lì colleghi i servizi dei tuoi dispositivi (SwitchBot, Meross, Tuya / Smart
-Life) e l'app comanda tutto attraverso di lui. Niente Alexa,
-niente account Amazon. Senza server l'app funziona lo stesso per liste,
+lì colleghi i servizi dei tuoi dispositivi (SwitchBot e, se vuoi, Alexa con
+tutti i dispositivi della tua casa) e l'app comanda tutto attraverso di lui.
+Alexa è facoltativa: senza, niente account Amazon. Senza server l'app funziona lo stesso per liste,
 note, calendario, meteo, musica e assistente.
 
 ## Indice
@@ -341,11 +341,10 @@ dall'app sul telefono o da claude.ai.
 - L'interfaccia è in italiano e in inglese e segue la lingua del telefono; con
   le altre lingue è in inglese.
 - Servizi supportati: SwitchBot (prese, Bot, lampade, sensori e telecomandi a
-  infrarossi), Meross (prese, multiprese, lampade, sensori dell'hub), Tuya /
-  Smart Life (prese, interruttori, lampade, sensori di temperatura) e i TV LG.
-- Meross usa l'API non ufficiale della sua app; Tuya / Smart Life l'accesso
-  con il QR che Tuya ha dato a Home Assistant. Possono smettere di funzionare
-  se i produttori li cambiano.
+  infrarossi), Alexa, facoltativa (luci, prese, interruttori e sensori di
+  qualsiasi marca collegati ad Alexa) e i TV LG.
+- Alexa usa l'API non ufficiale della sua app: può smettere di funzionare se
+  Amazon la cambia.
 - Sono gestiti accensione/spegnimento, luminosità, colore delle luci (da un
   elenco fisso di colori e bianchi) e sensori di temperatura. Termostati,
   tapparelle e scene non sono ancora supportati.
