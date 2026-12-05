@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomInt, randomUUID } from 'node:crypto'
 import { str } from '../../shared/i18n.js'
 import { COLOR_CHOICES, emptyState } from '../../shared/model.js'
-import { getSecret, setSecret } from './db.ts'
+import { currentUserId, getSecret, setSecret } from './db.ts'
 import type { Command, Device, DeviceState, Provider } from './devices.ts'
 import { HttpError, request } from './errors.ts'
 import { qrRows } from './qr.ts'
@@ -109,15 +109,21 @@ export function signing(rid: string, refreshToken: string, accessToken: string, 
   return { headers, secret }
 }
 
-let refreshing: Promise<void> | null = null
+// One renewal at a time for each account: each has its own token, in its own database.
+const refreshing = new Map<number | null, Promise<void>>()
 
-async function call(method: string, path: string, query: Record<string, string> | null = null, body: unknown = null, refresh = true, retried = false): Promise<any> {
+async function call(method: string, path: string, query: Record<string, string> | null = null, body: unknown = null, refresh = true, retried = false, bare = false): Promise<any> {
   let a = accountOf()
   if (!a) throw new HttpError(400, str('tuya_not_connected'))
   // The token is renewed a minute before it runs out.
   if (refresh && a.expiresAt - 60_000 < Date.now()) {
-    refreshing ??= renew().finally(() => { refreshing = null })
-    await refreshing
+    const id = currentUserId()
+    let renewal = refreshing.get(id)
+    if (!renewal) {
+      renewal = renew().finally(() => refreshing.delete(id))
+      refreshing.set(id, renewal)
+    }
+    await renewal
     a = accountOf()!
   }
   const rid = randomUUID()
@@ -127,8 +133,8 @@ async function call(method: string, path: string, query: Record<string, string> 
   const key = signing(rid, a.refreshToken, a.accessToken, 0, []).secret
   const encQuery = plainQuery ? encrypt(plainQuery, key) : null
   const encBody = plainBody ? encrypt(plainBody, key) : null
-  // The renewal goes without the access token, as the SDK does: an expired one makes Tuya refuse it with 1010.
-  const { headers, secret } = signing(rid, a.refreshToken, refresh ? a.accessToken : '', Date.now(), [encQuery, encBody].filter((x) => x != null) as string[])
+  // [bare]: without the access token, the second way of renewing it (see renew).
+  const { headers, secret } = signing(rid, a.refreshToken, bare ? '' : a.accessToken, Date.now(), [encQuery, encBody].filter((x) => x != null) as string[])
   const url = new URL(a.endpoint + path)
   if (encQuery) url.searchParams.set('encdata', encQuery)
   const response = await request(url.toString(), {
@@ -140,7 +146,10 @@ async function call(method: string, path: string, query: Record<string, string> 
   if (!response.ok || !answer) throw new HttpError(502, str('tuya_error', response.status))
   // A token Tuya calls expired before its time (1010): renewed once, then the call is tried again.
   if (!answer.success && String(answer.code) === '1010' && refresh && !retried) {
-    setSecret('tuya', { ...accountOf()!, expiresAt: 0 })
+    console.warn(`Tuya: token rifiutato (1010) su ${path}, lo rinnovo`)
+    // Only if no other call renewed it meanwhile: a second renewal would throw away the new token.
+    const now = accountOf()
+    if (now && now.accessToken === a.accessToken) setSecret('tuya', { ...now, expiresAt: 0 })
     return call(method, path, query, body, true, true)
   }
   if (!answer.success) throw new HttpError(502, str('tuya_refused', `${answer.code ?? ''} ${answer.msg ?? ''}`.trim()))
@@ -155,8 +164,25 @@ async function call(method: string, path: string, query: Record<string, string> 
 
 async function renew() {
   const a = accountOf()!
-  const r = await call('GET', `/v1.0/m/token/${a.refreshToken}`, null, null, false)
-  setSecret('tuya', { ...a, uid: r.uid ?? a.uid, accessToken: r.accessToken, refreshToken: r.refreshToken, expiresAt: Date.now() + Number(r.expireTime ?? 7200) * 1000 })
+  const path = `/v1.0/m/token/${a.refreshToken}`
+  let r: any
+  try {
+    try {
+      // As the SDK does: signed with the access token, even an expired one.
+      r = await call('GET', path, null, null, false)
+    } catch (e) {
+      if (!(e as Error).message.includes('1010')) throw e
+      r = await call('GET', path, null, null, false, false, true)
+    }
+    // A token not saved would lose the account: the old one is kept unless the new one is whole.
+    if (!r?.accessToken || !r?.refreshToken) throw new HttpError(502, str('tuya_refused', 'token'))
+  } catch (e) {
+    console.warn('Tuya: rinnovo del token non riuscito:', (e as Error).message)
+    throw e
+  }
+  const expiresAt = Date.now() + Number(r.expireTime ?? 7200) * 1000
+  setSecret('tuya', { ...a, uid: r.uid ?? a.uid, accessToken: r.accessToken, refreshToken: r.refreshToken, expiresAt })
+  console.log(`Tuya: token rinnovato, scade alle ${new Date(expiresAt).toISOString()}`)
 }
 
 // --- the devices ----------------------------------------------------------------------------------
