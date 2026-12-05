@@ -14,8 +14,8 @@ android {
         applicationId = "app.hommaterial"
         minSdk = 26
         targetSdk = 36
-        versionCode = 106
-        versionName = "1.105"
+        versionCode = 107
+        versionName = "1.106"
     }
 
     val signingPropertiesFile = file(
