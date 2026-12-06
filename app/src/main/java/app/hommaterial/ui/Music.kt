@@ -97,6 +97,8 @@ import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -148,6 +150,7 @@ import app.hommaterial.quick.clock
 import app.hommaterial.data.SettingsSearch
 import app.hommaterial.music.MusicLibrary
 import app.hommaterial.music.MusicDownloads
+import app.hommaterial.music.MusicUploads
 import app.hommaterial.data.ServerSync
 import app.hommaterial.music.MusicPlayer
 import app.hommaterial.music.NowPlaying
@@ -1109,6 +1112,40 @@ internal fun MusicSettings() {
             text = if (scanning) str(R.string.music_reading) else str(R.string.music_source_server_text) + "\n" + plural(R.plurals.music_tracks, tracks.orEmpty().size),
             onClick = if (scanning) null else ({ MusicLibrary.refresh(context) }),
         )
+        val uploading by MusicUploads.progress.collectAsState()
+        val pickSongs = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) MusicUploads.uploadFiles(context, uris)
+        }
+        val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) MusicUploads.uploadFolder(context, uri)
+        }
+        var asking by rememberSaveable { mutableStateOf(false) }
+        Setting(
+            title = str(R.string.music_upload),
+            text = uploading?.let { (done, total) -> str(R.string.music_uploading, done, total) } ?: str(R.string.music_upload_text),
+            onClick = if (uploading != null) null else ({ asking = true }),
+        )
+        if (asking) {
+            AlertDialog(
+                onDismissRequest = { asking = false },
+                title = { Text(str(R.string.music_upload)) },
+                text = {
+                    Column {
+                        Text(str(R.string.music_upload_text), modifier = Modifier.padding(bottom = 8.dp))
+                        Setting(title = str(R.string.music_upload_files), onClick = {
+                            asking = false
+                            pickSongs.launch(arrayOf("audio/*"))
+                        })
+                        Setting(title = str(R.string.music_upload_folder), onClick = {
+                            asking = false
+                            pickFolder.launch(null)
+                        })
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { asking = false }) { Text(str(R.string.cancel)) } },
+            )
+        }
         val waiting by MusicDownloads.waiting.collectAsState()
         val progress by MusicDownloads.progress.collectAsState()
         if (waiting > 0) {
