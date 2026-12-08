@@ -1139,6 +1139,7 @@
     <string name="music_removed">Brani tolti dal telefono: %1$d. Restano sul server e suonano in streaming</string>
     <string name="music_offline">Senza rete: solo i brani scaricati</string>
     <string name="music_songs">Brani</string>
+    <string name="music_recent">Recenti</string>
     <string name="music_albums">Album</string>
     <string name="music_artists">Artisti</string>
     <string name="music_folders">Cartelle</string>

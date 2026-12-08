@@ -1148,6 +1148,7 @@
     <string name="music_removed">Songs removed from the phone: %1$d. They stay on the server and play by streaming</string>
     <string name="music_offline">Offline: only the downloaded songs</string>
     <string name="music_songs">Songs</string>
+    <string name="music_recent">Recent</string>
     <string name="music_albums">Albums</string>
     <string name="music_artists">Artists</string>
     <string name="music_folders">Folders</string>

@@ -203,7 +203,7 @@ fun MusicPage() {
     val searching = query.isNotBlank()
     BackHandler(enabled = searching) { query = "" }
     BackHandler(enabled = !searching && opened != null) { opened = null }
-    BackHandler(enabled = !searching && opened == null && view == 3 && path.isNotEmpty()) { path = path.substringBeforeLast('/', "") }
+    BackHandler(enabled = !searching && opened == null && view == 4 && path.isNotEmpty()) { path = path.substringBeforeLast('/', "") }
 
     val server by MusicLibrary.server.collectAsState()
     val offline by MusicLibrary.offline.collectAsState()
@@ -244,14 +244,14 @@ fun MusicPage() {
                 if (shownSearch) {
                     SearchResults(
                         all, query, now, bottom, play,
-                        onArtist = { opened = ARTIST + it; view = 2; query = ""; focus.clearFocus() },
-                        onAlbum = { opened = ALBUM + it; view = 1; query = ""; focus.clearFocus() },
-                        onFolder = { path = it; opened = null; view = 3; query = ""; focus.clearFocus() },
+                        onArtist = { opened = ARTIST + it; view = 3; query = ""; focus.clearFocus() },
+                        onAlbum = { opened = ALBUM + it; view = 2; query = ""; focus.clearFocus() },
+                        onFolder = { path = it; opened = null; view = 4; query = ""; focus.clearFocus() },
                     )
                     return@AnimatedContent
                 }
                 Column {
-                    val views = listOf(R.string.music_songs, R.string.music_albums, R.string.music_artists, R.string.music_folders)
+                    val views = listOf(R.string.music_songs, R.string.music_recent, R.string.music_albums, R.string.music_artists, R.string.music_folders)
                     AppTabRow(views.map { str(it) }, view, onSelect = { view = it; opened = null })
                     AnimatedContent(
                         Triple(view, opened, path),
@@ -285,7 +285,11 @@ fun MusicPage() {
                                 val sorted = all.sortedBy { it.title.lowercase() }
                                 Tracks(sorted, now, bottom, header = { PlayButtons(sorted, play) }, play)
                             }
-                            1 -> Groups(
+                            1 -> {
+                                val recent = all.sortedByDescending { it.modified }.take(RECENT_SHOWN)
+                                Tracks(recent, now, bottom, header = { PlayButtons(recent, play) }, play)
+                            }
+                            2 -> Groups(
                                 all.groupBy { it.albumKey }.entries.sortedBy { it.value.first().album.lowercase() },
                                 Icons.Outlined.Album,
                                 bottom,
@@ -293,7 +297,7 @@ fun MusicPage() {
                                 name = { it.first().album },
                                 detail = { "${artistName(it.first())} · ${plural(R.plurals.music_tracks, it.size)}" },
                             ) { opened = ALBUM + it }
-                            2 -> Groups(
+                            3 -> Groups(
                                 all.groupBy { artistName(it) }.entries.sortedBy { it.key.lowercase() },
                                 Icons.Outlined.Person,
                                 bottom,
@@ -309,6 +313,9 @@ fun MusicPage() {
         }
     }
 }
+
+/** How many of the songs added last the page of the recent ones shows. */
+private const val RECENT_SHOWN = 100
 
 /** The room the bar of what plays takes above the bar of the pages. */
 internal val MUSIC_BAR_SPACE = 80.dp

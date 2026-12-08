@@ -194,7 +194,10 @@ export function UploadButton() {
 
 // ——— The page ———
 
-const VIEWS = [['songs', 'music_songs'], ['albums', 'music_albums'], ['artists', 'music_artists'], ['folders', 'music_folders']];
+const VIEWS = [['songs', 'music_songs'], ['recent', 'music_recent'], ['albums', 'music_albums'], ['artists', 'music_artists'], ['folders', 'music_folders']];
+/** How many of the songs added last the page of the recent ones shows. */
+const RECENT_SHOWN = 100;
+const recent = (tracks) => [...tracks].sort((a, b) => b.modified - a.modified).slice(0, RECENT_SHOWN);
 const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const time = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
@@ -262,7 +265,7 @@ export function MusicPage() {
   const group = open && groups(m.tracks, open.view).find((g) => g.key === open.key);
   const browsing = !group && view === 'folders' && !q;
   const here = browsing && folderContents(m.tracks, path);
-  const list = group ? group.tracks : browsing ? here.inside : tracks;
+  const list = group ? group.tracks : browsing ? here.inside : view === 'recent' ? recent(tracks) : tracks;
   const openFolder = (key) => { setPath(key); setQuery(''); };
   return html`
     <div class="music-page">
@@ -284,7 +287,7 @@ export function MusicPage() {
         <button class="filled-btn" onClick=${() => play(list, 0)}><${Icon} name="play_arrow" />${str('music_play')}</button>
         <button class="tonal-btn" onClick=${() => play(list, 0, true)}><${Icon} name="shuffle" />${str('music_shuffle')}</button>
       </div>
-      ${group || view === 'songs'
+      ${group || view === 'songs' || view === 'recent'
         ? list.map((t, i) => html`<${TrackRow} key=${t.path} track=${t} playing=${current()?.path === t.path} onPlay=${() => play(list, i)} />`)
         : browsing ? html`
           ${here.folders.map((g) => html`
