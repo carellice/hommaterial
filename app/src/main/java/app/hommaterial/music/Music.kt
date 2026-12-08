@@ -404,7 +404,7 @@ object MusicPlayer {
             c.prepare()
             c.play()
         } else if (next) {
-            // shortcut: in shuffle the player gives the new song a random place of its order; fine until shuffle needs "next" too.
+            // In shuffle too it plays next: the service orders the songs with NextShuffleOrder.
             c.addMediaItem(c.currentMediaItemIndex + 1, item(track))
         } else {
             c.addMediaItem(item(track))
@@ -498,6 +498,7 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+            .apply { setShuffleOrder(NextShuffleOrder(IntArray(0))) }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
