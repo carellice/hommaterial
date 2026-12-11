@@ -8,7 +8,7 @@ import { str, plural } from '/shared/i18n.js';
 
 // ——— The library and the player, kept while the app is open ———
 
-const model = { tracks: null, loading: false, failed: false, queue: [], index: -1, playing: false, position: 0, duration: 0, shuffle: false, repeat: false, upload: null };
+const model = { tracks: null, loading: false, failed: false, queue: [], index: -1, playing: false, position: 0, duration: 0, shuffle: false, repeat: false, upload: null, book: null };
 const listeners = new Set();
 const set = (change) => {
   Object.assign(model, change);
@@ -50,11 +50,12 @@ const audio = new Audio();
 audio.preload = 'auto';
 const current = () => model.queue[model.index] ?? null;
 
-function load(index, autoplay = true) {
+function load(index, autoplay = true, at = 0) {
   const track = model.queue[index];
   if (!track) return;
-  set({ index, position: 0, duration: track.duration / 1000 });
+  set({ index, position: at, duration: track.duration / 1000 });
   audio.src = fileUrl(track);
+  if (at) audio.addEventListener('loadedmetadata', () => { audio.currentTime = at; }, { once: true });
   if (autoplay) audio.play().catch(() => set({ playing: false }));
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -76,9 +77,43 @@ function shuffled(list) {
 /** Plays [tracks] from the one at [start], or all mixed. */
 export function play(tracks, start = 0, shuffle = false) {
   if (!tracks.length) return;
+  keepPlace();
   const queue = shuffle ? shuffled(tracks) : tracks;
-  set({ queue, shuffle });
+  set({ queue, shuffle, book: null });
   load(shuffle ? 0 : start);
+}
+
+// ——— Audiobooks (music/Music.kt): the songs under a folder named Audiolibri or Audiobooks at the top
+// of the music. Each folder in it is a book, its files the chapters; a file there alone is a book by itself.
+
+export const isBook = (t) => /^(audiolibri|audiobooks)$/i.test(t.folder.split('/')[0]);
+const bookKey = (t) => { const parts = t.folder.split('/'); return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : t.path; };
+const bookTitle = (t) => t.folder.split('/')[1] ?? t.title;
+const bookChapters = (tracks, key) => tracks.filter((t) => isBook(t) && bookKey(t) === key)
+  .sort((a, b) => collator.compare(a.folder, b.folder) || a.disc - b.disc || a.number - b.number || collator.compare(a.title, b.title));
+
+// Where each book was left: its chapter and the seconds into it, kept in the browser.
+const PLACES = 'hm.audiobooks';
+const places = () => { try { return JSON.parse(localStorage.getItem(PLACES) || '{}') || {}; } catch { return {}; } };
+function setPlace(key, place) {
+  const all = places();
+  if (place) all[key] = place;
+  else delete all[key];
+  localStorage.setItem(PLACES, JSON.stringify(all));
+}
+function keepPlace() {
+  const track = current();
+  if (model.book && track) setPlace(model.book, { path: track.path, time: audio.currentTime });
+}
+
+/** Plays the audiobook [key] of [chapters]: from the chapter at [start] when given, else from where it was left. */
+export function playBook(key, chapters, start) {
+  if (!chapters.length) return;
+  keepPlace();
+  const saved = start == null ? places()[key] : null;
+  const index = saved ? chapters.findIndex((t) => t.path === saved.path) : -1;
+  set({ queue: chapters, shuffle: false, repeat: false, book: key });
+  load(index >= 0 ? index : start ?? 0, true, index >= 0 ? saved.time : 0);
 }
 
 export const toggle = () => (audio.paused ? audio.play().catch(() => {}) : audio.pause());
@@ -110,19 +145,26 @@ export const playAt = (index) => load(index);
 /** Takes the song at [index], one after the one that plays, out of the queue. */
 export const removeAt = (index) => set({ queue: model.queue.filter((_, i) => i !== index) });
 export function stop() {
+  keepPlace();
+  set({ book: null });
   audio.pause();
   audio.removeAttribute('src');
   set({ queue: [], index: -1, playing: false });
 }
 
 audio.addEventListener('play', () => set({ playing: true }));
-audio.addEventListener('pause', () => set({ playing: false }));
-audio.addEventListener('ended', next);
+audio.addEventListener('pause', () => { keepPlace(); set({ playing: false }); });
+audio.addEventListener('ended', () => {
+  // A book listened to the end starts again from the beginning.
+  if (model.book && model.index + 1 >= model.queue.length) setPlace(model.book, null);
+  next();
+});
 audio.addEventListener('loadedmetadata', () => Number.isFinite(audio.duration) && set({ duration: audio.duration }));
 let lastTick = 0;
 audio.addEventListener('timeupdate', () => {
   // Four times a second is enough for the bar, and spares the rest of the page.
   if (Math.abs(audio.currentTime - lastTick) < 0.25) return;
+  if (Math.floor(audio.currentTime / 10) !== Math.floor(lastTick / 10)) keepPlace();
   lastTick = audio.currentTime;
   set({ position: audio.currentTime });
 });
@@ -194,7 +236,7 @@ export function UploadButton() {
 
 // ——— The page ———
 
-const VIEWS = [['songs', 'music_songs'], ['recent', 'music_recent'], ['albums', 'music_albums'], ['artists', 'music_artists'], ['folders', 'music_folders']];
+const VIEWS = [['songs', 'music_songs'], ['recent', 'music_recent'], ['albums', 'music_albums'], ['artists', 'music_artists'], ['folders', 'music_folders'], ['books', 'music_books']];
 /** How many of the songs added last the page of the recent ones shows. */
 const RECENT_SHOWN = 100;
 const recent = (tracks) => [...tracks].sort((a, b) => b.modified - a.modified).slice(0, RECENT_SHOWN);
@@ -261,10 +303,26 @@ export function MusicPage() {
       </div>`;
   }
   const q = fold(query.trim());
-  const tracks = q ? m.tracks.filter((t) => fold(`${t.title} ${t.artist} ${t.album} ${t.folder}`).includes(q)) : m.tracks;
-  const group = open && groups(m.tracks, open.view).find((g) => g.key === open.key);
+  const matches = (t) => fold(`${t.title} ${t.artist} ${t.album} ${t.folder}`).includes(q);
+  // The audiobooks have a tab of their own, away from the music.
+  const music = m.tracks.filter((t) => !isBook(t));
+  const books = m.tracks.filter(isBook);
+  const chips = html`
+    <input class="music-search" type="search" placeholder=${str('music_search_hint')} value=${query} onInput=${(e) => setQuery(e.target.value)} />
+    <div class="chips">${VIEWS.map(([key, label]) => html`
+      <button key=${key} class=${`chip ${view === key ? 'selected' : ''}`} onClick=${() => { setView(key); setOpen(null); }}>${str(label)}</button>`)}
+    </div>`;
+  if (open?.view === 'books' || (!open && view === 'books')) {
+    return html`
+      <div class="music-page">
+        ${!open && chips}
+        <${Books} books=${books} shown=${q ? books.filter(matches) : books} open=${open?.key} onOpen=${(key) => setOpen({ view: 'books', key })} onBack=${() => setOpen(null)} />
+      </div>`;
+  }
+  const tracks = q ? music.filter(matches) : music;
+  const group = open && groups(music, open.view).find((g) => g.key === open.key);
   const browsing = !group && view === 'folders' && !q;
-  const here = browsing && folderContents(m.tracks, path);
+  const here = browsing && folderContents(music, path);
   const list = group ? group.tracks : browsing ? here.inside : view === 'recent' ? recent(tracks) : tracks;
   const openFolder = (key) => { setPath(key); setQuery(''); };
   return html`
@@ -274,10 +332,7 @@ export function MusicPage() {
           <${IconButton} icon="arrow_back" label=${str('music_back')} onClick=${() => setOpen(null)} />
           <div class="grow"><div class="title-medium">${group.title}</div><div class="body-small faint">${group.sub}</div></div>
         </div>` : html`
-        <input class="music-search" type="search" placeholder=${str('music_search_hint')} value=${query} onInput=${(e) => setQuery(e.target.value)} />
-        <div class="chips">${VIEWS.map(([key, label]) => html`
-          <button key=${key} class=${`chip ${view === key ? 'selected' : ''}`} onClick=${() => setView(key)}>${str(label)}</button>`)}
-        </div>
+        ${chips}
         ${browsing && path && html`
           <div class="music-head">
             <${IconButton} icon="arrow_back" label=${str('music_back')} onClick=${() => setPath(parentOf(path))} />
@@ -303,6 +358,46 @@ export function MusicPage() {
           </button>`)}
       ${!list.length && html`<div class="body-medium faint" style="padding:24px;text-align:center">${str('music_no_results')}</div>`}
     </div>`;
+}
+
+/** Where the book was left, or how many chapters it has when it was not started yet. */
+function bookDetail(key, chapters) {
+  const saved = places()[key];
+  const index = saved ? chapters.findIndex((t) => t.path === saved.path) : -1;
+  return index >= 0 ? str('audiobook_at', index + 1, time(saved.time)) : plural('audiobook_chapters', chapters.length);
+}
+
+/** The audiobooks, or the chapters of the one [open] with a button that goes on from where it was left. */
+function Books({ books, shown, open, onOpen, onBack }) {
+  // Drawn again as the place in the book moves.
+  useModel();
+  if (open) {
+    const chapters = bookChapters(books, open);
+    return html`
+      <div class="music-head">
+        <${IconButton} icon="arrow_back" label=${str('music_back')} onClick=${onBack} />
+        <div class="grow"><div class="title-medium">${chapters[0] ? bookTitle(chapters[0]) : ''}</div><div class="body-small faint">${bookDetail(open, chapters)}</div></div>
+      </div>
+      ${chapters.length > 0 && html`
+        <div class="music-actions">
+          <button class="filled-btn" onClick=${() => playBook(open, chapters)}><${Icon} name="play_arrow" />${str(places()[open] ? 'audiobook_resume' : 'audiobook_listen')}</button>
+        </div>`}
+      ${chapters.map((t, i) => html`<${TrackRow} key=${t.path} track=${t} playing=${current()?.path === t.path} onPlay=${() => playBook(open, chapters, i)} />`)}`;
+  }
+  const by = new Map();
+  for (const t of shown) {
+    const key = bookKey(t);
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push(t);
+  }
+  const list = [...by.keys()].map((key) => ({ key, chapters: bookChapters(books, key) }))
+    .sort((a, b) => collator.compare(bookTitle(a.chapters[0]), bookTitle(b.chapters[0])));
+  if (!list.length) return html`<div class="body-medium faint" style="padding:24px;text-align:center">${str(books.length ? 'music_no_results' : 'music_books_empty')}</div>`;
+  return list.map(({ key, chapters }) => html`
+    <button key=${key} class="list-item" onClick=${() => onOpen(key)}>
+      <${Cover} track=${chapters[0]} />
+      <span class="texts"><span class="body-large">${bookTitle(chapters[0])}</span><span class="supporting">${bookDetail(key, chapters)}</span></span>
+    </button>`);
 }
 
 function Cover({ track, big }) {

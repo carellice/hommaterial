@@ -1143,6 +1143,15 @@
     <string name="music_albums">Album</string>
     <string name="music_artists">Artisti</string>
     <string name="music_folders">Cartelle</string>
+    <string name="music_books">Audiolibri</string>
+    <string name="music_books_empty">Ancora nessun audiolibro. Mettili in una cartella chiamata Audiolibri dentro la musica, una cartella per ogni libro.</string>
+    <string name="audiobook_listen">Ascolta</string>
+    <string name="audiobook_resume">Riprendi</string>
+    <string name="audiobook_at">Capitolo %1$d · %2$s</string>
+    <plurals name="audiobook_chapters">
+        <item quantity="one">%d capitolo</item>
+        <item quantity="other">%d capitoli</item>
+    </plurals>
     <string name="music_reading">Sto leggendo la musica…</string>
     <string name="music_empty">Nessun brano nella cartella scelta</string>
     <string name="music_play">Riproduci</string>

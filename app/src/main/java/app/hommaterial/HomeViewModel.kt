@@ -13,6 +13,7 @@ import app.hommaterial.voice.parseClock
 import app.hommaterial.voice.ClockCommand
 import app.hommaterial.voice.MusicCommand
 import app.hommaterial.voice.parseMusic
+import app.hommaterial.music.Audiobooks
 import app.hommaterial.music.MusicLibrary
 import app.hommaterial.music.MusicPlayer
 import android.content.ActivityNotFoundException
@@ -778,7 +779,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private fun playMusic(heard: List<String>): Boolean {
         val context = getApplication<Application>()
         if (!MusicLibrary.enabled()) return false
-        val command = parseMusic(heard, MusicLibrary.load(context), MusicPlayer.now.value.queued) ?: return false
+        val command = parseMusic(heard, MusicLibrary.load(context).filterNot(Audiobooks::isBook), MusicPlayer.now.value.queued) ?: return false
         val said = when (command) {
             is MusicCommand.Play -> {
                 MusicPlayer.play(context, command.tracks, shuffle = command.shuffle)

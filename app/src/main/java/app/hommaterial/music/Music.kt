@@ -279,6 +279,41 @@ object MusicLibrary {
     }
 }
 
+/**
+ * The audiobooks: the songs under a folder named Audiolibri or Audiobooks at the top of the music.
+ * Each folder in it is a book, its files the chapters; a file lying there alone is a book by itself.
+ * Where each book was left is kept, to go on from there.
+ */
+object Audiobooks {
+    private val FOLDERS = setOf("audiolibri", "audiobooks")
+    private const val PREFS = "audiobooks"
+
+    fun isBook(track: Track): Boolean = track.folder.substringBefore('/').lowercase() in FOLDERS
+
+    /** The book [track] is a chapter of. */
+    fun key(track: Track): String = track.folder.split('/').let { if (it.size >= 2) "${it[0]}/${it[1]}" else track.uri }
+
+    fun title(track: Track): String = track.folder.split('/').getOrNull(1) ?: track.title
+
+    /** The chapters of [book], in their order. */
+    fun chapters(tracks: List<Track>, book: String): List<Track> =
+        tracks.filter { isBook(it) && key(it) == book }
+            .sortedWith(compareBy({ it.folder.lowercase() }, { it.disc }, { it.number }, { it.title.lowercase() }))
+
+    /** The chapter where [book] was left, by its address, and how far into it, in milliseconds. */
+    fun saved(context: Context, book: String): Pair<String, Long>? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(book, null)?.let {
+            it.substringBeforeLast('\t') to (it.substringAfterLast('\t').toLongOrNull() ?: 0)
+        }
+
+    fun save(context: Context, book: String, uri: String, ms: Long) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(book, "$uri\t$ms").apply()
+
+    /** A book listened to the end starts again from the beginning. */
+    fun forget(context: Context, book: String) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(book).apply()
+}
+
 /** What plays now, for the bar of the music page. */
 data class NowPlaying(
     /** The address of the track that plays, to mark it in the lists. */
@@ -310,6 +345,7 @@ object MusicPlayer {
     private val waiting = mutableListOf<(MediaController) -> Unit>()
 
     private fun update(player: Player) {
+        keepPlace(player)
         val meta = player.mediaMetadata
         _now.value = NowPlaying(
             uri = player.currentMediaItem?.mediaId,
@@ -373,11 +409,60 @@ object MusicPlayer {
     /** Keeps the bar of the page up to date with music left playing by an earlier visit. */
     fun attach(context: Context) = withController(context) {}
 
+    /** The audiobook that plays, whose place is kept; null for music. */
+    private var book: String? = null
+    private var app: Context? = null
+    private val placeHandler = Handler(Looper.getMainLooper())
+    private val placeTick = object : Runnable {
+        override fun run() {
+            controller?.let(::keepPlace)
+            if (book != null) placeHandler.postDelayed(this, PLACE_EVERY)
+        }
+    }
+    private const val PLACE_EVERY = 10_000L
+
+    /** Writes down where the audiobook that plays is, or forgets it once listened to the end. */
+    private fun keepPlace(player: Player) {
+        val book = book ?: return
+        val context = app ?: return
+        val uri = player.currentMediaItem?.mediaId ?: return
+        if (player.playbackState == Player.STATE_ENDED) Audiobooks.forget(context, book)
+        else Audiobooks.save(context, book, uri, player.currentPosition)
+    }
+
+    private fun startBook(context: Context, key: String?) {
+        controller?.let(::keepPlace)
+        book = key
+        app = context.applicationContext
+        placeHandler.removeCallbacks(placeTick)
+        if (key != null) placeHandler.postDelayed(placeTick, PLACE_EVERY)
+    }
+
+    /**
+     * Plays the audiobook [key] of [chapters]: from the chapter at [start] when given, else from where
+     * it was left.
+     */
+    fun playBook(context: Context, key: String, chapters: List<Track>, start: Int? = null) {
+        if (chapters.isEmpty()) return
+        val saved = if (start == null) Audiobooks.saved(context, key) else null
+        val index = saved?.let { (uri, _) -> chapters.indexOfFirst { it.uri == uri } }?.takeIf { it >= 0 }
+        val items = chapters.map(::item)
+        withController(context) { c ->
+            startBook(context, key)
+            c.shuffleModeEnabled = false
+            c.repeatMode = Player.REPEAT_MODE_OFF
+            c.setMediaItems(items, index ?: start ?: 0, if (index != null) saved?.second ?: 0 else 0)
+            c.prepare()
+            c.play()
+        }
+    }
+
     /** Plays [tracks] from the one at [start]; mixed, from a random one, when [shuffle]. */
     fun play(context: Context, tracks: List<Track>, start: Int = 0, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
         val items = tracks.map(::item)
         withController(context) { c ->
+            startBook(context, null)
             c.shuffleModeEnabled = shuffle
             c.setMediaItems(items, if (shuffle && start == 0) tracks.indices.random() else start, 0)
             c.prepare()
@@ -400,6 +485,7 @@ object MusicPlayer {
      */
     fun enqueue(context: Context, track: Track, next: Boolean) = withController(context) { c ->
         if (c.mediaItemCount == 0) {
+            startBook(context, null)
             c.setMediaItems(listOf(item(track)))
             c.prepare()
             c.play()
@@ -425,6 +511,7 @@ object MusicPlayer {
 
     /** Stops and empties the queue: nothing is left to show. */
     fun stop(context: Context) = withController(context) {
+        startBook(context, null)
         setSleep(context, null)
         it.stop()
         it.clearMediaItems()

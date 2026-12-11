@@ -110,6 +110,10 @@ Sui server installati prima della musica, l'aggiornamento notturno collega da so
 `hommaterial-aggiorna` si aggiorna dopo ogni passaggio, quindi serve fino alla seconda notte.
 L'app Android la ascolta in streaming e la scarica per quando non c'è rete.
 
+Gli **audiolibri** vanno in una cartella `Audiolibri` dentro quella dell'account, una
+sottocartella per ogni libro: hanno la loro scheda e riprendono da dove li hai lasciati.
+Sull'app Android si scaricano come la musica.
+
 ## Claude
 
 Facoltativo: collega Hommaterial a [Claude](https://claude.ai) e comanda la casa scrivendogli,

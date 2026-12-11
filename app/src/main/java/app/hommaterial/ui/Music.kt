@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import android.widget.Toast
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Close
@@ -148,6 +149,7 @@ import androidx.media3.common.Player
 import app.hommaterial.R
 import app.hommaterial.quick.clock
 import app.hommaterial.data.SettingsSearch
+import app.hommaterial.music.Audiobooks
 import app.hommaterial.music.MusicLibrary
 import app.hommaterial.music.MusicDownloads
 import app.hommaterial.music.MusicUploads
@@ -174,6 +176,7 @@ private var scannedThisRun = false
 
 private const val ALBUM = "album:"
 private const val ARTIST = "artist:"
+private const val BOOK = "book:"
 
 private fun artistName(track: Track) = track.artist.ifEmpty { str(R.string.music_unknown_artist) }
 
@@ -208,7 +211,10 @@ fun MusicPage() {
     val server by MusicLibrary.server.collectAsState()
     val offline by MusicLibrary.offline.collectAsState()
     val downloaded by MusicDownloads.downloaded.collectAsState()
-    val all = tracks.orEmpty().let { list -> if (server && offline) list.filter { it.uri in downloaded } else list }
+    val everything = tracks.orEmpty().let { list -> if (server && offline) list.filter { it.uri in downloaded } else list }
+    // The audiobooks have a tab of their own, away from the music.
+    val all = everything.filterNot(Audiobooks::isBook)
+    val books = everything.filter(Audiobooks::isBook)
     val play = { list: List<Track>, start: Int, shuffle: Boolean -> MusicPlayer.play(context, list, start, shuffle) }
     val bottom = PaddingValues(bottom = BOTTOM_BAR_SPACE)
 
@@ -224,7 +230,7 @@ fun MusicPage() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
                 }
             }
-            if (all.isEmpty()) {
+            if (everything.isEmpty()) {
                 Column(
                     Modifier.fillMaxSize().padding(32.dp),
                     verticalArrangement = Arrangement.Center,
@@ -251,7 +257,7 @@ fun MusicPage() {
                     return@AnimatedContent
                 }
                 Column {
-                    val views = listOf(R.string.music_songs, R.string.music_recent, R.string.music_albums, R.string.music_artists, R.string.music_folders)
+                    val views = listOf(R.string.music_songs, R.string.music_recent, R.string.music_albums, R.string.music_artists, R.string.music_folders, R.string.music_books)
                     AppTabRow(views.map { str(it) }, view, onSelect = { view = it; opened = null })
                     AnimatedContent(
                         Triple(view, opened, path),
@@ -269,6 +275,14 @@ fun MusicPage() {
                         },
                         label = "music view",
                     ) { (shownView, shownOpened, shownPath) ->
+                        if (shownOpened?.startsWith(BOOK) == true) {
+                            val key = shownOpened.removePrefix(BOOK)
+                            val chapters = Audiobooks.chapters(books, key)
+                            Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }) { _, start, _ ->
+                                MusicPlayer.playBook(context, key, chapters, start)
+                            }
+                            return@AnimatedContent
+                        }
                         if (shownOpened != null) {
                             val list = if (shownOpened.startsWith(ALBUM)) {
                                 all.filter { it.albumKey == shownOpened.removePrefix(ALBUM) }
@@ -305,7 +319,25 @@ fun MusicPage() {
                                 name = { artistName(it.first()) },
                                 detail = { plural(R.plurals.music_tracks, it.size) },
                             ) { opened = ARTIST + it }
-                            else -> Folders(all, shownPath, now, bottom, onOpen = { path = it }, play)
+                            4 -> Folders(all, shownPath, now, bottom, onOpen = { path = it }, play)
+                            else -> if (books.isEmpty()) {
+                                Text(
+                                    str(R.string.music_books_empty),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                                )
+                            } else {
+                                Groups(
+                                    books.groupBy(Audiobooks::key).entries.sortedBy { Audiobooks.title(it.value.first()).lowercase() },
+                                    Icons.AutoMirrored.Outlined.MenuBook,
+                                    bottom,
+                                    cover = corners(10.dp),
+                                    name = { Audiobooks.title(it.first()) },
+                                    detail = { bookDetail(context, Audiobooks.key(it.first()), Audiobooks.chapters(it, Audiobooks.key(it.first()))) },
+                                ) { opened = BOOK + it }
+                            }
                         }
                     }
                 }
@@ -366,6 +398,41 @@ private fun Header(title: String, list: List<Track>, onBack: () -> Unit, play: (
             }
         }
         PlayButtons(list, play)
+    }
+}
+
+/** Where the book was left, or how many chapters it has when it was not started yet. */
+private fun bookDetail(context: Context, key: String, chapters: List<Track>): String {
+    val saved = Audiobooks.saved(context, key)
+    val index = saved?.let { (uri, _) -> chapters.indexOfFirst { it.uri == uri } } ?: -1
+    return if (saved != null && index >= 0) str(R.string.audiobook_at, index + 1, duration(saved.second))
+    else plural(R.plurals.audiobook_chapters, chapters.size)
+}
+
+/** The title of the book, a button that goes on from where it was left, and the download for when there is no network. */
+@Composable
+private fun BookHeader(key: String, chapters: List<Track>, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val now by MusicPlayer.now.collectAsState()
+    // Read again as the chapter that plays changes.
+    val detail = remember(key, chapters, now.uri) { bookDetail(context, key, chapters) }
+    val started = remember(key, now.uri) { Audiobooks.saved(context, key) != null }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 16.dp, top = 4.dp)) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = str(R.string.music_back)) }
+            Column(Modifier.weight(1f)) {
+                Text(chapters.firstOrNull()?.let(Audiobooks::title).orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (chapters.isEmpty()) return@Column
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppTonalButton(onClick = { MusicPlayer.playBook(context, key, chapters) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                Text(str(if (started) R.string.audiobook_resume else R.string.audiobook_listen), Modifier.padding(start = 8.dp))
+            }
+            DownloadButton(chapters)
+        }
     }
 }
 

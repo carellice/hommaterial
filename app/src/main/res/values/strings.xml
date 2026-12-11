@@ -1152,6 +1152,15 @@
     <string name="music_albums">Albums</string>
     <string name="music_artists">Artists</string>
     <string name="music_folders">Folders</string>
+    <string name="music_books">Audiobooks</string>
+    <string name="music_books_empty">No audiobooks yet. Put them in a folder named Audiolibri inside the music, one folder for each book.</string>
+    <string name="audiobook_listen">Listen</string>
+    <string name="audiobook_resume">Resume</string>
+    <string name="audiobook_at">Chapter %1$d · %2$s</string>
+    <plurals name="audiobook_chapters">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
     <string name="music_reading">Reading the music…</string>
     <string name="music_empty">No songs in the chosen folder</string>
     <string name="music_play">Play</string>

@@ -1118,6 +1118,11 @@ export const STRINGS = {
 "music_albums": "Albums",
 "music_artists": "Artists",
 "music_folders": "Folders",
+"music_books": "Audiobooks",
+"music_books_empty": "No audiobooks yet. Put them in a folder named Audiolibri inside the music, one folder for each book.",
+"audiobook_listen": "Listen",
+"audiobook_resume": "Resume",
+"audiobook_at": "Chapter %1$d · %2$s",
 "music_reading": "Reading the music…",
 "music_empty": "No songs in the chosen folder",
 "music_play": "Play",
@@ -1186,6 +1191,10 @@ export const STRINGS = {
 "assistant_learnt": {
 "one": "The assistant learnt %d new thing about the home.",
 "other": "The assistant learnt %d new things about the home."
+},
+"audiobook_chapters": {
+"one": "%d chapter",
+"other": "%d chapters"
 },
 "music_tracks": {
 "one": "%d song",
@@ -2303,6 +2312,11 @@ export const STRINGS = {
 "music_albums": "Album",
 "music_artists": "Artisti",
 "music_folders": "Cartelle",
+"music_books": "Audiolibri",
+"music_books_empty": "Ancora nessun audiolibro. Mettili in una cartella chiamata Audiolibri dentro la musica, una cartella per ogni libro.",
+"audiobook_listen": "Ascolta",
+"audiobook_resume": "Riprendi",
+"audiobook_at": "Capitolo %1$d · %2$s",
 "music_reading": "Sto leggendo la musica…",
 "music_empty": "Nessun brano nella cartella scelta",
 "music_play": "Riproduci",
@@ -2373,6 +2387,10 @@ export const STRINGS = {
 "one": "L'assistente ha imparato %d cosa nuova sulla casa.",
 "many": "L'assistente ha imparato %d cose nuove sulla casa.",
 "other": "L'assistente ha imparato %d cose nuove sulla casa."
+},
+"audiobook_chapters": {
+"one": "%d capitolo",
+"other": "%d capitoli"
 },
 "music_tracks": {
 "one": "%d brano",

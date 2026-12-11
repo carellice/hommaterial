@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
@@ -198,6 +199,12 @@ internal fun AppTabRow(titles: List<String>, selected: Int, onSelect: (Int) -> U
                         )
                     }
                 }
+            }
+        }
+        // More tabs than fit across a phone scroll sideways.
+        titles.size > 5 -> PrimaryScrollableTabRow(selectedTabIndex = selected, modifier = modifier, edgePadding = 0.dp) {
+            titles.forEachIndexed { i, title ->
+                Tab(selected = i == selected, onClick = { onSelect(i) }, text = { Text(title, maxLines = 1) })
             }
         }
         else -> PrimaryTabRow(selectedTabIndex = selected, modifier = modifier) {
