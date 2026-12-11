@@ -1110,6 +1110,7 @@
     <string name="weather_storm">Thunderstorm</string>
     <string name="settings_keys_weather">weather, forecast, temperature, rain, sun, town, city, place</string>
     <string name="s_music">Music</string>
+    <string name="s_music_settings">Music and audiobooks</string>
     <string name="music_settings_text">The music player of the app plays the songs of a folder of the phone, with its subfolders. It also plays by voice: “play all the music shuffled”, “play the music of…”.</string>
     <string name="settings_keys_music">music, songs, player, albums, artists, folder, mp3, play</string>
     <string name="music_folder">Music folder</string>
