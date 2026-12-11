@@ -40,20 +40,20 @@ object MusicUploads {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
 
-    /** Sends the songs at [uris], each by its name, to the top of the folder of the account. */
-    fun uploadFiles(context: Context, uris: List<Uri>) {
+    /** Sends the songs at [uris], each by its name, to the top of the folder of the account, or into its folder [under]. */
+    fun uploadFiles(context: Context, uris: List<Uri>, under: String = "") {
         val app = context.applicationContext
-        scope.launch { upload(app, uris.map { it to name(app, it) }) }
+        scope.launch { upload(app, uris.map { it to under + name(app, it) }) }
     }
 
-    /** Sends the songs of the folder [tree], with its subfolders, into a folder of the same name. */
-    fun uploadFolder(context: Context, tree: Uri) {
+    /** Sends the songs of the folder [tree], with its subfolders, into a folder of the same name, inside [under]. */
+    fun uploadFolder(context: Context, tree: Uri, under: String = "") {
         val app = context.applicationContext
         scope.launch {
             val root = DocumentsContract.getTreeDocumentId(tree)
             val files = runCatching {
                 val out = mutableListOf<Pair<Uri, String>>()
-                walk(app, tree, root, name(app, DocumentsContract.buildDocumentUriUsingTree(tree, root)), out)
+                walk(app, tree, root, under + name(app, DocumentsContract.buildDocumentUriUsingTree(tree, root)), out)
                 out
             }.getOrDefault(emptyList())
             upload(app, files)

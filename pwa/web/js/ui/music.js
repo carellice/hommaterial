@@ -8,7 +8,7 @@ import { str, plural } from '/shared/i18n.js';
 
 // ——— The library and the player, kept while the app is open ———
 
-const model = { tracks: null, loading: false, failed: false, queue: [], index: -1, playing: false, position: 0, duration: 0, shuffle: false, repeat: false, upload: null, book: null };
+const model = { tracks: null, loading: false, failed: false, queue: [], index: -1, playing: false, position: 0, duration: 0, shuffle: false, repeat: false, upload: null, book: null, booksFolder: null };
 const listeners = new Set();
 const set = (change) => {
   Object.assign(model, change);
@@ -29,8 +29,8 @@ export async function reloadMusic() {
   if (model.loading) return;
   set({ loading: true });
   try {
-    const { tracks } = await get('/api/music');
-    set({ tracks: sortTracks(tracks), failed: false });
+    const { tracks, audiobooks } = await get('/api/music');
+    set({ tracks: sortTracks(tracks), booksFolder: audiobooks ?? null, failed: false });
   } catch (e) {
     set({ failed: true });
     store.say(e.message);
@@ -86,6 +86,7 @@ export function play(tracks, start = 0, shuffle = false) {
 // ——— Audiobooks (music/Music.kt): the songs under a folder named Audiolibri or Audiobooks at the top
 // of the music. Each folder in it is a book, its files the chapters; a file there alone is a book by itself.
 
+const BOOKS_FOLDER = 'Audiolibri/';
 export const isBook = (t) => /^(audiolibri|audiobooks)$/i.test(t.folder.split('/')[0]);
 const bookKey = (t) => { const parts = t.folder.split('/'); return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : t.path; };
 const bookTitle = (t) => t.folder.split('/')[1] ?? t.title;
@@ -183,8 +184,8 @@ if ('mediaSession' in navigator) {
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav)$/i;
 
-/** Sends the audio files among [files] to the folder of the account, keeping the folders they come in. */
-export async function upload(files) {
+/** Sends the audio files among [files] to the folder of the account, or its folder [under], keeping the folders they come in. */
+export async function upload(files, under = '') {
   const songs = [...files].filter((f) => AUDIO.test(f.name));
   if (!songs.length) {
     store.say(str('music_upload_none'));
@@ -194,7 +195,7 @@ export async function upload(files) {
   const failed = [];
   for (const file of songs) {
     set({ upload: { done, total: songs.length } });
-    const path = file.webkitRelativePath || file.name;
+    const path = under + (file.webkitRelativePath || file.name);
     try {
       const response = await fetch('/api/music/file?path=' + encodeURIComponent(path), { method: 'PUT', body: file, credentials: 'same-origin' });
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || String(response.status));
@@ -208,13 +209,13 @@ export async function upload(files) {
   await reloadMusic();
 }
 
-function pick(folder) {
+function pick(folder, under = '') {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
   input.accept = 'audio/*,.flac,.opus,.m4a';
   if (folder) input.webkitdirectory = true;
-  input.onchange = () => input.files?.length && upload(input.files);
+  input.onchange = () => input.files?.length && upload(input.files, under);
   input.click();
 }
 
@@ -231,6 +232,10 @@ export function UploadButton() {
         <div class="body-medium faint" style="margin-bottom:12px">${str('music_upload_text')}</div>
         <button class="list-item" onClick=${() => { setAsking(false); pick(false); }}><${Icon} name="audio_file" cls="lead" /><span class="texts">${str('music_upload_files')}</span></button>
         <button class="list-item" onClick=${() => { setAsking(false); pick(true); }}><${Icon} name="folder" cls="lead" /><span class="texts">${str('music_upload_folder')}</span></button>
+        <div class="title-small" style="margin:16px 0 4px">${str('audiobooks_upload')}</div>
+        <div class="body-medium faint" style="margin-bottom:12px">${str('audiobooks_upload_text')}</div>
+        <button class="list-item" onClick=${() => { setAsking(false); pick(false, BOOKS_FOLDER); }}><${Icon} name="audio_file" cls="lead" /><span class="texts">${str('audiobooks_upload_files')}</span></button>
+        <button class="list-item" onClick=${() => { setAsking(false); pick(true, BOOKS_FOLDER); }}><${Icon} name="menu_book" cls="lead" /><span class="texts">${str('audiobooks_upload_folder')}</span></button>
       <//>`}`;
 }
 
@@ -370,7 +375,7 @@ function bookDetail(key, chapters) {
 /** The audiobooks, or the chapters of the one [open] with a button that goes on from where it was left. */
 function Books({ books, shown, open, onOpen, onBack }) {
   // Drawn again as the place in the book moves.
-  useModel();
+  const m = useModel();
   if (open) {
     const chapters = bookChapters(books, open);
     return html`
@@ -392,12 +397,20 @@ function Books({ books, shown, open, onOpen, onBack }) {
   }
   const list = [...by.keys()].map((key) => ({ key, chapters: bookChapters(books, key) }))
     .sort((a, b) => collator.compare(bookTitle(a.chapters[0]), bookTitle(b.chapters[0])));
-  if (!list.length) return html`<div class="body-medium faint" style="padding:24px;text-align:center">${str(books.length ? 'music_no_results' : 'music_books_empty')}</div>`;
-  return list.map(({ key, chapters }) => html`
+  const count = new Set(books.map(bookKey)).size;
+  // Where the books go, and whether that folder is there: the upload button of the top bar creates it.
+  const status = html`
+    <div class="body-medium faint" style="padding:8px 16px">
+      ${str('audiobooks_help_server')}<br />
+      <b>${count ? plural('audiobooks_found', count) : m.booksFolder ? str('audiobooks_found_empty') : str('audiobooks_missing_server')}</b>
+      <button class="text-btn" onClick=${reloadMusic} disabled=${m.loading}>${str('audiobooks_check')}</button>
+    </div>`;
+  if (!list.length) return html`${status}${books.length > 0 && html`<div class="body-medium faint" style="padding:24px;text-align:center">${str('music_no_results')}</div>`}`;
+  return html`${status}${list.map(({ key, chapters }) => html`
     <button key=${key} class="list-item" onClick=${() => onOpen(key)}>
       <${Cover} track=${chapters[0]} />
       <span class="texts"><span class="body-large">${bookTitle(chapters[0])}</span><span class="supporting">${bookDetail(key, chapters)}</span></span>
-    </button>`);
+    </button>`)}`;
 }
 
 function Cover({ track, big }) {

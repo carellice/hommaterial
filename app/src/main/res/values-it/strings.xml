@@ -1145,6 +1145,22 @@
     <string name="music_folders">Cartelle</string>
     <string name="music_books">Audiolibri</string>
     <string name="music_books_empty">Ancora nessun audiolibro. Mettili in una cartella chiamata Audiolibri dentro la musica, una cartella per ogni libro.</string>
+    <string name="audiobooks_help_server">Ogni libro va in una sua cartella dentro la cartella Audiolibri della tua musica sul server di casa: i file sono i capitoli, nell\'ordine dei numeri di traccia o dei nomi. Caricali da qui: la cartella si crea da sola. Poi dalla pagina del libro puoi scaricarlo per ascoltarlo senza rete.</string>
+    <string name="audiobooks_help_phone">Crea una cartella chiamata Audiolibri dentro la cartella della musica scelta qui sopra e metti ogni libro in una sua cartella lì dentro: i file sono i capitoli, nell\'ordine dei numeri di traccia o dei nomi.</string>
+    <string name="audiobooks_check">Controlla la cartella Audiolibri</string>
+    <string name="audiobooks_check_tap">Tocca per controllare che ci sia</string>
+    <plurals name="audiobooks_found">
+        <item quantity="one">Cartella Audiolibri trovata: %d audiolibro</item>
+        <item quantity="other">Cartella Audiolibri trovata: %d audiolibri</item>
+    </plurals>
+    <string name="audiobooks_found_empty">Cartella Audiolibri trovata, ma ancora vuota</string>
+    <string name="audiobooks_missing_server">Cartella Audiolibri non ancora presente: si crea col primo audiolibro caricato</string>
+    <string name="audiobooks_missing_phone">Nessuna cartella Audiolibri nella cartella della musica: creala con l\'app dei file</string>
+    <string name="audiobooks_upload">Carica audiolibri</string>
+    <string name="audiobooks_upload_text">Vanno nella cartella Audiolibri sul server di casa. Una cartella intera diventa un libro, con i suoi file come capitoli; i file scelti uno per uno diventano un libro ciascuno.</string>
+    <string name="audiobooks_upload_files">Scegli dei file</string>
+    <string name="audiobooks_upload_folder">Scegli una cartella intera (un libro)</string>
+    <string name="audiobooks_download_all">Scarica tutti gli audiolibri</string>
     <string name="audiobook_listen">Ascolta</string>
     <string name="audiobook_resume">Riprendi</string>
     <string name="audiobook_at">Capitolo %1$d · %2$s</string>

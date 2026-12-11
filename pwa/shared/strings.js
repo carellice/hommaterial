@@ -1120,6 +1120,18 @@ export const STRINGS = {
 "music_folders": "Folders",
 "music_books": "Audiobooks",
 "music_books_empty": "No audiobooks yet. Put them in a folder named Audiolibri inside the music, one folder for each book.",
+"audiobooks_help_server": "Each book goes in a folder of its own inside the Audiolibri folder of your music on the home server: its files are the chapters, in the order of their track numbers or names. Upload them from here: the folder is created by itself. A book can then be downloaded from its page, to listen without a network.",
+"audiobooks_help_phone": "Create a folder named Audiolibri inside the music folder chosen above, and put each book in a folder of its own inside it: its files are the chapters, in the order of their track numbers or names.",
+"audiobooks_check": "Check the Audiolibri folder",
+"audiobooks_check_tap": "Tap to check that it is there",
+"audiobooks_found_empty": "Audiolibri folder found, but still empty",
+"audiobooks_missing_server": "No Audiolibri folder yet: it is created with the first audiobook uploaded",
+"audiobooks_missing_phone": "No Audiolibri folder in the music folder: create it with the files app",
+"audiobooks_upload": "Upload audiobooks",
+"audiobooks_upload_text": "They go in the Audiolibri folder on the home server. A whole folder becomes one book, with its files as chapters; files chosen one by one become a book each.",
+"audiobooks_upload_files": "Choose files",
+"audiobooks_upload_folder": "Choose a whole folder (one book)",
+"audiobooks_download_all": "Download all the audiobooks",
 "audiobook_listen": "Listen",
 "audiobook_resume": "Resume",
 "audiobook_at": "Chapter %1$d · %2$s",
@@ -1191,6 +1203,10 @@ export const STRINGS = {
 "assistant_learnt": {
 "one": "The assistant learnt %d new thing about the home.",
 "other": "The assistant learnt %d new things about the home."
+},
+"audiobooks_found": {
+"one": "Audiolibri folder found: %d audiobook",
+"other": "Audiolibri folder found: %d audiobooks"
 },
 "audiobook_chapters": {
 "one": "%d chapter",
@@ -2314,6 +2330,18 @@ export const STRINGS = {
 "music_folders": "Cartelle",
 "music_books": "Audiolibri",
 "music_books_empty": "Ancora nessun audiolibro. Mettili in una cartella chiamata Audiolibri dentro la musica, una cartella per ogni libro.",
+"audiobooks_help_server": "Ogni libro va in una sua cartella dentro la cartella Audiolibri della tua musica sul server di casa: i file sono i capitoli, nell'ordine dei numeri di traccia o dei nomi. Caricali da qui: la cartella si crea da sola. Poi dalla pagina del libro puoi scaricarlo per ascoltarlo senza rete.",
+"audiobooks_help_phone": "Crea una cartella chiamata Audiolibri dentro la cartella della musica scelta qui sopra e metti ogni libro in una sua cartella lì dentro: i file sono i capitoli, nell'ordine dei numeri di traccia o dei nomi.",
+"audiobooks_check": "Controlla la cartella Audiolibri",
+"audiobooks_check_tap": "Tocca per controllare che ci sia",
+"audiobooks_found_empty": "Cartella Audiolibri trovata, ma ancora vuota",
+"audiobooks_missing_server": "Cartella Audiolibri non ancora presente: si crea col primo audiolibro caricato",
+"audiobooks_missing_phone": "Nessuna cartella Audiolibri nella cartella della musica: creala con l'app dei file",
+"audiobooks_upload": "Carica audiolibri",
+"audiobooks_upload_text": "Vanno nella cartella Audiolibri sul server di casa. Una cartella intera diventa un libro, con i suoi file come capitoli; i file scelti uno per uno diventano un libro ciascuno.",
+"audiobooks_upload_files": "Scegli dei file",
+"audiobooks_upload_folder": "Scegli una cartella intera (un libro)",
+"audiobooks_download_all": "Scarica tutti gli audiolibri",
 "audiobook_listen": "Ascolta",
 "audiobook_resume": "Riprendi",
 "audiobook_at": "Capitolo %1$d · %2$s",
@@ -2387,6 +2415,10 @@ export const STRINGS = {
 "one": "L'assistente ha imparato %d cosa nuova sulla casa.",
 "many": "L'assistente ha imparato %d cose nuove sulla casa.",
 "other": "L'assistente ha imparato %d cose nuove sulla casa."
+},
+"audiobooks_found": {
+"one": "Cartella Audiolibri trovata: %d audiolibro",
+"other": "Cartella Audiolibri trovata: %d audiolibri"
 },
 "audiobook_chapters": {
 "one": "%d capitolo",

@@ -960,7 +960,7 @@ route('POST', '/api/backup/import', async (req, res) => {
 // --- music: the songs of the folder of the account on the server -----------------------------
 
 route('GET', '/api/music', async (_req, res, _p, _u, user) =>
-  json(res, 200, { tracks: await music.library(user.username), folder: music.accountDir(user.username) }))
+  json(res, 200, { tracks: await music.library(user.username), folder: music.accountDir(user.username), audiobooks: music.hasAudiobooks(user.username) }))
 
 route('GET', '/api/music/file', (req, res, _p, url, user) => music.stream(req, res, user.username, url.searchParams.get('path') ?? ''))
 

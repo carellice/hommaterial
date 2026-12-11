@@ -68,6 +68,15 @@ export function library(username: string): Promise<Track[]> {
   return scan
 }
 
+/** Whether the folder of [username] holds one for the audiobooks, named Audiolibri or Audiobooks. */
+export function hasAudiobooks(username: string): boolean {
+  try {
+    return readdirSync(accountDir(username), { withFileTypes: true }).some((e) => e.isDirectory() && /^(audiolibri|audiobooks)$/i.test(e.name))
+  } catch {
+    return false
+  }
+}
+
 async function scanLibrary(username: string): Promise<Track[]> {
   const dir = accountDir(username)
   let known: Record<string, Track> = {}

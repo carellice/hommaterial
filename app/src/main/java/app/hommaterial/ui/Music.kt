@@ -1186,40 +1186,7 @@ internal fun MusicSettings() {
             text = if (scanning) str(R.string.music_reading) else str(R.string.music_source_server_text) + "\n" + plural(R.plurals.music_tracks, tracks.orEmpty().size),
             onClick = if (scanning) null else ({ MusicLibrary.refresh(context) }),
         )
-        val uploading by MusicUploads.progress.collectAsState()
-        val pickSongs = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            if (uris.isNotEmpty()) MusicUploads.uploadFiles(context, uris)
-        }
-        val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) MusicUploads.uploadFolder(context, uri)
-        }
-        var asking by rememberSaveable { mutableStateOf(false) }
-        Setting(
-            title = str(R.string.music_upload),
-            text = uploading?.let { (done, total) -> str(R.string.music_uploading, done, total) } ?: str(R.string.music_upload_text),
-            onClick = if (uploading != null) null else ({ asking = true }),
-        )
-        if (asking) {
-            AlertDialog(
-                onDismissRequest = { asking = false },
-                title = { Text(str(R.string.music_upload)) },
-                text = {
-                    Column {
-                        Text(str(R.string.music_upload_text), modifier = Modifier.padding(bottom = 8.dp))
-                        Setting(title = str(R.string.music_upload_files), onClick = {
-                            asking = false
-                            pickSongs.launch(arrayOf("audio/*"))
-                        })
-                        Setting(title = str(R.string.music_upload_folder), onClick = {
-                            asking = false
-                            pickFolder.launch(null)
-                        })
-                    }
-                },
-                confirmButton = {},
-                dismissButton = { TextButton(onClick = { asking = false }) { Text(str(R.string.cancel)) } },
-            )
-        }
+        UploadSetting(R.string.music_upload, R.string.music_upload_text, R.string.music_upload_files, R.string.music_upload_folder)
         val waiting by MusicDownloads.waiting.collectAsState()
         val progress by MusicDownloads.progress.collectAsState()
         if (waiting > 0) {
@@ -1239,6 +1206,7 @@ internal fun MusicSettings() {
                 onClick = { MusicDownloads.deleteAll(context) },
             )
         }
+        AudiobookSettings(server = true)
         return
     }
     // "primary:Music/Rock" is shown as "Music/Rock".
@@ -1259,6 +1227,94 @@ internal fun MusicSettings() {
             onClick = if (scanning) null else ({ MusicLibrary.refresh(context) }),
         )
         Setting(title = str(R.string.music_folder_remove), onClick = { MusicLibrary.choose(context, null) })
+        AudiobookSettings(server = false)
+    }
+}
+
+/**
+ * A setting that sends songs of the phone to the home server, chosen one by one or as a whole folder,
+ * into the folder [under] of the account ("" for its top).
+ */
+@Composable
+private fun UploadSetting(title: Int, text: Int, files: Int, folder: Int, under: String = "") {
+    val context = LocalContext.current
+    val uploading by MusicUploads.progress.collectAsState()
+    val pickSongs = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) MusicUploads.uploadFiles(context, uris, under)
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) MusicUploads.uploadFolder(context, uri, under)
+    }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    Setting(
+        title = str(title),
+        text = uploading?.let { (done, total) -> str(R.string.music_uploading, done, total) } ?: str(text),
+        onClick = if (uploading != null) null else ({ asking = true }),
+    )
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(str(title)) },
+            text = {
+                Column {
+                    Text(str(text), modifier = Modifier.padding(bottom = 8.dp))
+                    Setting(title = str(files), onClick = {
+                        asking = false
+                        pickSongs.launch(arrayOf("audio/*"))
+                    })
+                    Setting(title = str(folder), onClick = {
+                        asking = false
+                        pickFolder.launch(null)
+                    })
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(str(R.string.cancel)) } },
+        )
+    }
+}
+
+/**
+ * Where the audiobooks go and whether that folder is there, read again with a tap; from the home
+ * server they are also uploaded and downloaded from here.
+ */
+@Composable
+private fun AudiobookSettings(server: Boolean) {
+    val context = LocalContext.current
+    val tracks by MusicLibrary.tracks.collectAsState()
+    val scanning by MusicLibrary.scanning.collectAsState()
+    val found by MusicLibrary.audiobooksFolder.collectAsState()
+    val books = tracks.orEmpty().filter(Audiobooks::isBook)
+    val count = books.map(Audiobooks::key).distinct().size
+    Text(
+        str(R.string.music_books),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+    )
+    Text(
+        str(if (server) R.string.audiobooks_help_server else R.string.audiobooks_help_phone),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+    Setting(
+        title = str(R.string.audiobooks_check),
+        text = when {
+            scanning -> str(R.string.music_reading)
+            count > 0 -> plural(R.plurals.audiobooks_found, count)
+            found == true -> str(R.string.audiobooks_found_empty)
+            found == false -> str(if (server) R.string.audiobooks_missing_server else R.string.audiobooks_missing_phone)
+            else -> str(R.string.audiobooks_check_tap)
+        },
+        onClick = if (scanning) null else ({ MusicLibrary.refresh(context) }),
+    )
+    if (!server) return
+    UploadSetting(
+        R.string.audiobooks_upload, R.string.audiobooks_upload_text,
+        R.string.audiobooks_upload_files, R.string.audiobooks_upload_folder, under = Audiobooks.FOLDER + "/",
+    )
+    if (books.isNotEmpty() && MusicDownloads.waiting.collectAsState().value == 0) {
+        Setting(title = str(R.string.audiobooks_download_all), onClick = { MusicDownloads.download(context, books) })
     }
 }
 

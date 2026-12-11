@@ -1154,6 +1154,22 @@
     <string name="music_folders">Folders</string>
     <string name="music_books">Audiobooks</string>
     <string name="music_books_empty">No audiobooks yet. Put them in a folder named Audiolibri inside the music, one folder for each book.</string>
+    <string name="audiobooks_help_server">Each book goes in a folder of its own inside the Audiolibri folder of your music on the home server: its files are the chapters, in the order of their track numbers or names. Upload them from here: the folder is created by itself. A book can then be downloaded from its page, to listen without a network.</string>
+    <string name="audiobooks_help_phone">Create a folder named Audiolibri inside the music folder chosen above, and put each book in a folder of its own inside it: its files are the chapters, in the order of their track numbers or names.</string>
+    <string name="audiobooks_check">Check the Audiolibri folder</string>
+    <string name="audiobooks_check_tap">Tap to check that it is there</string>
+    <plurals name="audiobooks_found">
+        <item quantity="one">Audiolibri folder found: %d audiobook</item>
+        <item quantity="other">Audiolibri folder found: %d audiobooks</item>
+    </plurals>
+    <string name="audiobooks_found_empty">Audiolibri folder found, but still empty</string>
+    <string name="audiobooks_missing_server">No Audiolibri folder yet: it is created with the first audiobook uploaded</string>
+    <string name="audiobooks_missing_phone">No Audiolibri folder in the music folder: create it with the files app</string>
+    <string name="audiobooks_upload">Upload audiobooks</string>
+    <string name="audiobooks_upload_text">They go in the Audiolibri folder on the home server. A whole folder becomes one book, with its files as chapters; files chosen one by one become a book each.</string>
+    <string name="audiobooks_upload_files">Choose files</string>
+    <string name="audiobooks_upload_folder">Choose a whole folder (one book)</string>
+    <string name="audiobooks_download_all">Download all the audiobooks</string>
     <string name="audiobook_listen">Listen</string>
     <string name="audiobook_resume">Resume</string>
     <string name="audiobook_at">Chapter %1$d · %2$s</string>

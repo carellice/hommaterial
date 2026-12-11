@@ -86,6 +86,9 @@ object MusicLibrary {
     /** Whether the home server could not be reached last time: then only the downloaded songs are shown. */
     val offline = MutableStateFlow(false)
 
+    /** Whether the folder of the audiobooks was there at the last scan; null when not known (an older server). */
+    val audiobooksFolder = MutableStateFlow<Boolean?>(null)
+
     /** Whether there is music to show at all: a folder of the phone, or the home server. */
     fun enabled(): Boolean = server.value || _folder.value != null
     private val mutex = Mutex()
@@ -179,7 +182,9 @@ object MusicLibrary {
             withContext(Dispatchers.IO) {
                 val known = load(context).associateBy { it.uri }
                 val files = mutableListOf<Triple<Uri, String, Long>>()
-                walk(context, tree, DocumentsContract.getTreeDocumentId(tree), "", files)
+                val dirs = mutableListOf<String>()
+                walk(context, tree, DocumentsContract.getTreeDocumentId(tree), "", files, dirs)
+                audiobooksFolder.value = dirs.any(Audiobooks::isFolder)
                 val list = files.map { (uri, folder, modified) ->
                     known[uri.toString()]?.takeIf { it.modified == modified && it.folder == folder }
                         ?: read(context, uri, folder, modified)
@@ -203,6 +208,7 @@ object MusicLibrary {
         try {
             val answer = ServerSync.call("GET", "/api/music")
             val array = answer.optJSONArray("tracks") ?: JSONArray()
+            audiobooksFolder.value = if (answer.has("audiobooks")) answer.optBoolean("audiobooks") else null
             val list = (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 Track(
@@ -225,7 +231,11 @@ object MusicLibrary {
         }
     }
 
-    private fun walk(context: Context, tree: Uri, id: String, path: String, out: MutableList<Triple<Uri, String, Long>>) {
+    /** Adds the audio files under [id] to [out], and the names of the folders at the top to [top]. */
+    private fun walk(
+        context: Context, tree: Uri, id: String, path: String,
+        out: MutableList<Triple<Uri, String, Long>>, top: MutableList<String>,
+    ) {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -246,7 +256,8 @@ object MusicLibrary {
                 }
             }
         }
-        for ((child, name) in dirs) walk(context, tree, child, if (path.isEmpty()) name else "$path/$name", out)
+        if (path.isEmpty()) top += dirs.map { it.second }
+        for ((child, name) in dirs) walk(context, tree, child, if (path.isEmpty()) name else "$path/$name", out, top)
     }
 
     private fun read(context: Context, uri: Uri, folder: String, modified: Long): Track {
@@ -288,7 +299,12 @@ object Audiobooks {
     private val FOLDERS = setOf("audiolibri", "audiobooks")
     private const val PREFS = "audiobooks"
 
-    fun isBook(track: Track): Boolean = track.folder.substringBefore('/').lowercase() in FOLDERS
+    /** The folder the audiobooks go in, when uploaded from the phone. */
+    const val FOLDER = "Audiolibri"
+
+    fun isFolder(name: String): Boolean = name.lowercase() in FOLDERS
+
+    fun isBook(track: Track): Boolean = isFolder(track.folder.substringBefore('/'))
 
     /** The book [track] is a chapter of. */
     fun key(track: Track): String = track.folder.split('/').let { if (it.size >= 2) "${it[0]}/${it[1]}" else track.uri }

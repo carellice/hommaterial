@@ -112,7 +112,9 @@ L'app Android la ascolta in streaming e la scarica per quando non c'è rete.
 
 Gli **audiolibri** vanno in una cartella `Audiolibri` dentro quella dell'account, una
 sottocartella per ogni libro: hanno la loro scheda e riprendono da dove li hai lasciati.
-Sull'app Android si scaricano come la musica.
+Si caricano anche dal telefono o dal pulsante di caricamento della pagina (un file o una
+cartella intera per libro) e sull'app Android si scaricano come la musica. Nelle impostazioni
+della musica, "Controlla la cartella Audiolibri" dice se la cartella c'è e quanti libri contiene.
 
 ## Claude
 
