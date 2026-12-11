@@ -1452,6 +1452,9 @@ fieldset.plain { border: none; margin: 0; padding: 0; min-width: 0; display: fle
 .music-cover.big { width: min(72vw, 340px); height: min(72vw, 340px); border-radius: 24px; margin: 24px auto; display: flex; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); }
 .music-cover.big .icon { font-size: 96px; }
 .music-current .body-large { color: var(--primary); font-weight: 600; }
+.music-chapter-bar { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--surface-container-highest); overflow: hidden; }
+.music-chapter-bar > span { display: block; height: 100%; background: var(--primary); }
+.music-listened { color: var(--primary); font-size: 18px; margin-right: 8px; }
 .music-bar {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 19;
   width: min(calc(100% - 24px), 560px); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px;

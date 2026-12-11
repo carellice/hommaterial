@@ -1164,6 +1164,9 @@
     <string name="audiobooks_download_all">Scarica tutti gli audiolibri</string>
     <string name="audiobook_listen">Ascolta</string>
     <string name="audiobook_resume">Riprendi</string>
+    <string name="audiobook_listened">Ascoltato</string>
+    <string name="music_back5">Indietro di 5 secondi</string>
+    <string name="music_forward5">Avanti di 5 secondi</string>
     <string name="audiobook_at">Capitolo %1$d · %2$s</string>
     <plurals name="audiobook_chapters">
         <item quantity="one">%d capitolo</item>

@@ -1173,6 +1173,9 @@
     <string name="audiobooks_download_all">Download all the audiobooks</string>
     <string name="audiobook_listen">Listen</string>
     <string name="audiobook_resume">Resume</string>
+    <string name="audiobook_listened">Listened</string>
+    <string name="music_back5">Back 5 seconds</string>
+    <string name="music_forward5">Forward 5 seconds</string>
     <string name="audiobook_at">Chapter %1$d · %2$s</string>
     <plurals name="audiobook_chapters">
         <item quantity="one">%d chapter</item>

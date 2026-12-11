@@ -102,6 +102,14 @@ function setPlace(key, place) {
   else delete all[key];
   localStorage.setItem(PLACES, JSON.stringify(all));
 }
+// The chapters of each book listened to their end, by their path.
+const DONE = 'hm.audiobooks.done';
+const listened = () => { try { return JSON.parse(localStorage.getItem(DONE) || '{}') || {}; } catch { return {}; } };
+function markListened(key, path) {
+  const all = listened();
+  all[key] = [...new Set([...(all[key] ?? []), path])];
+  localStorage.setItem(DONE, JSON.stringify(all));
+}
 function keepPlace() {
   const track = current();
   if (model.book && track) setPlace(model.book, { path: track.path, time: audio.currentTime });
@@ -127,6 +135,8 @@ export function previous() {
   else load(model.index - 1);
 }
 export const seek = (seconds) => { audio.currentTime = seconds; };
+/** Moves [seconds] forward in the track that plays, or back when negative. */
+const skip = (seconds) => seek(Math.max(0, Math.min(audio.currentTime + seconds, audio.duration || Infinity)));
 
 /**
  * Puts [track] in the queue: right after the one that plays when [next], at its end otherwise.
@@ -156,6 +166,7 @@ export function stop() {
 audio.addEventListener('play', () => set({ playing: true }));
 audio.addEventListener('pause', () => { keepPlace(); set({ playing: false }); });
 audio.addEventListener('ended', () => {
+  if (model.book && current()) markListened(model.book, current().path);
   // A book listened to the end starts again from the beginning.
   if (model.book && model.index + 1 >= model.queue.length) setPlace(model.book, null);
   next();
@@ -387,7 +398,15 @@ function Books({ books, shown, open, onOpen, onBack }) {
         <div class="music-actions">
           <button class="filled-btn" onClick=${() => playBook(open, chapters)}><${Icon} name="play_arrow" />${str(places()[open] ? 'audiobook_resume' : 'audiobook_listen')}</button>
         </div>`}
-      ${chapters.map((t, i) => html`<${TrackRow} key=${t.path} track=${t} playing=${current()?.path === t.path} onPlay=${() => playBook(open, chapters, i)} />`)}`;
+      ${chapters.map((t, i) => {
+        const playing = current()?.path === t.path;
+        const saved = places()[open];
+        // How far into the chapter that plays, or the one where the book was left.
+        const progress = playing ? (m.duration ? m.position / m.duration : 0)
+          : saved?.path === t.path && t.duration ? saved.time / (t.duration / 1000) : null;
+        return html`<${TrackRow} key=${t.path} track=${t} playing=${playing} progress=${progress}
+          done=${listened()[open]?.includes(t.path)} onPlay=${() => playBook(open, chapters, i)} />`;
+      })}`;
   }
   const by = new Map();
   for (const t of shown) {
@@ -422,13 +441,15 @@ function Cover({ track, big }) {
 }
 
 // A div with the role of a button: the menu at its end is a button of its own.
-function TrackRow({ track, playing, onPlay }) {
+function TrackRow({ track, playing, onPlay, progress, done }) {
   const [anchor, setAnchor] = useState(null);
   return html`
     <div class=${`list-item clickable ${playing ? 'music-current' : ''}`} role="button" tabindex="0" onClick=${onPlay}
       onKeyDown=${(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPlay())}>
       <${Cover} track=${track} />
-      <span class="texts"><span class="body-large">${track.title}</span><span class="supporting">${track.artist || str('music_unknown_artist')}${track.album ? ' · ' + track.album : ''}</span></span>
+      <span class="texts"><span class="body-large">${track.title}</span><span class="supporting">${track.artist || str('music_unknown_artist')}${track.album ? ' · ' + track.album : ''}</span>
+        ${progress != null && html`<span class="music-chapter-bar"><span style=${`width:${Math.min(100, progress * 100)}%`}></span></span>`}</span>
+      ${done && html`<${Icon} name="check_circle" cls="music-listened" title=${str('audiobook_listened')} />`}
       <span class="supporting faint">${time(track.duration / 1000)}</span>
       <span class="trail" onClick=${(e) => e.stopPropagation()}>
         <${IconButton} icon="more_vert" label=${str('music_more')} onClick=${(e) => setAnchor(e.currentTarget.getBoundingClientRect())} />
@@ -501,12 +522,17 @@ function FullPlayer({ onClose }) {
       <input class="music-seek" type="range" min="0" max=${m.duration || 0} step="1" value=${m.position} onInput=${(e) => seek(Number(e.target.value))} aria-label=${str('music_now_playing')} />
       <div class="music-times body-small faint"><span>${time(m.position)}</span><span>${time(m.duration)}</span></div>
       <div class="music-controls">
-        <${IconButton} icon="shuffle" label=${str('music_shuffle')} cls=${m.shuffle ? 'music-on' : ''}
-          onClick=${() => (m.shuffle ? set({ shuffle: false }) : (set({ queue: [track, ...shuffled(m.queue.filter((t) => t !== track))], index: 0, shuffle: true })))} />
+        ${m.book
+          // An audiobook is not mixed nor repeated: its side buttons move five seconds instead.
+          ? html`<${IconButton} icon="replay_5" label=${str('music_back5')} onClick=${() => skip(-5)} />`
+          : html`<${IconButton} icon="shuffle" label=${str('music_shuffle')} cls=${m.shuffle ? 'music-on' : ''}
+          onClick=${() => (m.shuffle ? set({ shuffle: false }) : (set({ queue: [track, ...shuffled(m.queue.filter((t) => t !== track))], index: 0, shuffle: true })))} />`}
         <${IconButton} icon="skip_previous" label=${str('music_previous')} onClick=${previous} />
         <button class="music-play" onClick=${toggle} aria-label=${str(m.playing ? 'music_pause' : 'music_play')}><${Icon} name=${m.playing ? 'pause' : 'play_arrow'} filled /></button>
         <${IconButton} icon="skip_next" label=${str('music_next')} onClick=${next} />
-        <${IconButton} icon="repeat" label=${str('music_repeat')} cls=${m.repeat ? 'music-on' : ''} onClick=${() => set({ repeat: !m.repeat })} />
+        ${m.book
+          ? html`<${IconButton} icon="forward_5" label=${str('music_forward5')} onClick=${() => skip(5)} />`
+          : html`<${IconButton} icon="repeat" label=${str('music_repeat')} cls=${m.repeat ? 'music-on' : ''} onClick=${() => set({ repeat: !m.repeat })} />`}
       </div>
       ${queueOpen && html`<${QueueDialog} onDismiss=${() => setQueueOpen(false)} />`}
     </div>`;

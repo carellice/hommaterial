@@ -343,6 +343,18 @@ object Audiobooks {
     /** A book listened to the end starts again from the beginning. */
     fun forget(context: Context, book: String) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(book).apply()
+
+    /** The chapters of [book] listened to their end, by their address. */
+    fun listened(context: Context, book: String): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(DONE + book, null).orEmpty()
+
+    fun markListened(context: Context, book: String, uri: String) {
+        // The set handed out by the preferences must not be changed: a copy goes back.
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(DONE + book, listened(context, book) + uri).apply()
+    }
+
+    private const val DONE = "done	"
 }
 
 /** What plays now, for the bar of the music page. */
@@ -360,6 +372,8 @@ data class NowPlaying(
     val repeat: Int = Player.REPEAT_MODE_OFF,
     /** Whether something is in the queue at all. */
     val queued: Boolean = false,
+    /** The audiobook that plays, null for music. */
+    val book: String? = null,
     /** What plays after this one, in the order it will play. */
     val upcoming: List<QueueEntry> = emptyList(),
 )
@@ -388,6 +402,7 @@ object MusicPlayer {
             shuffle = player.shuffleModeEnabled,
             repeat = player.repeatMode,
             queued = player.mediaItemCount > 0,
+            book = book,
             upcoming = upcoming(player),
         )
     }
@@ -431,6 +446,15 @@ object MusicPlayer {
             controller = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = update(player)
+
+                // A chapter that ran to its end on its own was listened to.
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                    val book = book ?: return
+                    val context = app ?: return
+                    val before = c.currentMediaItemIndex - 1
+                    if (before >= 0) Audiobooks.markListened(context, book, c.getMediaItemAt(before).mediaId)
+                }
             })
             update(c)
             waiting.toList().also { waiting.clear() }.forEach { it(c) }
@@ -457,8 +481,10 @@ object MusicPlayer {
         val book = book ?: return
         val context = app ?: return
         val uri = player.currentMediaItem?.mediaId ?: return
-        if (player.playbackState == Player.STATE_ENDED) Audiobooks.forget(context, book)
-        else Audiobooks.save(context, book, uri, player.currentPosition)
+        if (player.playbackState == Player.STATE_ENDED) {
+            Audiobooks.markListened(context, book, uri)
+            Audiobooks.forget(context, book)
+        } else Audiobooks.save(context, book, uri, player.currentPosition)
     }
 
     private fun startBook(context: Context, key: String?) {
@@ -569,6 +595,9 @@ object MusicPlayer {
     }
 
     fun seekTo(context: Context, ms: Long) = withController(context) { it.seekTo(ms) }
+
+    /** Moves [ms] forward in the track that plays, or back when negative. */
+    fun skip(context: Context, ms: Long) = withController(context) { it.seekTo((it.currentPosition + ms).coerceAtLeast(0)) }
 
     private val sleepHandler = Handler(Looper.getMainLooper())
     private val _sleepAt = MutableStateFlow<Long?>(null)

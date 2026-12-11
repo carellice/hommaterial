@@ -10,7 +10,10 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DownloadDone
+import androidx.compose.material.icons.outlined.Forward5
+import androidx.compose.material.icons.outlined.Replay5
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -278,7 +281,7 @@ fun MusicPage() {
                         if (shownOpened?.startsWith(BOOK) == true) {
                             val key = shownOpened.removePrefix(BOOK)
                             val chapters = Audiobooks.chapters(books, key)
-                            Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }, lines = 2, play = { _, start, _ ->
+                            Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }, lines = 2, book = key, play = { _, start, _ ->
                                 MusicPlayer.playBook(context, key, chapters, start)
                             })
                             return@AnimatedContent
@@ -445,22 +448,51 @@ private fun Tracks(
     header: @Composable () -> Unit,
     play: (List<Track>, Int, Boolean) -> Unit,
     lines: Int = 1,
+    book: String? = null,
 ) {
+    val context = LocalContext.current
+    // For an audiobook: the chapters listened to and where it was left, read again as the chapter that plays changes.
+    val listened = remember(book, now.uri, now.playing) { book?.let { Audiobooks.listened(context, it) }.orEmpty() }
+    val saved = remember(book, now.uri, now.playing) { book?.let { Audiobooks.saved(context, it) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
         item { header() }
         itemsIndexed(list, key = { _, t -> t.uri }) { i, track ->
-            TrackRow(track, track.uri == now.uri, now.playing, Modifier.animateItem(), lines) { play(list, i, false) }
+            val current = track.uri == now.uri
+            // How far into the chapter that plays, or the one where the book was left.
+            val below: (@Composable () -> Unit)? = when {
+                book == null -> null
+                current -> { { val (position, length) = rememberProgress(now); ChapterBar(if (length > 0) position.toFloat() / length else 0f) } }
+                saved != null && saved.first == track.uri && track.duration > 0 -> { { ChapterBar(saved.second.toFloat() / track.duration) } }
+                else -> null
+            }
+            TrackRow(track, current, now.playing, Modifier.animateItem(), lines, listened = track.uri in listened, below = below) { play(list, i, false) }
         }
     }
 }
 
 @Composable
-private fun TrackRow(track: Track, current: Boolean, playing: Boolean, modifier: Modifier = Modifier, lines: Int = 1, onClick: () -> Unit) {
+private fun ChapterBar(progress: Float) =
+    LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+
+@Composable
+private fun TrackRow(
+    track: Track,
+    current: Boolean,
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+    lines: Int = 1,
+    listened: Boolean = false,
+    below: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val color by animateColorAsState(if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "track")
     ListItem(
         headlineContent = { Text(track.title, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
-            Text("${artistName(track)} · ${track.album}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text("${artistName(track)} · ${track.album}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                below?.invoke()
+            }
         },
         leadingContent = {
             // The picture of the song, with the dancing bars over it while it is the one that plays.
@@ -478,6 +510,10 @@ private fun TrackRow(track: Track, current: Boolean, playing: Boolean, modifier:
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (listened) {
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = str(R.string.audiobook_listened),
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                }
                 if (track.uri in MusicDownloads.downloaded.collectAsState().value) {
                     Icon(Icons.Outlined.DownloadDone, contentDescription = str(R.string.music_downloaded),
                         tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp).size(18.dp))
@@ -1102,7 +1138,12 @@ internal fun MusicFullScreen() {
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { MusicPlayer.setShuffle(context, !now.shuffle) }) {
+                    // An audiobook is not mixed nor repeated: its side buttons move five seconds instead.
+                    if (now.book != null) {
+                        IconButton(onClick = { MusicPlayer.skip(context, -5_000) }) {
+                            Icon(Icons.Outlined.Replay5, contentDescription = str(R.string.music_back5))
+                        }
+                    } else IconButton(onClick = { MusicPlayer.setShuffle(context, !now.shuffle) }) {
                         val tint by animateColorAsState(if (now.shuffle) colors.primary else colors.onSurfaceVariant, label = "shuffle")
                         Icon(Icons.Outlined.Shuffle, contentDescription = str(R.string.music_shuffle), tint = tint)
                     }
@@ -1133,7 +1174,11 @@ internal fun MusicFullScreen() {
                     IconButton(onClick = { MusicPlayer.next(context) }, modifier = Modifier.size(64.dp).then(ring).then(key)) {
                         Icon(Icons.Outlined.SkipNext, contentDescription = str(R.string.music_next), modifier = Modifier.size(if (metro || skeuo) 32.dp else 40.dp))
                     }
-                    IconButton(onClick = { MusicPlayer.cycleRepeat(context) }) {
+                    if (now.book != null) {
+                        IconButton(onClick = { MusicPlayer.skip(context, 5_000) }) {
+                            Icon(Icons.Outlined.Forward5, contentDescription = str(R.string.music_forward5))
+                        }
+                    } else IconButton(onClick = { MusicPlayer.cycleRepeat(context) }) {
                         val tint by animateColorAsState(if (now.repeat != Player.REPEAT_MODE_OFF) colors.primary else colors.onSurfaceVariant, label = "repeat")
                         Icon(
                             if (now.repeat == Player.REPEAT_MODE_ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
