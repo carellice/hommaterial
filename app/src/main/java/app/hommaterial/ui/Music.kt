@@ -278,9 +278,9 @@ fun MusicPage() {
                         if (shownOpened?.startsWith(BOOK) == true) {
                             val key = shownOpened.removePrefix(BOOK)
                             val chapters = Audiobooks.chapters(books, key)
-                            Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }) { _, start, _ ->
+                            Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }, lines = 2, play = { _, start, _ ->
                                 MusicPlayer.playBook(context, key, chapters, start)
-                            }
+                            })
                             return@AnimatedContent
                         }
                         if (shownOpened != null) {
@@ -330,12 +330,13 @@ fun MusicPage() {
                                 )
                             } else {
                                 Groups(
-                                    books.groupBy(Audiobooks::key).entries.sortedBy { Audiobooks.title(it.value.first()).lowercase() },
+                                    books.groupBy(Audiobooks::key).entries.sortedWith(compareBy(Audiobooks.NaturalOrder) { Audiobooks.title(it.value.first()) }),
                                     Icons.AutoMirrored.Outlined.MenuBook,
                                     bottom,
                                     cover = corners(10.dp),
                                     name = { Audiobooks.title(it.first()) },
                                     detail = { bookDetail(context, Audiobooks.key(it.first()), Audiobooks.chapters(it, Audiobooks.key(it.first()))) },
+                                    lines = 2,
                                 ) { opened = BOOK + it }
                             }
                         }
@@ -443,20 +444,21 @@ private fun Tracks(
     bottom: PaddingValues,
     header: @Composable () -> Unit,
     play: (List<Track>, Int, Boolean) -> Unit,
+    lines: Int = 1,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
         item { header() }
         itemsIndexed(list, key = { _, t -> t.uri }) { i, track ->
-            TrackRow(track, track.uri == now.uri, now.playing, Modifier.animateItem()) { play(list, i, false) }
+            TrackRow(track, track.uri == now.uri, now.playing, Modifier.animateItem(), lines) { play(list, i, false) }
         }
     }
 }
 
 @Composable
-private fun TrackRow(track: Track, current: Boolean, playing: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun TrackRow(track: Track, current: Boolean, playing: Boolean, modifier: Modifier = Modifier, lines: Int = 1, onClick: () -> Unit) {
     val color by animateColorAsState(if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, label = "track")
     ListItem(
-        headlineContent = { Text(track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(track.title, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text("${artistName(track)} · ${track.album}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
@@ -662,10 +664,11 @@ private fun Groups(
     cover: Shape? = null,
     name: (List<Track>) -> String,
     detail: (List<Track>) -> String,
+    lines: Int = 1,
     onOpen: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
-        groupItems(groups, icon, { _, list -> name(list) }, detail, onOpen, cover)
+        groupItems(groups, icon, { _, list -> name(list) }, detail, onOpen, cover, lines)
     }
 }
 
@@ -676,10 +679,11 @@ private fun LazyListScope.groupItems(
     detail: (List<Track>) -> String,
     onOpen: (String) -> Unit,
     cover: Shape? = null,
+    lines: Int = 1,
 ) {
     items(groups, key = { icon.name + it.key }) { (key, list) ->
         ListItem(
-            headlineContent = { Text(name(key, list), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = { Text(name(key, list), maxLines = lines, overflow = TextOverflow.Ellipsis) },
             supportingContent = { Text(detail(list), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = {
                 // The picture held in the first song of the album or of the artist, when there is one.

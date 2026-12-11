@@ -314,7 +314,22 @@ object Audiobooks {
     /** The chapters of [book], in their order. */
     fun chapters(tracks: List<Track>, book: String): List<Track> =
         tracks.filter { isBook(it) && key(it) == book }
-            .sortedWith(compareBy({ it.folder.lowercase() }, { it.disc }, { it.number }, { it.title.lowercase() }))
+            .sortedWith(compareBy(NaturalOrder) { it: Track -> it.folder }.thenBy { it.disc }.thenBy { it.number }.thenBy(NaturalOrder) { it.title })
+
+    /** Names compared the way people count, ignoring case: "Parte 2" before "Parte 10". */
+    val NaturalOrder: Comparator<String> = Comparator { a, b ->
+        val x = CHUNKS.findAll(a.lowercase()).map { it.value }.toList()
+        val y = CHUNKS.findAll(b.lowercase()).map { it.value }.toList()
+        for (i in 0 until minOf(x.size, y.size)) {
+            val p = x[i].trimStart('0')
+            val q = y[i].trimStart('0')
+            val c = if (x[i][0].isDigit() && y[i][0].isDigit()) compareValues(p.length, q.length).takeIf { it != 0 } ?: p.compareTo(q)
+            else x[i].compareTo(y[i])
+            if (c != 0) return@Comparator c
+        }
+        compareValues(x.size, y.size)
+    }
+    private val CHUNKS = Regex("""\d+|\D+""")
 
     /** The chapter where [book] was left, by its address, and how far into it, in milliseconds. */
     fun saved(context: Context, book: String): Pair<String, Long>? =

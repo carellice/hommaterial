@@ -33,4 +33,11 @@ class AudiobooksTest {
         assertEquals(tracks[4].uri, Audiobooks.key(tracks[4]))
         assertEquals("Alone", Audiobooks.title(tracks[4]))
     }
+
+    @Test
+    fun numbersInTheNamesGoInCountingOrder() {
+        val tracks = listOf("Parte 10", "parte 2", "Parte 1", "Parte 02b", "Intro").map { track("Audiolibri/Dune", it) }
+        assertEquals(listOf("Intro", "Parte 1", "parte 2", "Parte 02b", "Parte 10"), Audiobooks.chapters(tracks, "Audiolibri/Dune").map { it.title })
+        assertEquals(listOf("Dune 1", "Dune 2", "Dune 10"), listOf("Dune 10", "Dune 1", "Dune 2").sortedWith(Audiobooks.NaturalOrder))
+    }
 }
