@@ -18,13 +18,15 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -45,16 +47,19 @@ object MusicDownloads {
     /** How far the downloads asked so far have gone, from 0 to 1, the song being downloaded counted by its bytes. */
     val progress: StateFlow<Float> = _progress.asStateFlow()
 
-    /** The songs asked since the downloads last ended, and the part of the current one already on the phone. */
+    /** The songs asked since the downloads last ended, and the part of each one in progress already on the phone. */
     private var total = 0
-    private var current = 0f
+    private val current = mutableMapOf<String, Float>()
     private val jobs = mutableListOf<Job>()
 
     private fun showProgress() {
-        _progress.value = if (total == 0) 0f else ((total - _waiting.value + current) / total).coerceIn(0f, 1f)
+        _progress.value = if (total == 0) 0f else ((total - _waiting.value + current.values.sum()) / total).coerceIn(0f, 1f)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mutex = Mutex()
+
+    /** Songs downloaded at the same time: one alone leaves most of the network idle between and within files. */
+    private const val PARALLEL = 4
+    private val slots = Semaphore(PARALLEL)
 
     private fun dir(context: Context) = File(context.filesDir, "music-server")
 
@@ -83,7 +88,7 @@ object MusicDownloads {
         _downloaded.value = paths.map { ServerSync.musicUrl(it) }.toSet()
     }
 
-    /** Downloads, one after the other, the songs of [tracks] that are not yet on the phone. */
+    /** Downloads, [PARALLEL] at a time, the songs of [tracks] that are not yet on the phone. */
     fun download(context: Context, tracks: List<Track>) {
         val app = context.applicationContext
         val missing = tracks.filter { it.uri.startsWith("http") && it.uri !in _downloaded.value }
@@ -96,62 +101,85 @@ object MusicDownloads {
         tell(app, str(R.string.music_downloading, missing.size))
         DownloadService.start(app)
         val job = scope.launch {
-            var failed = 0
-            mutex.withLock {
-                for (track in missing) {
-                    var part: File? = null
-                    try {
-                        val file = fileFor(app, track.uri) ?: throw IOException("no path")
-                        file.parentFile?.mkdirs()
-                        part = File(file.path + ".part")
-                        open(track.uri).let { connection ->
-                            try {
-                                if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
-                                val length = connection.contentLengthLong
-                                connection.inputStream.use { input ->
-                                    part.outputStream().use { output ->
-                                        val buffer = ByteArray(64 * 1024)
-                                        var read = 0L
-                                        while (true) {
-                                            coroutineContext.ensureActive()
-                                            val n = input.read(buffer)
-                                            if (n < 0) break
-                                            output.write(buffer, 0, n)
-                                            read += n
-                                            if (length > 0) {
-                                                current = read.toFloat() / length
-                                                showProgress()
-                                            }
-                                        }
-                                    }
-                                }
-                            } finally {
-                                connection.disconnect()
-                            }
-                        }
-                        if (!part.renameTo(file)) throw IOException("rename")
-                        _downloaded.value = _downloaded.value + track.uri
-                    } catch (e: CancellationException) {
-                        part?.delete()
-                        throw e
-                    } catch (e: Exception) {
-                        part?.delete()
-                        failed++
-                    } finally {
-                        synchronized(jobs) {
-                            _waiting.value = (_waiting.value - 1).coerceAtLeast(0)
-                            current = 0f
-                            if (_waiting.value == 0) total = 0
-                            showProgress()
-                        }
-                    }
+            val failed = AtomicInteger()
+            coroutineScope {
+                for (track in missing) launch {
+                    if (!slots.withPermit { downloadOne(app, track) }) failed.incrementAndGet()
                 }
             }
-            val done = missing.size - failed
-            tell(app, if (failed == 0) str(R.string.music_download_done, done) else str(R.string.music_download_failed, failed))
+            val done = missing.size - failed.get()
+            tell(app, if (failed.get() == 0) str(R.string.music_download_done, done) else str(R.string.music_download_failed, failed.get()))
         }
         synchronized(jobs) { jobs += job }
         job.invokeOnCompletion { synchronized(jobs) { jobs -= job } }
+    }
+
+    /** Downloads the song of [track]; false when it could not. */
+    private suspend fun downloadOne(app: Context, track: Track): Boolean {
+        var part: File? = null
+        // The same song asked twice, by two lists: one download only, or both would write the same file.
+        val first = synchronized(jobs) {
+            (track.uri !in _downloaded.value && track.uri !in current).also { if (it) current[track.uri] = 0f }
+        }
+        if (!first) {
+            synchronized(jobs) {
+                _waiting.value = (_waiting.value - 1).coerceAtLeast(0)
+                if (_waiting.value == 0) total = 0
+                showProgress()
+            }
+            return true
+        }
+        try {
+            val file = fileFor(app, track.uri) ?: throw IOException("no path")
+            file.parentFile?.mkdirs()
+            part = File(file.path + ".part")
+            open(track.uri).let { connection ->
+                try {
+                    if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+                    val length = connection.contentLengthLong
+                    connection.inputStream.use { input ->
+                        part.outputStream().use { output ->
+                            val buffer = ByteArray(256 * 1024)
+                            var read = 0L
+                            var shown = 0L
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                output.write(buffer, 0, n)
+                                read += n
+                                // Every 512 KB: redrawing the progress at each read slows the download down.
+                                if (length > 0 && read - shown >= 512 * 1024) {
+                                    shown = read
+                                    synchronized(jobs) {
+                                        current[track.uri] = read.toFloat() / length
+                                        showProgress()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }
+            if (!part.renameTo(file)) throw IOException("rename")
+            synchronized(jobs) { _downloaded.value = _downloaded.value + track.uri }
+            return true
+        } catch (e: CancellationException) {
+            part?.delete()
+            throw e
+        } catch (e: Exception) {
+            part?.delete()
+            return false
+        } finally {
+            synchronized(jobs) {
+                _waiting.value = (_waiting.value - 1).coerceAtLeast(0)
+                current -= track.uri
+                if (_waiting.value == 0) total = 0
+                showProgress()
+            }
+        }
     }
 
     /** Stops the downloads in progress and those waiting; the songs already downloaded stay on the phone. */
@@ -165,7 +193,7 @@ object MusicDownloads {
                 // shortcut: a download asked while stopping is stopped too, which is what a user tapping stop expects.
                 _waiting.value = 0
                 total = 0
-                current = 0f
+                current.clear()
                 showProgress()
             }
             tell(context.applicationContext, str(R.string.music_download_stopped))
@@ -205,9 +233,13 @@ object MusicDownloads {
 
     fun deleteAll(context: Context) {
         scope.launch {
-            mutex.withLock {
+            // Every slot taken: no song is being written while the folder goes.
+            repeat(PARALLEL) { slots.acquire() }
+            try {
                 dir(context.applicationContext).deleteRecursively()
                 _downloaded.value = emptySet()
+            } finally {
+                repeat(PARALLEL) { slots.release() }
             }
         }
     }
