@@ -75,7 +75,7 @@ import kotlin.math.sin
 
 /*
  * The Dueffe look, chosen in Settings → Appearance → Style: the design system of Dueffe Home. Dark
- * only, an almost black ground with warm surfaces, ivory words and one gold accent; Bricolage
+ * (or light, ivory with dark ink, with the theme of the app), an almost black ground with warm surfaces, ivory words and one gold accent; Bricolage
  * Grotesque for titles, Inter for the rest; cards in a vertical gradient with a thin golden line and
  * no shadow, gold buttons in a 135° gradient, a living aurora of golden nebulae and rising dust under
  * the screens, and a spring press instead of the ripple. As with the other looks, every piece falls
@@ -87,29 +87,36 @@ const val LOOK_DUEFFE = 4
 /** Whether the screens are drawn in the Dueffe look. */
 internal val LocalDueffe = staticCompositionLocalOf { false }
 
-/** The tokens of the Dueffe design system. */
+/**
+ * The tokens of the Dueffe design system. Dark by default; the light theme is the ivory of the paper with
+ * dark ink and a deeper gold, the same as the light Dueffe of Kanso, since the pale gold fades on ivory.
+ */
 internal object DF {
-    val Bg = Color(0xFF050505)
-    val BgElevated = Color(0xFF0B0A08)
-    val Surface = Color(0xFF11100D)
-    val SurfaceHigh = Color(0xFF1A1711)
-    val SurfaceHigher = Color(0xFF242016)
-    val SurfaceContainer = Color(0xF012100C)
-    val Text = Color(0xFFFFFAF0)
-    val Muted = Color(0xFFB8AA8D)
-    val Line = Color(0x29FFDC80)
-    val LineStrong = Color(0x57FFD84D)
-    val Primary = Color(0xFFFFD84D)
-    val PrimaryStrong = Color(0xFFFFB800)
-    val Secondary = Color(0xFFFFF0AD)
+    /** The light theme, chosen in Settings or by the phone: set by the theme of the app. */
+    var light by mutableStateOf(false)
+    private fun pick(dark: Long, light: Long) = Color(if (this.light) light else dark)
+
+    val Bg get() = pick(0xFF050505, 0xFFFFFAF0)
+    val BgElevated get() = pick(0xFF0B0A08, 0xFFFBF3E3)
+    val Surface get() = pick(0xFF11100D, 0xFFF7EEDB)
+    val SurfaceHigh get() = pick(0xFF1A1711, 0xFFF0E4CA)
+    val SurfaceHigher get() = pick(0xFF242016, 0xFFE6D6B4)
+    val SurfaceContainer get() = pick(0xF012100C, 0xF0FBF3E3)
+    val Text get() = pick(0xFFFFFAF0, 0xFF1A1508)
+    val Muted get() = pick(0xFFB8AA8D, 0xFF6E6248)
+    val Line get() = pick(0x29FFDC80, 0x29A07800)
+    val LineStrong get() = pick(0x57FFD84D, 0x57B98500)
+    val Primary get() = pick(0xFFFFD84D, 0xFFB98500)
+    val PrimaryStrong get() = pick(0xFFFFB800, 0xFF9A6E00)
+    val Secondary get() = pick(0xFFFFF0AD, 0xFF6B4E00)
     val OnPrimary = Color(0xFF161006)
-    val Success = Color(0xFFA8F0B0)
-    val Error = Color(0xFFFF9B85)
+    val Success get() = pick(0xFFA8F0B0, 0xFF3E9A4E)
+    val Error get() = pick(0xFFFF9B85, 0xFFC0392B)
     /** Opaque on Android, where the bar has no blur behind it to soften what scrolls under. */
-    val Nav = Color(0xFF080705)
+    val Nav get() = pick(0xFF080705, 0xFFF7EEDB)
 
     /** The gold of the main actions: from the accent towards Primary Strong, at 135°. */
-    val Gold = Brush.linearGradient(listOf(Primary, Color(0xFFFFCD2E)))
+    val Gold get() = Brush.linearGradient(listOf(Primary, pick(0xFFFFCD2E, 0xFFD4A21C)))
 }
 
 /** The curves of the design system. */
@@ -128,15 +135,15 @@ private fun inter(weight: Int) = Font(R.font.inter, FontWeight(weight), variatio
 private val Bricolage = FontFamily(bricolage(400), bricolage(500), bricolage(600), bricolage(700), bricolage(800))
 private val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 
-/** The one dark scheme of Dueffe: the theme of the phone and the chosen accent are left aside. */
+/** The scheme of Dueffe, dark or light as [DF.light] says: the chosen accent is left aside. */
 internal fun dueffeScheme(): ColorScheme = darkColorScheme(
     primary = DF.Primary, onPrimary = DF.OnPrimary,
     primaryContainer = DF.SurfaceHigher, onPrimaryContainer = DF.Secondary,
     secondary = DF.Secondary, onSecondary = DF.OnPrimary,
     secondaryContainer = DF.SurfaceHigher, onSecondaryContainer = DF.Secondary,
     tertiary = DF.PrimaryStrong, onTertiary = DF.OnPrimary,
-    tertiaryContainer = Color(0x24FFB800), onTertiaryContainer = DF.Secondary,
-    error = DF.Error, onError = DF.OnPrimary, errorContainer = Color(0x24FF9B85), onErrorContainer = DF.Error,
+    onTertiaryContainer = DF.Secondary,
+    error = DF.Error, onError = if (DF.light) Color.White else DF.OnPrimary, onErrorContainer = DF.Error,
     background = DF.Bg, onBackground = DF.Text,
     surface = DF.Surface, onSurface = DF.Text, onSurfaceVariant = DF.Muted,
     surfaceVariant = DF.SurfaceHigh, surfaceTint = Color.Transparent,
@@ -146,6 +153,8 @@ internal fun dueffeScheme(): ColorScheme = darkColorScheme(
     // The toasts: Surface Higher with ivory words and a gold action.
     inverseSurface = DF.SurfaceHigher, inverseOnSurface = DF.Text, inversePrimary = DF.Primary,
     outline = DF.LineStrong, outlineVariant = DF.Line, scrim = Color.Black,
+    tertiaryContainer = Color(if (DF.light) 0x24B98500 else 0x24FFB800),
+    errorContainer = Color(if (DF.light) 0x24C0392B else 0x24FF9B85),
 )
 
 /** Toasts and fields 16–18, banners 22, cards 26. */

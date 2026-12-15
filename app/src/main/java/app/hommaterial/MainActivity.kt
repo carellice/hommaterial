@@ -49,6 +49,7 @@ import app.hommaterial.ui.accentScheme
 import app.hommaterial.ui.LOOK_METRO
 import app.hommaterial.ui.LOOK_NOTHING
 import app.hommaterial.ui.LOOK_DUEFFE
+import app.hommaterial.ui.DF
 import app.hommaterial.ui.LocalDueffe
 import app.hommaterial.ui.DueffeShapes
 import app.hommaterial.ui.DueffeTypography
@@ -98,8 +99,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: HomeViewModel = viewModel()
             val state by vm.state.collectAsStateWithLifecycle()
-            // Dueffe is dark only.
-            val dark = state.look == LOOK_DUEFFE || when (state.theme) {
+            val dark = when (state.theme) {
                 1 -> false
                 2 -> true
                 else -> isSystemInDarkTheme()
@@ -289,7 +289,7 @@ internal fun LookTheme(dark: Boolean, accent: String, look: Int, content: @Compo
         skeuo -> skeuoScheme(accentColors, dark)
         metro -> metroScheme(accentColors, dark)
         nothing -> nothingScheme(dark)
-        dueffe -> dueffeScheme()
+        dueffe -> { DF.light = !dark; dueffeScheme() }
         else -> accentColors
     }
     MaterialTheme(

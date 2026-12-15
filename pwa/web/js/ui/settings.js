@@ -176,8 +176,8 @@ export function SettingsScreen({ onBack }) {
         </label>
         ${group('settings_group_general')}
         ${section('appearance', 's_appearance', null, html`
-          ${s.look !== 4 && html`<${Chips} title=${str('theme')} choices=${[[0, str('theme_auto')], [1, str('theme_light')], [2, str('theme_dark')]]}
-            selected=${s.theme} onSelect=${store.setTheme} />`}
+          <${Chips} title=${str('theme')} choices=${[[0, str('theme_auto')], [1, str('theme_light')], [2, str('theme_dark')]]}
+            selected=${s.theme} onSelect=${store.setTheme} />
           <${Chips} title=${str('look')} choices=${[[0, str('look_material')], [1, str('look_skeuo')], [2, str('look_metro')], [3, str('look_nothing')], [4, str('look_dueffe')]]}
             selected=${s.look} onSelect=${store.setLook} />
           ${s.look !== 3 && s.look !== 4 && html`<${AccentPicker} selected=${s.accent} onSelect=${store.setAccent} />`}

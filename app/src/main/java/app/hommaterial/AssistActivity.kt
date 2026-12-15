@@ -155,7 +155,7 @@ class AssistActivity : ComponentActivity() {
         setContent {
             val vm: HomeViewModel = viewModel()
             val state by vm.state.collectAsStateWithLifecycle()
-            val dark = state.look == app.hommaterial.ui.LOOK_DUEFFE || when (state.theme) {
+            val dark = when (state.theme) {
                 1 -> false
                 2 -> true
                 else -> isSystemInDarkTheme()

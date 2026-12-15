@@ -494,8 +494,7 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
             Group(R.string.settings_group_general)
             Section(R.string.s_appearance) {
                 val themes = listOf(R.string.theme_auto, R.string.theme_light, R.string.theme_dark)
-                // Dueffe is dark only: the theme waits for another look.
-                if (state.look != LOOK_DUEFFE) Chips(R.string.theme, themes.mapIndexed { i, label -> i to str(label) }, state.theme, vm::setTheme)
+                Chips(R.string.theme, themes.mapIndexed { i, label -> i to str(label) }, state.theme, vm::setTheme)
                 Chips(R.string.look, listOf(LOOK_MATERIAL to str(R.string.look_material), LOOK_SKEUO to str(R.string.look_skeuo), LOOK_METRO to str(R.string.look_metro), LOOK_NOTHING to str(R.string.look_nothing), LOOK_DUEFFE to str(R.string.look_dueffe)), state.look, vm::setLook)
                 // Nothing is monochrome and Dueffe is gold: the accent waits for another look.
                 if (state.look != LOOK_NOTHING && state.look != LOOK_DUEFFE) AccentPicker(state.accent, vm::setAccent)

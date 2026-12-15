@@ -1,6 +1,6 @@
 /*
  * The Dueffe look, chosen in Settings → Appearance → Style: the design system of Dueffe Home.
- * Dark only: an almost black ground, warm surfaces, ivory words and one gold accent; Bricolage
+ * Dark (or light with the theme: ivory paper, dark ink, a deeper gold): an almost black ground, warm surfaces, ivory words and one gold accent; Bricolage
  * Grotesque for titles, Inter for the rest; cards in a vertical gradient with a thin golden line and
  * no shadow, gold buttons in a 135° gradient, a living aurora of golden nebulae and rising dust under
  * the screens, a spring press, cascading entrances. It only applies under html[data-look="dueffe"],
@@ -63,6 +63,52 @@ html:root[data-look="dueffe"] {
   --inverse-primary: var(--df-primary-strong);
   --spring: var(--ease-spring);
   color-scheme: dark;
+}
+
+/* ——— Light theme: the ivory of the paper, dark ink and a deeper gold (the pale gold fades on ivory) ——— */
+html:root[data-look="dueffe"][data-theme="light"] {
+  --df-bg: #fffaf0;
+  --df-bg-elevated: #fbf3e3;
+  --df-surface: #f7eedb;
+  --df-surface-high: #f0e4ca;
+  --df-surface-higher: #e6d6b4;
+  --df-container: #fbf3e3f0;
+  --df-text: #1a1508;
+  --df-muted: #6e6248;
+  --df-line: #a0780029;
+  --df-line-strong: #b9850057;
+  --df-primary: #b98500;
+  --df-primary-strong: #9a6e00;
+  --df-secondary: #6b4e00;
+  --df-success: #3e9a4e;
+  --df-error: #c0392b;
+  --df-nav: #f7eedbe6;
+  --error-container: #c0392b24;
+  --inverse-on-surface: #fffaf0;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  html:root[data-look="dueffe"]:not([data-theme="dark"]) {
+    --df-bg: #fffaf0;
+    --df-bg-elevated: #fbf3e3;
+    --df-surface: #f7eedb;
+    --df-surface-high: #f0e4ca;
+    --df-surface-higher: #e6d6b4;
+    --df-container: #fbf3e3f0;
+    --df-text: #1a1508;
+    --df-muted: #6e6248;
+    --df-line: #a0780029;
+    --df-line-strong: #b9850057;
+    --df-primary: #b98500;
+    --df-primary-strong: #9a6e00;
+    --df-secondary: #6b4e00;
+    --df-success: #3e9a4e;
+    --df-error: #c0392b;
+    --df-nav: #f7eedbe6;
+    --error-container: #c0392b24;
+    --inverse-on-surface: #fffaf0;
+    color-scheme: light;
+  }
 }
 
 /* ——— The aurora: golden nebulae drifting in 32 s, dust rising and twinkling ——— */
