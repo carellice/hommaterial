@@ -969,6 +969,23 @@ route('GET', '/api/music/cover', async (_req, res, _p, url, user) => music.cover
 route('PUT', '/api/music/file', async (req, res, _p, url, user) =>
   json(res, 200, { path: await music.upload(req, user.username, url.searchParams.get('path') ?? '') }))
 
+// Where each audiobook was left and its chapters listened to, shared by the devices of the account.
+route('GET', '/api/audiobooks', (_req, res) => json(res, 200, music.bookState(data.getSecret('audiobooks', null))))
+
+// A place: { book, path, time (seconds), at (ms) }, or path null for a book listened to the end. The latest wins.
+route('POST', '/api/audiobooks/place', async (req, res) => {
+  const body = await readJson<{ book?: unknown; path?: unknown; time?: unknown; at?: unknown }>(req)
+  data.setSecret('audiobooks', music.placeBook(data.getSecret('audiobooks', null), body))
+  json(res, 200, music.bookState(data.getSecret('audiobooks', null)))
+})
+
+// A chapter listened to its end: { book, path }.
+route('POST', '/api/audiobooks/done', async (req, res) => {
+  const body = await readJson<{ book?: unknown; path?: unknown }>(req)
+  data.setSecret('audiobooks', music.bookDone(data.getSecret('audiobooks', null), body))
+  ok(res)
+})
+
 // --- push ----------------------------------------------------------------------------------------
 
 route('GET', '/api/push/key', (_req, res) => json(res, 200, { key: vapidPublicKey }))

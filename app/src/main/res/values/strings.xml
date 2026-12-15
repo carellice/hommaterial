@@ -1176,6 +1176,8 @@
     <string name="audiobook_listened">Listened</string>
     <string name="music_back5">Back 5 seconds</string>
     <string name="music_forward5">Forward 5 seconds</string>
+    <string name="audiobook_boost">Volume boost</string>
+    <string name="audiobook_boost_level">Volume boost: %1$d%%</string>
     <string name="audiobook_at">Chapter %1$d · %2$s</string>
     <plurals name="audiobook_chapters">
         <item quantity="one">%d chapter</item>

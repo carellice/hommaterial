@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.MediaMetadataRetriever
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -337,12 +338,81 @@ object Audiobooks {
             it.substringBeforeLast('\t') to (it.substringAfterLast('\t').toLongOrNull() ?: 0)
         }
 
-    fun save(context: Context, book: String, uri: String, ms: Long) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(book, "$uri\t$ms").apply()
+    fun save(context: Context, book: String, uri: String, ms: Long, at: Long = System.currentTimeMillis()) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(book, "$uri\t$ms").putLong(AT + book, at).apply()
 
     /** A book listened to the end starts again from the beginning. */
-    fun forget(context: Context, book: String) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(book).apply()
+    fun forget(context: Context, book: String, at: Long = System.currentTimeMillis()) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(book).putLong(AT + book, at).apply()
+
+    /** When the place of [book] was last written here, to keep the latest among the devices; 0 when not known. */
+    private fun savedAt(context: Context, book: String): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(AT + book, 0)
+
+    /** Bumped when places come from the other devices, for the lists to draw them again. */
+    val changes = MutableStateFlow(0)
+
+    // --- sync with the home server: the books of its music go on, on any device of the account, from where they were left.
+
+    /** The path on the server of [id], a song or a book of the music of the server; null for one of the phone. */
+    private fun serverPath(id: String): String? = when {
+        !MusicLibrary.server.value || !ServerSync.active -> null
+        ServerSync.isServerUrl(id) -> Uri.parse(id).getQueryParameter("path")
+        id.contains("://") -> null
+        else -> id
+    }
+
+    private val sync = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Tells the server where [book] was left: [uri] null once listened to the end. */
+    fun share(book: String, uri: String?, ms: Long, at: Long) {
+        val key = serverPath(book) ?: return
+        val path = uri?.let { serverPath(it) ?: return }
+        sync.launch {
+            runCatching {
+                ServerSync.call("POST", "/api/audiobooks/place", JSONObject().put("book", key).put("path", path ?: JSONObject.NULL).put("time", ms / 1000.0).put("at", at))
+            }
+        }
+    }
+
+    private fun shareDone(book: String, uri: String) {
+        val key = serverPath(book) ?: return
+        val path = serverPath(uri) ?: return
+        sync.launch { runCatching { ServerSync.call("POST", "/api/audiobooks/done", JSONObject().put("book", key).put("path", path)) } }
+    }
+
+    /** Takes the places and chapters listened to of the other devices of the account, where they are later. */
+    suspend fun pull(context: Context) {
+        if (!MusicLibrary.server.value || !ServerSync.active) return
+        val state = runCatching { ServerSync.call("GET", "/api/audiobooks") }.getOrNull() ?: return
+        val files = MusicLibrary.tracks.value.orEmpty().map { it.uri }.toSet()
+        // A book that is a file alone is known here by its address, a folder by its name: the same as the songs.
+        fun local(key: String) = ServerSync.musicUrl(key).takeIf { it in files } ?: key
+        state.optJSONObject("places")?.let { places ->
+            for (key in places.keys()) {
+                val place = places.getJSONObject(key)
+                val book = local(key)
+                val at = place.optLong("at")
+                if (savedAt(context, book) < at) save(context, book, ServerSync.musicUrl(place.getString("path")), (place.optDouble("time") * 1000).toLong(), at)
+            }
+        }
+        state.optJSONObject("cleared")?.let { cleared ->
+            for (key in cleared.keys()) {
+                val book = local(key)
+                val at = cleared.optLong(key)
+                if (saved(context, book) != null && savedAt(context, book) < at) forget(context, book, at)
+            }
+        }
+        state.optJSONObject("done")?.let { done ->
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            for (key in done.keys()) {
+                val book = local(key)
+                val paths = done.getJSONArray(key).let { a -> (0 until a.length()).map { ServerSync.musicUrl(a.getString(it)) } }
+                prefs.edit().putStringSet(DONE + book, listened(context, book) + paths).apply()
+            }
+        }
+        changes.value++
+    }
 
     /** The chapters of [book] listened to their end, by their address. */
     fun listened(context: Context, book: String): Set<String> =
@@ -352,9 +422,11 @@ object Audiobooks {
         // The set handed out by the preferences must not be changed: a copy goes back.
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putStringSet(DONE + book, listened(context, book) + uri).apply()
+        shareDone(book, uri)
     }
 
     private const val DONE = "done	"
+    private const val AT = "at	"
 }
 
 /** What plays now, for the bar of the music page. */
@@ -462,7 +534,7 @@ object MusicPlayer {
     }
 
     /** Keeps the bar of the page up to date with music left playing by an earlier visit. */
-    fun attach(context: Context) = withController(context) {}
+    fun attach(context: Context) { loadBoost(context); withController(context) {} }
 
     /** The audiobook that plays, whose place is kept; null for music. */
     private var book: String? = null
@@ -476,16 +548,29 @@ object MusicPlayer {
     }
     private const val PLACE_EVERY = 10_000L
 
+    /** What was last told to the server, and when: not more often than every few seconds while it plays. */
+    private var shared: Pair<String?, Long>? = null
+    private var sharedAt = 0L
+
     /** Writes down where the audiobook that plays is, or forgets it once listened to the end. */
     private fun keepPlace(player: Player) {
         val book = book ?: return
         val context = app ?: return
         val uri = player.currentMediaItem?.mediaId ?: return
-        if (player.playbackState == Player.STATE_ENDED) {
+        val now = System.currentTimeMillis()
+        val ended = player.playbackState == Player.STATE_ENDED
+        if (ended) {
             Audiobooks.markListened(context, book, uri)
-            Audiobooks.forget(context, book)
-        } else Audiobooks.save(context, book, uri, player.currentPosition)
+            Audiobooks.forget(context, book, now)
+        } else Audiobooks.save(context, book, uri, player.currentPosition, now)
+        val place = (if (ended) null else uri) to (if (ended) 0 else player.currentPosition)
+        if (place != shared && (!player.isPlaying || now - sharedAt > SHARE_EVERY)) {
+            shared = place
+            sharedAt = now
+            Audiobooks.share(book, place.first, place.second, now)
+        }
     }
+    private const val SHARE_EVERY = 8_000L
 
     private fun startBook(context: Context, key: String?) {
         controller?.let(::keepPlace)
@@ -493,6 +578,36 @@ object MusicPlayer {
         app = context.applicationContext
         placeHandler.removeCallbacks(placeTick)
         if (key != null) placeHandler.postDelayed(placeTick, PLACE_EVERY)
+        applyBoost()
+    }
+
+    // --- volume boost of the audiobooks, up to 200%: a LoudnessEnhancer on the sound of the player.
+
+    private val _boost = MutableStateFlow(100)
+    val boost: StateFlow<Int> = _boost.asStateFlow()
+    val BOOST_LEVELS = listOf(100, 150, 200)
+
+    /** The next volume of the audiobooks: 100%, 150%, 200% and again. */
+    fun cycleBoost(context: Context) {
+        val next = BOOST_LEVELS[(BOOST_LEVELS.indexOf(_boost.value) + 1) % BOOST_LEVELS.size]
+        context.getSharedPreferences("audiobooks", Context.MODE_PRIVATE).edit().putInt("boost", next).apply()
+        _boost.value = next
+        applyBoost()
+    }
+
+    internal fun loadBoost(context: Context) {
+        _boost.value = context.getSharedPreferences("audiobooks", Context.MODE_PRIVATE).getInt("boost", 100).takeIf { it in BOOST_LEVELS } ?: 100
+    }
+
+    /** The gain for the audiobook that plays, in millibels: 200% is twice the amplitude, about +6 dB. Music is left as it is. */
+    internal fun boostGain(): Int = if (book != null && _boost.value > 100) (2000 * kotlin.math.log10(_boost.value / 100.0)).toInt() else 0
+
+    internal fun applyBoost() {
+        val enhancer = PlaybackService.enhancer ?: return
+        runCatching {
+            enhancer.setTargetGain(boostGain())
+            enhancer.enabled = boostGain() > 0
+        }
     }
 
     /**
@@ -501,6 +616,18 @@ object MusicPlayer {
      */
     fun playBook(context: Context, key: String, chapters: List<Track>, start: Int? = null) {
         if (chapters.isEmpty()) return
+        loadBoost(context)
+        if (start != null) return startPlayBook(context, key, chapters, start)
+        // Where another device of the account left it, when that is later: not waiting more than a moment for the server.
+        main.launch {
+            withContext(Dispatchers.IO) { kotlinx.coroutines.withTimeoutOrNull(3_000) { Audiobooks.pull(context.applicationContext) } }
+            startPlayBook(context, key, chapters, null)
+        }
+    }
+
+    private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun startPlayBook(context: Context, key: String, chapters: List<Track>, start: Int?) {
         val saved = if (start == null) Audiobooks.saved(context, key) else null
         val index = saved?.let { (uri, _) -> chapters.indexOfFirst { it.uri == uri } }?.takeIf { it >= 0 }
         val items = chapters.map(::item)
@@ -646,6 +773,11 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
             .apply { setShuffleOrder(NextShuffleOrder(IntArray(0))) }
+        // The volume boost of the audiobooks works on the sound of this player.
+        attachEnhancer(player.audioSessionId)
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEnhancer(audioSessionId)
+        })
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -671,6 +803,17 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    private fun attachEnhancer(sessionId: Int) {
+        enhancer?.release()
+        enhancer = if (sessionId == C.AUDIO_SESSION_ID_UNSET) null else runCatching { LoudnessEnhancer(sessionId) }.getOrNull()
+        MusicPlayer.applyBoost()
+    }
+
+    companion object {
+        /** The boost of the sound of the player, while the service runs: see [MusicPlayer.applyBoost]. */
+        internal var enhancer: LoudnessEnhancer? = null
+    }
+
     // Swiping the app away stops the music only when it was not playing.
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
@@ -678,6 +821,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        enhancer?.release()
+        enhancer = null
         session?.run {
             player.release()
             release()

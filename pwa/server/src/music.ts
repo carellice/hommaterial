@@ -203,3 +203,43 @@ export async function upload(req: IncomingMessage, username: string, path: strin
   }
   return relative(dir, file).split(sep).join('/')
 }
+
+// --- audiobooks: where each book was left, shared by the devices of the account -------------------
+
+export type BookPlace = { path: string; time: number; at: number }
+export type BookState = { places: Record<string, BookPlace>; done: Record<string, string[]>; cleared: Record<string, number> }
+
+/** The saved state, made safe to use whatever was stored. [cleared]: when each book was listened to the end. */
+export function bookState(saved: unknown): BookState {
+  const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<BookState>
+  return { places: { ...(s.places ?? {}) }, done: { ...(s.done ?? {}) }, cleared: { ...(s.cleared ?? {}) } }
+}
+
+const name = (v: unknown, max = 1000) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)
+
+/** Sets where [body.book] was left, unless a device already wrote a later place (or the end) for it. */
+export function placeBook(saved: unknown, body: { book?: unknown; path?: unknown; time?: unknown; at?: unknown }): BookState {
+  const state = bookState(saved)
+  const book = name(body.book)
+  const at = Number(body.at)
+  if (!book || !Number.isFinite(at)) throw new HttpError(400, 'Audiolibro non valido')
+  if (Math.max(state.places[book]?.at ?? 0, state.cleared[book] ?? 0) > at) return state
+  const path = name(body.path)
+  if (path) {
+    state.places[book] = { path, time: Math.max(0, Number(body.time) || 0), at }
+    delete state.cleared[book]
+  } else {
+    delete state.places[book]
+    state.cleared[book] = at
+  }
+  return state
+}
+
+export function bookDone(saved: unknown, body: { book?: unknown; path?: unknown }): BookState {
+  const state = bookState(saved)
+  const book = name(body.book)
+  const path = name(body.path)
+  if (!book || !path) throw new HttpError(400, 'Capitolo non valido')
+  state.done[book] = [...new Set([...(state.done[book] ?? []), path])]
+  return state
+}

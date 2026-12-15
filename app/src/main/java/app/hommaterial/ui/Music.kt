@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import android.widget.Toast
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
@@ -418,9 +419,12 @@ private fun bookDetail(context: Context, key: String, chapters: List<Track>): St
 private fun BookHeader(key: String, chapters: List<Track>, onBack: () -> Unit) {
     val context = LocalContext.current
     val now by MusicPlayer.now.collectAsState()
+    // Where the other devices of the account got to, from the home server.
+    val changes by Audiobooks.changes.collectAsState()
+    LaunchedEffect(key) { Audiobooks.pull(context.applicationContext) }
     // Read again as the chapter that plays changes.
-    val detail = remember(key, chapters, now.uri) { bookDetail(context, key, chapters) }
-    val started = remember(key, now.uri) { Audiobooks.saved(context, key) != null }
+    val detail = remember(key, chapters, now.uri, changes) { bookDetail(context, key, chapters) }
+    val started = remember(key, now.uri, changes) { Audiobooks.saved(context, key) != null }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 16.dp, top = 4.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = str(R.string.music_back)) }
@@ -452,8 +456,9 @@ private fun Tracks(
 ) {
     val context = LocalContext.current
     // For an audiobook: the chapters listened to and where it was left, read again as the chapter that plays changes.
-    val listened = remember(book, now.uri, now.playing) { book?.let { Audiobooks.listened(context, it) }.orEmpty() }
-    val saved = remember(book, now.uri, now.playing) { book?.let { Audiobooks.saved(context, it) } }
+    val changes by Audiobooks.changes.collectAsState()
+    val listened = remember(book, now.uri, now.playing, changes) { book?.let { Audiobooks.listened(context, it) }.orEmpty() }
+    val saved = remember(book, now.uri, now.playing, changes) { book?.let { Audiobooks.saved(context, it) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = bottom) {
         item { header() }
         itemsIndexed(list, key = { _, t -> t.uri }) { i, track ->
@@ -687,9 +692,10 @@ private fun Equalizer(playing: Boolean, color: Color) {
     }
 }
 
-private fun duration(ms: Long): String {
+/** 5:07, or from an hour on 10:43:05: long audiobooks read in hours, not in hundreds of minutes. */
+internal fun duration(ms: Long): String {
     val s = ms / 1000
-    return "%d:%02d".format(s / 60, s % 60)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
 @Composable
@@ -1059,6 +1065,23 @@ internal fun MusicFullScreen() {
                         )
                         sleepAt?.let {
                             Text(str(R.string.music_sleep_until, clock(it)), style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                        }
+                    }
+                    // The volume of an audiobook can go up to 200%.
+                    if (now.book != null) {
+                        val boost by MusicPlayer.boost.collectAsState()
+                        IconButton(onClick = { MusicPlayer.cycleBoost(context) }) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.VolumeUp,
+                                    contentDescription = str(R.string.audiobook_boost_level, boost),
+                                    tint = if (boost > 100) colors.primary else LocalContentColor.current,
+                                )
+                                if (boost > 100) Text(
+                                    "$boost%", style = MaterialTheme.typography.labelSmall, color = colors.primary,
+                                    modifier = Modifier.align(Alignment.BottomCenter).offset(y = 14.dp),
+                                )
+                            }
                         }
                     }
                     IconButton(onClick = { sleepOpen = true }) {

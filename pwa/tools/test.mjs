@@ -600,6 +600,23 @@ await test('the tools of Claude see the home as the app and leave the schedules 
   await assert.rejects(() => run('switch', { targets: ['switchbot:9'], on: true }), /No device/);
 });
 
+await test('audiobook places: the latest wins, the end clears the place', async () => {
+  const { placeBook, bookDone, bookState } = await import('../server/src/music.ts');
+  let s = placeBook(null, { book: 'Audiolibri/Libro', path: 'Audiolibri/Libro/01.mp3', time: 120, at: 1000 });
+  assert.deepEqual(s.places['Audiolibri/Libro'], { path: 'Audiolibri/Libro/01.mp3', time: 120, at: 1000 });
+  // An older place from a device that was offline does not go back in time.
+  s = placeBook(s, { book: 'Audiolibri/Libro', path: 'Audiolibri/Libro/01.mp3', time: 10, at: 900 });
+  assert.equal(s.places['Audiolibri/Libro'].time, 120);
+  s = placeBook(s, { book: 'Audiolibri/Libro', path: null, at: 2000 });
+  assert.equal(s.places['Audiolibri/Libro'], undefined);
+  s = placeBook(s, { book: 'Audiolibri/Libro', path: 'Audiolibri/Libro/02.mp3', time: 5, at: 1500 });
+  assert.equal(s.places['Audiolibri/Libro'], undefined);
+  s = bookDone(bookDone(s, { book: 'Audiolibri/Libro', path: 'a' }), { book: 'Audiolibri/Libro', path: 'a' });
+  assert.deepEqual(s.done['Audiolibri/Libro'], ['a']);
+  assert.deepEqual(bookState('rotto'), { places: {}, done: {}, cleared: {} });
+  assert.throws(() => placeBook(null, { book: '', at: 1 }));
+});
+
 if (failures) {
   console.log(`${failures} failed`);
   process.exit(1);

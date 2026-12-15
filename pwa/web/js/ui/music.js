@@ -3,12 +3,12 @@
 import { html, useState, useEffect, useRef } from '../lib.js';
 import { Icon, IconButton, Spinner, Dialog, Menu, useBack } from './common.js';
 import * as store from '../store.js';
-import { get } from '../net.js';
+import { get, post } from '../net.js';
 import { str, plural } from '/shared/i18n.js';
 
 // ——— The library and the player, kept while the app is open ———
 
-const model = { tracks: null, loading: false, failed: false, queue: [], index: -1, playing: false, position: 0, duration: 0, shuffle: false, repeat: false, upload: null, book: null, booksFolder: null };
+const model = { tracks: null, loading: false, failed: false, queue: [], index: -1, playing: false, position: 0, duration: 0, shuffle: false, repeat: false, upload: null, book: null, booksFolder: null, boost: 100 };
 const listeners = new Set();
 const set = (change) => {
   Object.assign(model, change);
@@ -50,12 +50,38 @@ const audio = new Audio();
 audio.preload = 'auto';
 const current = () => model.queue[model.index] ?? null;
 
+// The volume of the audiobooks can go up to 200%, through Web Audio: set up only once a boost is first
+// wanted, since from then on the sound passes there.
+const BOOST = 'hm.audiobooks.boost';
+export const BOOST_LEVELS = [100, 150, 200];
+const boostLevel = () => (BOOST_LEVELS.includes(Number(localStorage.getItem(BOOST))) ? Number(localStorage.getItem(BOOST)) : 100);
+let gain = null;
+function applyBoost() {
+  const level = model.book ? boostLevel() : 100;
+  if (!gain) {
+    if (level === 100 || !window.AudioContext) return;
+    const context = new AudioContext();
+    gain = context.createGain();
+    context.createMediaElementSource(audio).connect(gain).connect(context.destination);
+  }
+  if (gain.context.state === 'suspended') gain.context.resume().catch(() => {});
+  gain.gain.value = level / 100;
+}
+/** The next volume of the audiobooks: 100%, 150%, 200% and again. */
+export function cycleBoost() {
+  localStorage.setItem(BOOST, String(BOOST_LEVELS[(BOOST_LEVELS.indexOf(boostLevel()) + 1) % BOOST_LEVELS.length]));
+  applyBoost();
+  set({ boost: boostLevel() });
+}
+
 function load(index, autoplay = true, at = 0) {
   const track = model.queue[index];
   if (!track) return;
   set({ index, position: at, duration: track.duration / 1000 });
   audio.src = fileUrl(track);
   if (at) audio.addEventListener('loadedmetadata', () => { audio.currentTime = at; }, { once: true });
+  applyBoost();
+  set({ boost: boostLevel() });
   if (autoplay) audio.play().catch(() => set({ playing: false }));
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -96,11 +122,31 @@ const bookChapters = (tracks, key) => tracks.filter((t) => isBook(t) && bookKey(
 // Where each book was left: its chapter and the seconds into it, kept in the browser.
 const PLACES = 'hm.audiobooks';
 const places = () => { try { return JSON.parse(localStorage.getItem(PLACES) || '{}') || {}; } catch { return {}; } };
-function setPlace(key, place) {
+// [at]: when the place was written, to keep the latest among the devices of the account.
+function setPlace(key, place, share = true) {
   const all = places();
-  if (place) all[key] = place;
+  const at = place?.at ?? Date.now();
+  if (place) all[key] = { ...place, at };
   else delete all[key];
   localStorage.setItem(PLACES, JSON.stringify(all));
+  // The other devices of the account go on from here: the server keeps the latest place of each book.
+  if (share) post('/api/audiobooks/place', { book: key, path: place?.path ?? null, time: place?.time ?? 0, at }).catch(() => {});
+}
+/** Takes the places and chapters listened to of the other devices, where they are later than the ones of here. */
+export async function pullPlaces() {
+  let state;
+  try { state = await get('/api/audiobooks'); } catch { return; }
+  const mine = places();
+  for (const [key, place] of Object.entries(state.places ?? {})) {
+    if ((mine[key]?.at ?? 0) < place.at) setPlace(key, place, false);
+  }
+  for (const [key, at] of Object.entries(state.cleared ?? {})) {
+    if (mine[key] && (mine[key].at ?? 0) < at) setPlace(key, null, false);
+  }
+  const done = listened();
+  for (const [key, paths] of Object.entries(state.done ?? {})) done[key] = [...new Set([...(done[key] ?? []), ...paths])];
+  localStorage.setItem(DONE, JSON.stringify(done));
+  set({});
 }
 // The chapters of each book listened to their end, by their path.
 const DONE = 'hm.audiobooks.done';
@@ -109,6 +155,7 @@ function markListened(key, path) {
   const all = listened();
   all[key] = [...new Set([...(all[key] ?? []), path])];
   localStorage.setItem(DONE, JSON.stringify(all));
+  post('/api/audiobooks/done', { book: key, path }).catch(() => {});
 }
 function keepPlace() {
   const track = current();
@@ -116,9 +163,11 @@ function keepPlace() {
 }
 
 /** Plays the audiobook [key] of [chapters]: from the chapter at [start] when given, else from where it was left. */
-export function playBook(key, chapters, start) {
+export async function playBook(key, chapters, start) {
   if (!chapters.length) return;
   keepPlace();
+  // Where another device of the account left it, when that is later.
+  if (start == null) await Promise.race([pullPlaces(), new Promise((r) => setTimeout(r, 3000))]);
   const saved = start == null ? places()[key] : null;
   const index = saved ? chapters.findIndex((t) => t.path === saved.path) : -1;
   set({ queue: chapters, shuffle: false, repeat: false, book: key });
@@ -163,7 +212,7 @@ export function stop() {
   set({ queue: [], index: -1, playing: false });
 }
 
-audio.addEventListener('play', () => set({ playing: true }));
+audio.addEventListener('play', () => { if (gain) applyBoost(); set({ playing: true }); });
 audio.addEventListener('pause', () => { keepPlace(); set({ playing: false }); });
 audio.addEventListener('ended', () => {
   if (model.book && current()) markListened(model.book, current().path);
@@ -257,7 +306,12 @@ const VIEWS = [['songs', 'music_songs'], ['recent', 'music_recent'], ['albums', 
 const RECENT_SHOWN = 100;
 const recent = (tracks) => [...tracks].sort((a, b) => b.modified - a.modified).slice(0, RECENT_SHOWN);
 const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const time = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
+// 5:07, or from an hour on 10:43:05: long audiobooks read in hours, not in hundreds of minutes.
+const time = (s) => {
+  if (!Number.isFinite(s)) return '0:00';
+  const two = (n) => String(Math.floor(n)).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two((s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+};
 
 function groups(tracks, view) {
   const by = new Map();
@@ -387,6 +441,8 @@ function bookDetail(key, chapters) {
 function Books({ books, shown, open, onOpen, onBack }) {
   // Drawn again as the place in the book moves.
   const m = useModel();
+  // Where the other devices of the account got to.
+  useEffect(() => { pullPlaces(); }, []);
   if (open) {
     const chapters = bookChapters(books, open);
     return html`
@@ -514,6 +570,8 @@ function FullPlayer({ onClose }) {
       <div class="music-full-top">
         <${IconButton} icon="expand_more" label=${str('music_close')} onClick=${onClose} />
         <span class="grow label-large" style="text-align:center">${str('music_now_playing')}</span>
+        ${m.book && html`<${IconButton} icon="volume_up" label=${str('audiobook_boost_level', m.boost)} cls=${m.boost > 100 ? 'music-on' : ''} onClick=${cycleBoost} />`}
+        ${m.book && m.boost > 100 && html`<span class="label-small music-on">${m.boost}%</span>`}
         <${IconButton} icon="queue_music" label=${str('music_queue')} onClick=${() => setQueueOpen(true)} />
         <${IconButton} icon="stop" label=${str('music_stop')} onClick=${stop} />
       </div>
