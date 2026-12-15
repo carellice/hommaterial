@@ -1070,19 +1070,22 @@ internal fun MusicFullScreen() {
                     // The volume of an audiobook can go up to 200%.
                     if (now.book != null) {
                         val boost by MusicPlayer.boost.collectAsState()
-                        IconButton(onClick = { MusicPlayer.cycleBoost(context) }) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.VolumeUp,
-                                    contentDescription = str(R.string.audiobook_boost_level, boost),
-                                    tint = if (boost > 100) colors.primary else LocalContentColor.current,
-                                )
-                                if (boost > 100) Text(
-                                    "$boost%", style = MaterialTheme.typography.labelSmall, color = colors.primary,
-                                    modifier = Modifier.align(Alignment.BottomCenter).offset(y = 14.dp),
-                                )
-                            }
+                        val icon = @Composable {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.VolumeUp,
+                                contentDescription = str(R.string.audiobook_boost_level, boost),
+                                tint = if (boost > 100) colors.primary else LocalContentColor.current,
+                            )
                         }
+                        // Boosted, the percentage sits next to the icon, where it is read in full.
+                        if (boost > 100) TextButton(
+                            onClick = { MusicPlayer.cycleBoost(context) },
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) {
+                            icon()
+                            Spacer(Modifier.width(4.dp))
+                            Text("$boost%", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                        } else IconButton(onClick = { MusicPlayer.cycleBoost(context) }) { icon() }
                     }
                     IconButton(onClick = { sleepOpen = true }) {
                         Icon(
