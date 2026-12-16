@@ -33,7 +33,7 @@
     <string name="update_download_error">Download non riuscito (errore %1$d)</string>
     <string name="update_download_failed">Download non riuscito</string>
     <string name="update_not_apk">Il file scaricato non è un APK valido</string>
-    <string name="update_not_app">Il file scaricato non è Hommaterial</string>
+    <string name="update_not_app">Il file scaricato non è D Home</string>
     <string name="update_wrong_key">L\'aggiornamento è firmato con una chiave diversa da quella dell\'app installata</string>
     <string name="quick_unknown_state">%1$s: stato sconosciuto, apri l\'app</string>
     <string name="quick_not_found">Dispositivo non trovato, apri l\'app</string>
@@ -101,7 +101,7 @@
     <string name="update_download_no_connection">Download non riuscito, controlla la connessione</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
     <string name="update_title">Aggiornamento disponibile</string>
-    <string name="update_text">Hommaterial %1$s%2$s. Hai la versione %3$s.</string>
+    <string name="update_text">D Home %1$s%2$s. Hai la versione %3$s.</string>
     <string name="update_now">Aggiorna</string>
     <string name="update_later">Più tardi</string>
     <string name="span_day">24 ore</string>
@@ -156,7 +156,7 @@
     <string name="warning_6_text">Il software è fornito così com\'è. Gli autori non rispondono di danni, blocchi dell\'account o altre conseguenze del suo uso.</string>
     <string name="onboarding_accept">Ho letto le avvertenze e uso l\'app a mio rischio</string>
     <string name="continue_">Continua</string>
-    <string name="welcome">Benvenuto in Hommaterial</string>
+    <string name="welcome">Benvenuto in D Home</string>
     <string name="tagline">Un modo veloce ed essenziale per comandare la casa, sul tuo server e senza cedere i tuoi dati.</string>
     <string name="onboarding_purpose">A cosa serve</string>
     <string name="onboarding_before">Prima di iniziare</string>
@@ -167,7 +167,7 @@
     <string name="alert_lower">Abbassa la soglia</string>
     <string name="alert_raise">Alza la soglia</string>
     <string name="alerts_note">Controllo circa ogni 15 minuti, più di rado a telefono fermo.</string>
-    <string name="alerts_disabled">Le notifiche di Hommaterial sono disattivate nelle impostazioni del telefono.</string>
+    <string name="alerts_disabled">Le notifiche di D Home sono disattivate nelle impostazioni del telefono.</string>
     <string name="alert_notification_above">Sopra la soglia di %1$s</string>
     <string name="alert_notification_below">Sotto la soglia di %1$s</string>
     <string name="timer_done_title">%1$s spento</string>
@@ -201,7 +201,7 @@
     <string name="backup_import">Importa da file</string>
     <string name="backup_exported">Backup salvato</string>
     <string name="backup_imported">Backup importato</string>
-    <string name="backup_invalid">Questo file non è un backup di Hommaterial</string>
+    <string name="backup_invalid">Questo file non è un backup di D Home</string>
     <string name="backup_failed">Lettura o scrittura del file non riuscita</string>
     <string name="s_data">Dati</string>
     <string name="history_clear">Cancella la cronologia dei sensori</string>
@@ -211,7 +211,7 @@
     <string name="history_clear_title">Cancellare la cronologia?</string>
     <string name="history_clear_text">Le letture di temperatura e umidità raccolte finora vengono cancellate e i grafici ripartono da zero.</string>
     <string name="history_clear_confirm">Elimina</string>
-    <string name="update_to">Aggiorna a Hommaterial %1$s</string>
+    <string name="update_to">Aggiorna a D Home %1$s</string>
     <string name="s_rooms">Stanze</string>
     <string name="rooms_text">Le stanze impostate qui valgono solo per questa app e non cambiano niente nei servizi dei dispositivi. Tocca una stanza per rinominarla e scegliere i suoi dispositivi.</string>
     <string name="rooms_reset">Torna alle stanze dei servizi</string>
@@ -250,7 +250,7 @@
     <string name="shortcuts_count">%1$d su %2$d scelte</string>
     <string name="shortcuts_use_favorites">Usa i preferiti</string>
     <string name="s_widget">Widget in home</string>
-    <string name="widget_text">Queste scelte valgono per tutti i widget di Hommaterial nella schermata Home.</string>
+    <string name="widget_text">Queste scelte valgono per tutti i widget di D Home nella schermata Home.</string>
     <string name="widget_items">Cosa mostrare</string>
     <string name="widget_items_default">Adesso: i preferiti</string>
     <string name="widget_items_none">Adesso: niente</string>
@@ -395,7 +395,7 @@
     <string name="lgtv_search_again">Cerca di nuovo</string>
     <string name="lgtv_asking">Accetta la richiesta sullo schermo del TV, con il suo telecomando.</string>
     <string name="lgtv_paired">%1$s abbinato</string>
-    <string name="lgtv_hello">Hommaterial è collegato</string>
+    <string name="lgtv_hello">D Home è collegato</string>
     <string name="lgtv_test">%1$s · tocca per mostrare un messaggio sul TV</string>
     <string name="lgtv_remove">Rimuovi</string>
     <string name="lgtv_remove_title">Rimuovere %1$s?</string>
@@ -724,7 +724,7 @@
     <string name="server_restore">Torna a quelli di prima</string>
     <string name="server_saved_offline">Server non raggiungibile: salvato sul telefono, lo invio appena torna la connessione</string>
     <string name="server_off_now">Il server di casa non è in uso</string>
-    <string name="server_not_ours">Il server non ha aperto la sessione: è davvero Hommaterial?</string>
+    <string name="server_not_ours">Il server non ha aperto la sessione: è davvero D Home?</string>
     <string name="server_expired">Sessione scaduta: accedi di nuovo in Impostazioni › Server di casa</string>
     <string name="server_outdated">Il server di casa non ha ancora questa funzione: si aggiorna da solo di notte, oppure esegui sudo hommaterial-aggiorna</string>
     <string name="server_redirect">Il server risponde con un reindirizzamento: controlla l\'indirizzo (http o https, porta)</string>
@@ -749,7 +749,7 @@
     <string name="s_voice">Comandi vocali</string>
     <string name="voice_settings_text">Il microfono dell\'app. Le frasi vocali dei dispositivi personalizzati hanno sempre la precedenza. Queste scelte valgono solo per questo dispositivo.</string>
     <string name="assist_listening">Ti ascolto…</string>
-    <string name="assist_open_app">Apri Hommaterial</string>
+    <string name="assist_open_app">Apri D Home</string>
     <string name="assist_again">Parla di nuovo</string>
     <string name="alexa_no_reply">Fatto.</string>
     <string name="alexa_read">Leggi ad alta voce</string>

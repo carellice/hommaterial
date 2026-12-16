@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Hommaterial</string>
+    <string name="app_name" translatable="false">D Home</string>
     <string name="widget_name">Favorites</string>
     <string name="widget_description">Your favorite devices: a tap turns them on or off.</string>
     <string name="no_connection">No connection</string>
@@ -35,7 +35,7 @@
     <string name="update_download_error">Download failed (error %1$d)</string>
     <string name="update_download_failed">Download failed</string>
     <string name="update_not_apk">The downloaded file is not a valid APK</string>
-    <string name="update_not_app">The downloaded file is not Hommaterial</string>
+    <string name="update_not_app">The downloaded file is not D Home</string>
     <string name="update_wrong_key">The update is signed with a different key from the installed app</string>
     <string name="quick_unknown_state">%1$s: unknown state, open the app</string>
     <string name="quick_not_found">Device not found, open the app</string>
@@ -104,7 +104,7 @@
     <string name="update_download_no_connection">Download failed, check the connection</string>
     <string name="update_failed">Update failed</string>
     <string name="update_title">Update available</string>
-    <string name="update_text">Hommaterial %1$s%2$s. You have version %3$s.</string>
+    <string name="update_text">D Home %1$s%2$s. You have version %3$s.</string>
     <string name="update_size" translatable="false">" (%1$.1f MB)"</string>
     <string name="update_now">Update</string>
     <string name="update_later">Later</string>
@@ -164,7 +164,7 @@
     <string name="warning_6_text">The software is provided as is. The authors are not liable for damage, account suspensions or other consequences of its use.</string>
     <string name="onboarding_accept">I have read the warnings and use the app at my own risk</string>
     <string name="continue_">Continue</string>
-    <string name="welcome">Welcome to Hommaterial</string>
+    <string name="welcome">Welcome to D Home</string>
     <string name="tagline">A quick, no-frills way to control your home, self-hosted and private.</string>
     <string name="onboarding_purpose">What it is for</string>
     <string name="onboarding_before">Before you start</string>
@@ -175,7 +175,7 @@
     <string name="alert_lower">Lower the threshold</string>
     <string name="alert_raise">Raise the threshold</string>
     <string name="alerts_note">Checked about every 15 minutes, less often while the phone is idle.</string>
-    <string name="alerts_disabled">Notifications for Hommaterial are turned off in the phone settings.</string>
+    <string name="alerts_disabled">Notifications for D Home are turned off in the phone settings.</string>
     <string name="alert_notification_above">Above the %1$s threshold</string>
     <string name="alert_notification_below">Below the %1$s threshold</string>
     <string name="timer_done_title">%1$s turned off</string>
@@ -210,7 +210,7 @@
     <string name="backup_import">Import from a file</string>
     <string name="backup_exported">Backup saved</string>
     <string name="backup_imported">Backup imported</string>
-    <string name="backup_invalid">This file is not a Hommaterial backup</string>
+    <string name="backup_invalid">This file is not a D Home backup</string>
     <string name="backup_failed">Could not read or write the file</string>
     <string name="s_data">Data</string>
     <string name="history_clear">Clear the sensor history</string>
@@ -220,7 +220,7 @@
     <string name="history_clear_title">Clear the history?</string>
     <string name="history_clear_text">The temperature and humidity readings collected so far are deleted and the charts start again from scratch.</string>
     <string name="history_clear_confirm">Clear</string>
-    <string name="update_to">Update to Hommaterial %1$s</string>
+    <string name="update_to">Update to D Home %1$s</string>
     <string name="s_rooms">Rooms</string>
     <string name="rooms_text">The rooms set here are only for this app and change nothing in the services of the devices. Tap a room to rename it and choose its devices.</string>
     <string name="rooms_reset">Go back to the rooms of the services</string>
@@ -259,7 +259,7 @@
     <string name="shortcuts_count">%1$d of %2$d chosen</string>
     <string name="shortcuts_use_favorites">Use the favorites</string>
     <string name="s_widget">Home screen widget</string>
-    <string name="widget_text">These choices apply to every Hommaterial widget on the home screen.</string>
+    <string name="widget_text">These choices apply to every D Home widget on the home screen.</string>
     <string name="widget_items">What to show</string>
     <string name="widget_items_default">Now: the favorites</string>
     <string name="widget_items_none">Now: nothing</string>
@@ -406,7 +406,7 @@
     <string name="lgtv_search_again">Search again</string>
     <string name="lgtv_asking">Accept the request on the TV screen, with its remote.</string>
     <string name="lgtv_paired">%1$s paired</string>
-    <string name="lgtv_hello">Hommaterial is connected</string>
+    <string name="lgtv_hello">D Home is connected</string>
     <string name="lgtv_test">%1$s · tap to show a message on the TV</string>
     <string name="lgtv_remove">Remove</string>
     <string name="lgtv_remove_title">Remove %1$s?</string>
@@ -733,7 +733,7 @@
     <string name="server_restore">Go back to the data from before</string>
     <string name="server_saved_offline">Server unreachable: saved on the phone, it goes as soon as the connection is back</string>
     <string name="server_off_now">The home server is not in use</string>
-    <string name="server_not_ours">The server did not open the session: is it really Hommaterial?</string>
+    <string name="server_not_ours">The server did not open the session: is it really D Home?</string>
     <string name="server_expired">Session expired: sign in again in Settings › Home server</string>
     <string name="server_outdated">The home server does not have this feature yet: it updates by itself at night, or run sudo hommaterial-aggiorna</string>
     <string name="server_redirect">The server answers with a redirect: check the address (http or https, port)</string>
@@ -758,7 +758,7 @@
     <string name="s_voice">Voice commands</string>
     <string name="voice_settings_text">The microphone of the app. The voice phrases of the custom devices always come first. These choices apply to this device only.</string>
     <string name="assist_listening">Listening…</string>
-    <string name="assist_open_app">Open Hommaterial</string>
+    <string name="assist_open_app">Open D Home</string>
     <string name="assist_again">Speak again</string>
     <string name="alexa_no_reply">Done.</string>
     <string name="alexa_read">Read aloud</string>

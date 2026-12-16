@@ -1,6 +1,6 @@
-# Hommaterial sul server di casa
+# D Home sul server di casa
 
-La versione web di Hommaterial, da installare su un server di casa con
+La versione web di D Home, da installare su un server di casa con
 [CasaOS](https://casaos.zimaspace.com/) (o qualsiasi computer Linux con Docker): la stessa app,
 da aprire nel browser o da installare sulla schermata Home di qualsiasi telefono, tablet o
 computer, iPhone compresi. Le avvertenze dell'app Android valgono anche qui: **uso a proprio
@@ -11,7 +11,7 @@ Le parole sono quelle dell'app Android (`tools/strings.py` le prende da `app/src
 backup è lo stesso file: si esporta da una e si importa nell'altra.
 
 <p align="center">
-  <a href="../docs/video/hommaterial-promo.mp4"><img src="../docs/video/anteprima.gif" alt="Presentazione animata di Hommaterial" width="640"></a>
+  <a href="../docs/video/hommaterial-promo.mp4"><img src="../docs/video/anteprima.gif" alt="Presentazione animata di D Home" width="640"></a>
 </p>
 
 ## Perché un server
@@ -118,7 +118,7 @@ della musica, "Controlla la cartella Audiolibri" dice se la cartella c'è e quan
 
 ## Claude
 
-Facoltativo: collega Hommaterial a [Claude](https://claude.ai) e comanda la casa scrivendogli,
+Facoltativo: collega D Home a [Claude](https://claude.ai) e comanda la casa scrivendogli,
 dall'app Claude sul telefono, da claude.ai o da Claude Desktop: "accendi la plafoniera",
 "spegni tutto in sala alle 23", "che temperatura c'è in camera?".
 Claude vede e usa quello che vede l'app: dispositivi, gruppi, dispositivi personalizzati,
@@ -133,13 +133,13 @@ curl -fsSL https://raw.githubusercontent.com/carellice/hommaterial/main/pwa/casa
 
 Lo script fa da solo quello che può e guida nel resto:
 
-1. apre in Hommaterial una porta solo per Claude, raggiungibile dal server stesso;
+1. apre in D Home una porta solo per Claude, raggiungibile dal server stesso;
 2. la pubblica su Internet con **Tailscale Funnel**: Claude comanda la casa dai server di Anthropic,
    che il tuo Tailscale non vede. È pubblica solo quella porta, con la pagina di accesso e
    l'endpoint MCP: l'app resta visibile solo nel tuo Tailscale. La prima volta Tailscale può
    chiedere di attivare HTTPS e Funnel dal suo pannello: lo script dice dove e aspetta;
 3. stampa l'indirizzo da incollare su claude.ai in **Impostazioni → Connettori → Aggiungi
-   connettore personalizzato**. Con **Connetti** si apre la pagina di Hommaterial: si entra con
+   connettore personalizzato**. Con **Connetti** si apre la pagina di D Home: si entra con
    nome utente e password del proprio account. Ognuno collega il suo Claude al suo account.
 
 Senza Tailscale lo script chiede l'indirizzo HTTPS di un tuo Cloudflare Tunnel o reverse proxy.

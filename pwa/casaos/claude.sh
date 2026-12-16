@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Collega Claude (l'app sul telefono, claude.ai e Claude Desktop) a Hommaterial: dopo, in una chat
+# Collega Claude (l'app sul telefono, claude.ai e Claude Desktop) a D Home: dopo, in una chat
 # con Claude basta scrivere "accendi la plafoniera". Facoltativo, da lanciare dopo installa.sh.
 #
 # Sul server, via SSH o dal terminale di CasaOS:
@@ -9,8 +9,8 @@
 #   sudo hommaterial-claude --spegni   chiude l'accesso di Claude
 #
 # Claude comanda la casa dai server di Anthropic, su Internet: lo script apre con Tailscale Funnel
-# una porta solo per Claude. Lì Hommaterial mostra una pagina di accesso e l'endpoint MCP, mai l'app:
-# entra solo chi ha nome utente e password di un account Hommaterial.
+# una porta solo per Claude. Lì D Home mostra una pagina di accesso e l'endpoint MCP, mai l'app:
+# entra solo chi ha nome utente e password di un account D Home.
 
 set -euo pipefail
 
@@ -73,13 +73,13 @@ ts_name() {
   "${TS[@]}" status --json 2>/dev/null | grep -o '"DNSName": *"[^"]*"' | head -n1 | sed 's/.*"\([^"]*\)"$/\1/; s/\.$//'
 }
 
-# --- Hommaterial -----------------------------------------------------------------------------------
+# --- D Home -----------------------------------------------------------------------------------
 
 port_free() {
   ! (ss -ltnH 2>/dev/null || netstat -ltn 2>/dev/null) | awk '{print $4}' | grep -Eq "[:.]$1\$"
 }
 
-set_env() { # set_env NOME valore: nel .env di Hommaterial
+set_env() { # set_env NOME valore: nel .env di D Home
   sed -i "/^$1=/d" "$ENV_FILE"
   printf '%s=%s\n' "$1" "$2" >>"$ENV_FILE"
 }
@@ -102,7 +102,7 @@ mcp_answers() { curl -fs --max-time 5 "http://127.0.0.1:$MCP_PORT/.well-known/oa
 app_answers() { curl -fs --max-time 5 "http://127.0.0.1:$PORT/api/session" >/dev/null 2>&1; }
 
 wait_mcp() {
-  printf "    Attendo che Hommaterial risponda"
+  printf "    Attendo che D Home risponda"
   for _ in $(seq 1 60); do
     if mcp_answers; then printf "\n"; return 0; fi
     printf "."
@@ -136,14 +136,14 @@ turn_off() {
   set_env MCP_HOST ""
   set_env MCP_FUNNEL_PORT ""
   recreate
-  ok "Claude non può più raggiungere Hommaterial. Per riaprire: sudo hommaterial-claude"
+  ok "Claude non può più raggiungere D Home. Per riaprire: sudo hommaterial-claude"
   info "Su claude.ai puoi anche togliere il connettore: Impostazioni → Connettori."
 }
 
 # --- main -----------------------------------------------------------------------------------------
 
 main() {
-  printf "${V}${B}\n  Hommaterial · collega Claude\n${R}\n"
+  printf "${V}${B}\n  D Home · collega Claude\n${R}\n"
   info "Dopo, in una chat con Claude (telefono, computer o claude.ai) potrai scrivere"
   info "\"accendi la plafoniera\", \"spegni tutto in sala alle 23\", \"aggiungi il latte alla spesa\"."
 
@@ -159,12 +159,12 @@ main() {
   for dir in "/var/lib/casaos/apps/$APP" "/opt/$APP"; do
     [ -f "$dir/.env" ] && { APP_DIR="$dir"; break; }
   done
-  [ -n "$APP_DIR" ] || fail "Hommaterial non è installata qui. Installala prima con installa.sh (vedi il README)."
+  [ -n "$APP_DIR" ] || fail "D Home non è installata qui. Installala prima con installa.sh (vedi il README)."
   ENV_FILE="$APP_DIR/.env"
   # shellcheck disable=SC1090
   set -a; . "$ENV_FILE"; set +a
-  app_answers || fail "Hommaterial non risponde su http://127.0.0.1:$PORT. Guarda i log con: docker logs $APP"
-  ok "Hommaterial trovata in $APP_DIR"
+  app_answers || fail "D Home non risponde su http://127.0.0.1:$PORT. Guarda i log con: docker logs $APP"
+  ok "D Home trovata in $APP_DIR"
   install_self
 
   case "${1:-}" in
@@ -189,7 +189,7 @@ main() {
   fi
 
   # --- la porta per Claude ---------------------------------------------------------------------
-  step "Preparo Hommaterial per Claude"
+  step "Preparo D Home per Claude"
   local before_port="${MCP_PORT:-}" before_host="${MCP_HOST:-}"
   if [ -z "${MCP_PORT:-}" ]; then
     MCP_PORT=""
@@ -208,12 +208,12 @@ main() {
     recreate
   fi
   if ! wait_mcp; then
-    warn "Hommaterial risponde, ma non ancora a Claude: serve una versione più recente."
+    warn "D Home risponde, ma non ancora a Claude: serve una versione più recente."
     if command -v hommaterial-aggiorna >/dev/null && ask_yes "La aggiorno adesso? (qualche minuto)" s; then
       hommaterial-aggiorna --forza
       wait_mcp || fail "Ancora niente. Guarda i log con: docker logs $APP"
     else
-      fail "Aggiorna Hommaterial (sudo hommaterial-aggiorna) e rilancia questo script."
+      fail "Aggiorna D Home (sudo hommaterial-aggiorna) e rilancia questo script."
     fi
   fi
   ok "Porta per Claude pronta: $MCP_PORT"
@@ -232,7 +232,7 @@ main() {
     step "Apro a Claude la porta con Tailscale Funnel"
     info "Claude raggiunge la casa dai server di Anthropic, quindi serve un indirizzo pubblico."
     info "Funnel pubblica ${B}solo la porta per Claude${R}: l'app resta visibile solo nel tuo Tailscale,"
-    info "e per entrare serve nome utente e password di un account Hommaterial."
+    info "e per entrare serve nome utente e password di un account D Home."
     local served fport="" target="http://127.0.0.1:$MCP_PORT" p t
     served=$(ts_served)
     for p in ${MCP_FUNNEL_PORT:-} $FUNNEL_PORTS; do
@@ -259,7 +259,7 @@ main() {
     url="https://$name"
     [ "$fport" = 443 ] || url="$url:$fport"
     url="$url/mcp"
-    ok "Claude può raggiungere Hommaterial su $url"
+    ok "Claude può raggiungere D Home su $url"
     printf "    Controllo l'indirizzo"
     local reached=0
     for _ in $(seq 1 12); do
@@ -278,17 +278,17 @@ main() {
   info "1. Dal computer apri ${B}https://claude.ai/settings/connectors${R}"
   info "   (o nell'app Claude: Impostazioni → Connettori)"
   info "2. Tocca ${B}Aggiungi connettore personalizzato${R} e scrivi:"
-  info "     Nome:  ${B}Hommaterial${R}"
+  info "     Nome:  ${B}D Home${R}"
   info "     URL:   ${B}$url${R}"
-  info "3. Tocca ${B}Connetti${R}: si apre la pagina di Hommaterial. Accedi con il ${B}tuo account${R}"
-  info "   di Hommaterial (lo stesso nome utente e password dell'app) e consenti."
+  info "3. Tocca ${B}Connetti${R}: si apre la pagina di D Home. Accedi con il ${B}tuo account${R}"
+  info "   di D Home (lo stesso nome utente e password dell'app) e consenti."
   info "4. Fatto, anche nell'app Claude del telefono. Prova a scrivere: ${B}\"che temperatura c'è in casa?\"${R}"
   echo
   info "Ogni persona della famiglia collega il suo Claude con il suo account: ognuno comanda la sua casa."
   info "${D}I connettori personalizzati ci sono nei piani di Claude a pagamento (Pro, Max, Team, Enterprise);${R}"
-  info "${D}nel piano gratuito sono limitati. Se in chat Claude non usa Hommaterial, attivalo dal pulsante + → Connettori.${R}"
+  info "${D}nel piano gratuito sono limitati. Se in chat Claude non usa D Home, attivalo dal pulsante + → Connettori.${R}"
   echo
-  info "Scollegare Claude: in Hommaterial, Impostazioni → Account → Claude."
+  info "Scollegare Claude: in D Home, Impostazioni → Account → Claude."
   info "Chiudere del tutto l'accesso dall'esterno: ${B}sudo hommaterial-claude --spegni${R}"
 }
 

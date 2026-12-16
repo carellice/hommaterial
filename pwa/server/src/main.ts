@@ -850,7 +850,7 @@ route('POST', '/api/push/unsubscribe', async (req, res) => {
   ok(res)
 })
 route('POST', '/api/push/test', async (_req, res) => {
-  await push({ title: 'Hommaterial', body: str('srv_push_test'), url: '/', tag: 'test' })
+  await push({ title: 'D Home', body: str('srv_push_test'), url: '/', tag: 'test' })
   ok(res)
 })
 
@@ -900,12 +900,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 function certificatePage(req: IncomingMessage): string {
   const host = (req.headers.host ?? '').split(':')[0]
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hommaterial · certificato</title><style>body{font-family:system-ui,sans-serif;background:#FAF8FF;color:#1A1B21;max-width:560px;margin:auto;padding:24px;line-height:1.5}
+<title>D Home · certificato</title><style>body{font-family:system-ui,sans-serif;background:#FAF8FF;color:#1A1B21;max-width:560px;margin:auto;padding:24px;line-height:1.5}
 a.b{display:inline-block;background:#1A3FB0;color:#fff;padding:14px 22px;border-radius:99px;text-decoration:none;font-weight:600}li{margin:6px 0}</style></head><body>
-<h1>Installa il certificato di Hommaterial</h1><p>Serve una volta sola per telefono: dopo, Hommaterial si apre in HTTPS e si può installare come app.</p>
+<h1>Installa il certificato di D Home</h1><p>Serve una volta sola per telefono: dopo, D Home si apre in HTTPS e si può installare come app.</p>
 <p><a class="b" href="/hommaterial-ca.crt">Scarica il certificato</a></p>
 <h3>Android</h3><ol><li>Scarica il file qui sopra.</li><li>Impostazioni → Sicurezza e privacy → Altre impostazioni di sicurezza → Installa da memoria → <b>Certificato CA</b>.</li><li>Scegli <i>hommaterial-ca.crt</i> e conferma.</li></ol>
-<h3>iPhone</h3><ol><li>Apri questa pagina con Safari e scarica il file.</li><li>Impostazioni → Profilo scaricato → Installa.</li><li>Impostazioni → Generali → Info → Impostazioni attendibilità certificati → attiva <i>Hommaterial CA</i>.</li></ol>
+<h3>iPhone</h3><ol><li>Apri questa pagina con Safari e scarica il file.</li><li>Impostazioni → Profilo scaricato → Installa.</li><li>Impostazioni → Generali → Info → Impostazioni attendibilità certificati → attiva <i>D Home CA</i>.</li></ol>
 <p>Poi apri <b>https://${host}:${HTTPS_PORT}</b></p></body></html>`
 }
 
@@ -917,7 +917,7 @@ const configure = <T extends { requestTimeout: number; headersTimeout: number }>
   return server
 }
 
-configure(createHttp(handle)).listen(PORT, () => console.log(`Hommaterial ${VERSION} su http://0.0.0.0:${PORT}`))
+configure(createHttp(handle)).listen(PORT, () => console.log(`D Home ${VERSION} su http://0.0.0.0:${PORT}`))
 
 if (MCP_PORT > 0) mcp.start(MCP_PORT, VERSION)
 
@@ -925,5 +925,5 @@ const cert = join(certDir, 'server.crt')
 const key = join(certDir, 'server.key')
 if (existsSync(cert) && existsSync(key)) {
   configure(createHttps({ cert: readFileSync(cert), key: readFileSync(key) }, handle))
-    .listen(HTTPS_PORT, () => console.log(`Hommaterial in HTTPS su https://0.0.0.0:${HTTPS_PORT}`))
+    .listen(HTTPS_PORT, () => console.log(`D Home in HTTPS su https://0.0.0.0:${HTTPS_PORT}`))
 }

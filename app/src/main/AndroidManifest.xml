@@ -105,7 +105,7 @@
             android:name=".quick.PowerTile1"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 1"
+            android:label="D Home 1"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -115,7 +115,7 @@
             android:name=".quick.PowerTile2"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 2"
+            android:label="D Home 2"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -125,7 +125,7 @@
             android:name=".quick.PowerTile3"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 3"
+            android:label="D Home 3"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -135,7 +135,7 @@
             android:name=".quick.PowerTile4"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 4"
+            android:label="D Home 4"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -145,7 +145,7 @@
             android:name=".quick.PowerTile5"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 5"
+            android:label="D Home 5"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -155,7 +155,7 @@
             android:name=".quick.PowerTile6"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 6"
+            android:label="D Home 6"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -165,7 +165,7 @@
             android:name=".quick.PowerTile7"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 7"
+            android:label="D Home 7"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -175,7 +175,7 @@
             android:name=".quick.PowerTile8"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 8"
+            android:label="D Home 8"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -185,7 +185,7 @@
             android:name=".quick.PowerTile9"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 9"
+            android:label="D Home 9"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -195,7 +195,7 @@
             android:name=".quick.PowerTile10"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Hommaterial 10"
+            android:label="D Home 10"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

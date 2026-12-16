@@ -85,7 +85,7 @@ try {
     try {
         Write-Utf8 $gradlePath (($gradle -replace 'versionName = "[0-9.]+"', "versionName = `"$next`"") -replace 'versionCode = [0-9]+', "versionCode = $($code + 1)")
         Write-Utf8 $webPath ($previousWeb -replace "APP_VERSION = '[0-9.]+'", "APP_VERSION = '$next'")
-        Write-Host "Preparazione Hommaterial $next..."
+        Write-Host "Preparazione D Home $next..."
         $assets = New-Object 'System.Collections.Generic.List[string]'
         $androidMigration = $false
         Invoke-Checked (Join-Path $root 'gradlew.bat') @('testReleaseUnitTest', 'assembleRelease', '--no-daemon')
@@ -127,7 +127,7 @@ try {
         $versionCommitted = $true
         Invoke-Checked 'git' @('push', 'origin', 'main')
         $commit = & git rev-parse HEAD
-        Invoke-Checked 'gh' (@('release', 'create', $tag, '--repo', $repo, '--target', $commit, '--title', "Hommaterial $next", '--generate-notes', '--draft') + $assets.ToArray())
+        Invoke-Checked 'gh' (@('release', 'create', $tag, '--repo', $repo, '--target', $commit, '--title', "D Home $next", '--generate-notes', '--draft') + $assets.ToArray())
         if ($androidMigration) {
             $draft = Read-GhJson @('release', 'view', $tag, '--repo', $repo, '--json', 'body')
             $notes = Join-Path $out 'notes.md'

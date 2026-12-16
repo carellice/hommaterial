@@ -4,7 +4,7 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { join } from 'node:path'
 import { closeUser, dataDir, setMeta, userDir, withUser } from './db.ts'
 
-// Family accounts: each one has its own Hommaterial (its own linked services, rooms, groups,
+// Family accounts: each one has its own D Home (its own linked services, rooms, groups,
 // timers...), reached with a username and a password. No email: the server lives at home. A new
 // account needs the family code chosen at install time (INVITE_CODE), when there is one.
 

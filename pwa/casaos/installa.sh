@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Installazione guidata di Hommaterial (PWA) su CasaOS.
+# Installazione guidata di D Home (PWA) su CasaOS.
 #
 # Sul server CasaOS (via SSH o dal terminale web di CasaOS):
 #   curl -fsSL https://raw.githubusercontent.com/carellice/hommaterial/main/pwa/casaos/installa.sh | sudo bash
 # oppure, dalla cartella del repository:
 #   sudo bash pwa/casaos/installa.sh
 #
-# Rilanciandolo si aggiorna Hommaterial all'ultima versione: i dati restano dove sono.
-# Installa anche il comando "hommaterial-aggiorna" e, se vuoi, un timer che aggiorna Hommaterial ogni notte.
+# Rilanciandolo si aggiorna D Home all'ultima versione: i dati restano dove sono.
+# Installa anche il comando "hommaterial-aggiorna" e, se vuoi, un timer che aggiorna D Home ogni notte.
 
 set -euo pipefail
 
@@ -59,7 +59,7 @@ cat <<'EOF'
   | |___ | |_| | ___) | / ___ \ | |___
    \____| \___/ |____/ /_/   \_\ \____|
 
-  CasaOS App Converter · installazione di Hommaterial
+  CasaOS App Converter · installazione di D Home
 EOF
 printf "${R}\n"
 info "Ti guido passo passo. Premi Invio per accettare il valore tra parentesi."
@@ -77,10 +77,10 @@ fi
 ok "Docker pronto ($(docker --version | sed 's/Docker version //; s/,.*//'))"
 if [ -d "$CASAOS_APPS" ] || systemctl list-units --type=service 2>/dev/null | grep -q casaos; then
   CASAOS=1
-  ok "CasaOS trovato: Hommaterial comparirà tra le app della dashboard"
+  ok "CasaOS trovato: D Home comparirà tra le app della dashboard"
 else
   CASAOS=0
-  warn "CasaOS non trovato: installo Hommaterial come normale container Docker"
+  warn "CasaOS non trovato: installo D Home come normale container Docker"
 fi
 
 ARCH=$(uname -m)
@@ -100,7 +100,7 @@ if [ -f "$ENV_FILE" ]; then
   set -a; . "$ENV_FILE"; set +a
   # La porta di prima: serve a ritrovare il collegamento Tailscale anche se ora la porta cambia.
   PREV_PORT="${PORT:-}"
-  step "Hommaterial è già installata"
+  step "D Home è già installata"
   info "Dati in: ${DATA_DIR:-?}"
   if ask_yes "Aggiorno all'ultima versione mantenendo dati e impostazioni?" s; then
     UPDATE=1
@@ -111,13 +111,13 @@ fi
 
 # --- codice sorgente ---------------------------------------------------------------------------
 
-step "Scarico Hommaterial"
+step "Scarico D Home"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || echo "")"
 if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../Dockerfile" ] && [ -d "$SCRIPT_DIR/../web" ]; then
   SRC="$(cd "$SCRIPT_DIR/.." && pwd)"
   ok "Uso il codice di questa cartella: $SRC"
 else
-  command -v curl >/dev/null || fail "Serve curl per scaricare Hommaterial."
+  command -v curl >/dev/null || fail "Serve curl per scaricare D Home."
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
   curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" | tar -xz -C "$WORK" \
@@ -185,7 +185,7 @@ if [ "$UPDATE" = 0 ]; then
 
   default_port="${PORT:-8096}"
   while true; do
-    ask "Porta per aprire Hommaterial nel browser" "$default_port"
+    ask "Porta per aprire D Home nel browser" "$default_port"
     PORT="$REPLY"
     [[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || { warn "Scrivi un numero tra 1 e 65535."; continue; }
     if docker ps --format '{{.Names}}' | grep -qx "$APP"; then break; fi
@@ -208,7 +208,7 @@ if [ "$UPDATE" = 0 ]; then
     warn "Usa da 4 a 40 lettere, numeri, punto o trattino, senza spazi."
   done
 
-  step "Come vuoi aprire Hommaterial dal telefono?"
+  step "Come vuoi aprire D Home dal telefono?"
   info "Per installarla come app e ricevere i promemoria il telefono deve usare HTTPS."
   echo
   has_tailscale=0
@@ -248,7 +248,7 @@ fi
 
 # --- build -------------------------------------------------------------------------------------
 
-step "Preparo Hommaterial (la prima volta servono alcuni minuti)"
+step "Preparo D Home (la prima volta servono alcuni minuti)"
 BUILD_LOG="$(mktemp)"
 docker build --pull -t "$IMAGE" "$SRC" >"$BUILD_LOG" 2>&1 &
 build_pid=$!
@@ -264,7 +264,7 @@ ok "Immagine $IMAGE pronta"
 
 # --- avvio -------------------------------------------------------------------------------------
 
-step "Avvio Hommaterial"
+step "Avvio D Home"
 # Chi aggiorna con questo script da un'installazione senza musica la trova tra le cartelle dei media.
 if [ -z "${MUSIC_DIR:-}" ]; then
   MUSIC_DIR="/DATA/Media/Music"
@@ -273,7 +273,7 @@ fi
 mkdir -p "$APP_DIR" "$DATA_DIR" "$MUSIC_DIR"
 umask 077
 cat > "$ENV_FILE" <<EOF
-# Configurazione di Hommaterial, scritta da installa.sh
+# Configurazione di D Home, scritta da installa.sh
 DATA_DIR=$DATA_DIR
 MUSIC_DIR=$MUSIC_DIR
 PORT=$PORT
@@ -342,8 +342,8 @@ x-casaos:
   # Text values stay in double quotes: a ": " or a leading "-", "[", "*"... in an app's description
   # would otherwise break the YAML ("mapping values are not allowed in this context").
   title:
-    en_us: "Hommaterial"
-    it_it: "Hommaterial"
+    en_us: "D Home"
+    it_it: "D Home"
   tagline:
     en_us: "Control your smart home, self-hosted and private."
     it_it: "Comanda la tua smart home, sul tuo server e senza cedere i tuoi dati."
@@ -359,13 +359,13 @@ EOF
 # Fa comparire subito l'app nella dashboard di CasaOS.
 [ "$CASAOS" = 1 ] && systemctl restart casaos-app-management.service >/dev/null 2>&1 || true
 
-printf "    Attendo che Hommaterial risponda"
+printf "    Attendo che D Home risponda"
 for _ in $(seq 1 60); do
-  if curl -fs "http://127.0.0.1:$PORT/api/session" >/dev/null 2>&1; then printf "\n"; ok "Hommaterial è in funzione"; break; fi
+  if curl -fs "http://127.0.0.1:$PORT/api/session" >/dev/null 2>&1; then printf "\n"; ok "D Home è in funzione"; break; fi
   printf "."
   sleep 2
 done
-curl -fs "http://127.0.0.1:$PORT/api/session" >/dev/null 2>&1 || { printf "\n"; fail "Hommaterial non risponde. Guarda i log con: docker logs $APP"; }
+curl -fs "http://127.0.0.1:$PORT/api/session" >/dev/null 2>&1 || { printf "\n"; fail "D Home non risponde. Guarda i log con: docker logs $APP"; }
 
 # --- HTTPS -------------------------------------------------------------------------------------
 
@@ -388,8 +388,8 @@ if [ "$MODE" = tailscale ]; then
     if [ -n "$TS_NAME" ]; then
       URL_PHONE="https://$TS_NAME"
       [ "$TS_PORT" = 443 ] || URL_PHONE="$URL_PHONE:$TS_PORT"
-      ok "Hommaterial è su $URL_PHONE (solo per i dispositivi del tuo Tailscale)"
-      [ "$TS_PORT" = 443 ] || info "La porta 443 è già usata da un'altra app: Hommaterial usa la $TS_PORT."
+      ok "D Home è su $URL_PHONE (solo per i dispositivi del tuo Tailscale)"
+      [ "$TS_PORT" = 443 ] || info "La porta 443 è già usata da un'altra app: D Home usa la $TS_PORT."
     else
       warn "Collegato sulla porta $TS_PORT, ma non trovo il nome del server: guarda con  ${TS[*]} serve status"
     fi
@@ -425,7 +425,7 @@ if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
   elif ask_yes "Controllo ogni notte se c'è una versione nuova e la installo da solo?" s; then
     cat > /etc/systemd/system/hommaterial-aggiorna.service <<'EOF'
 [Unit]
-Description=Aggiorna Hommaterial all'ultima versione
+Description=Aggiorna D Home all'ultima versione
 After=network-online.target docker.service
 Wants=network-online.target
 
@@ -437,7 +437,7 @@ Nice=10
 EOF
     cat > /etc/systemd/system/hommaterial-aggiorna.timer <<'EOF'
 [Unit]
-Description=Controlla ogni notte se c'è una nuova versione di Hommaterial
+Description=Controlla ogni notte se c'è una nuova versione di D Home
 
 [Timer]
 OnCalendar=*-*-* 04:00
@@ -449,7 +449,7 @@ WantedBy=timers.target
 EOF
     systemctl daemon-reload
     systemctl enable --now hommaterial-aggiorna.timer >/dev/null 2>&1 && AUTO_UPDATE=1
-    [ "$AUTO_UPDATE" = 1 ] && ok "Ogni notte verso le 4 Hommaterial si aggiorna da sola" || warn "Timer non attivato: aggiorna a mano con sudo hommaterial-aggiorna"
+    [ "$AUTO_UPDATE" = 1 ] && ok "Ogni notte verso le 4 D Home si aggiorna da sola" || warn "Timer non attivato: aggiorna a mano con sudo hommaterial-aggiorna"
   fi
 else
   warn "systemd non trovato: aggiorna a mano con sudo hommaterial-aggiorna"
@@ -459,22 +459,22 @@ fi
 
 step "Fatto!"
 echo
-info "${B}Apri Hommaterial:${R}"
+info "${B}Apri D Home:${R}"
 info "  dal computer di casa:  http://$LAN_IP:$PORT"
 info "  dal telefono:          ${B}$URL_PHONE${R}"
 echo
 if [ "$MODE" = local ]; then
-  info "${B}Una volta per ogni telefono${R} installa il certificato di Hommaterial:"
+  info "${B}Una volta per ogni telefono${R} installa il certificato di D Home:"
   info "  1. apri http://$LAN_IP:$PORT/certificato e segui le istruzioni"
   info "  2. poi apri $URL_PHONE"
   echo
 fi
 if [ "$MODE" = http ]; then
   info "Punta il tuo reverse proxy o Cloudflare Tunnel (con HTTPS) a http://$LAN_IP:$PORT"
-  warn "Chi raggiunge Hommaterial può crearsi un account: non renderla pubblica su Internet senza un accesso protetto."
+  warn "Chi raggiunge D Home può crearsi un account: non renderla pubblica su Internet senza un accesso protetto."
   echo
 fi
-info "${B}Crea il tuo account:${R} apri Hommaterial, tocca \"Creane uno\" e usa il codice famiglia:"
+info "${B}Crea il tuo account:${R} apri D Home, tocca \"Creane uno\" e usa il codice famiglia:"
 info "  ${B}${INVITE_CODE:-}${R}"
 info "Ogni persona della famiglia può crearne uno: i dati di ognuno restano separati."
 info "Poi collega i tuoi servizi da Impostazioni (per esempio SwitchBot, con token e chiave segreta)."
@@ -487,11 +487,11 @@ info "  Android (Chrome): menu ⋮ → Installa app"
 info "  iPhone (Safari):  Condividi → Aggiungi alla schermata Home"
 echo
 info "Hai già l'app Android? Esporta il backup da lì (Impostazioni → Backup → Esporta)"
-info "e importalo in Hommaterial web da Impostazioni → Backup → Importa."
+info "e importalo in D Home web da Impostazioni → Backup → Importa."
 info "Oppure, nell'app Android, Impostazioni → Server di casa usa direttamente questo server."
 echo
 if [ "$AUTO_UPDATE" = 1 ]; then
-  info "Hommaterial si aggiorna da sola ogni notte. Per farlo subito: sudo hommaterial-aggiorna"
+  info "D Home si aggiorna da sola ogni notte. Per farlo subito: sudo hommaterial-aggiorna"
   info "${D}Ultimi aggiornamenti: journalctl -u hommaterial-aggiorna · Per spegnerli: systemctl disable --now hommaterial-aggiorna.timer${R}"
 else
   info "Per aggiornare in futuro: sudo hommaterial-aggiorna"

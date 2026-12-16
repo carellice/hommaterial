@@ -1,10 +1,10 @@
 // Keeps the app usable without a network and shows the notifications of the server. The files
 // of the app come fresh from the server when it answers, from the copy kept here when it does not;
 // the libraries and fonts, which never change, from the copy.
-const CACHE = 'hommaterial-v3';
+const CACHE = 'hommaterial-v4';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest', '/css/app.css', '/css/dueffe.css',
-  '/icons/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png',
+  '/icons/icon-192.png', '/icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -65,10 +65,10 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: 'Hommaterial', body: event.data ? event.data.text() : '' };
+    data = { title: 'D Home', body: event.data ? event.data.text() : '' };
   }
   event.waitUntil((async () => {
-    await self.registration.showNotification(data.title || 'Hommaterial', {
+    await self.registration.showNotification(data.title || 'D Home', {
       body: data.body || '',
       icon: '/icons/icon-192.png',
       badge: '/icons/badge.png',

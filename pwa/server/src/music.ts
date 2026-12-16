@@ -9,7 +9,7 @@ import { parseFile } from 'music-metadata'
 import { dataDir } from './db.ts'
 import { HttpError } from './errors.ts'
 
-/** Where the music is: the folder the installer links, else one among the data of Hommaterial. */
+/** Where the music is: the folder the installer links, else one among the data of D Home. */
 export const musicDir = resolve(process.env.MUSIC_DIR || (existsSync('/music') ? '/music' : join(dataDir, 'music')))
 
 const AUDIO: Record<string, string> = {

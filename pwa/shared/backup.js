@@ -27,7 +27,7 @@ export function createBackup(s, switchBot = null, assistantKeys = null) {
 export function parseBackup(text) {
   if (text.length > 5_000_000) throw new Error('Backup too large');
   const backup = JSON.parse(text);
-  if (!backup || backup.app !== 'hommaterial' || backup.version !== 1) throw new Error('Invalid Hommaterial backup');
+  if (!backup || backup.app !== 'hommaterial' || backup.version !== 1) throw new Error('Invalid D Home backup');
   const action = (a, allowMacro = true) => {
     if (!a || typeof a.target !== 'string' || typeof a.value !== 'string') throw new Error('Invalid action');
     if (a.type === 'power' && a.target && ['on', 'off'].includes(a.value)) return;

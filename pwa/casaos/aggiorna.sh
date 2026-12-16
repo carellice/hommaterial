@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Aggiorna Hommaterial (PWA) all'ultima versione pubblicata su GitHub. Non fa domande, quindi va bene
+# Aggiorna D Home (PWA) all'ultima versione pubblicata su GitHub. Non fa domande, quindi va bene
 # anche per il timer notturno che installa.sh può attivare (hommaterial-aggiorna.timer).
 #
 #   sudo hommaterial-aggiorna              aggiorna solo se c'è una versione nuova
 #   sudo hommaterial-aggiorna --controlla  dice soltanto se c'è una versione nuova
-#   sudo hommaterial-aggiorna --forza      ricostruisce Hommaterial anche se la versione è la stessa
+#   sudo hommaterial-aggiorna --forza      ricostruisce D Home anche se la versione è la stessa
 #
 # La versione è quella di pwa/server/package.json: cambiarla su GitHub è il rilascio.
 # Prima di aggiornare salva una copia del database; se la nuova versione non parte, torna a quella di prima.
@@ -47,7 +47,7 @@ recreate() {
 }
 
 # La cartella della musica, per le installazioni di prima del lettore: va nel .env e nel compose,
-# e quello che era stato caricato nei dati di Hommaterial passa lì.
+# e quello che era stato caricato nei dati di D Home passa lì.
 ensure_music() {
   local compose="$APP_DIR/docker-compose.yml"
   [ -f "$compose" ] || return 0
@@ -66,7 +66,7 @@ ensure_music() {
   ok "Musica in $MUSIC_DIR"
 }
 
-wait_for() { # wait_for versione: true quando Hommaterial risponde con quella versione
+wait_for() { # wait_for versione: true quando D Home risponde con quella versione
   for _ in $(seq 1 60); do
     [ "$(running_version)" = "$1" ] && return 0
     sleep 2
@@ -97,7 +97,7 @@ main() {
   for dir in "/var/lib/casaos/apps/$APP" "/opt/$APP"; do
     [ -f "$dir/.env" ] && { APP_DIR="$dir"; break; }
   done
-  [ -n "$APP_DIR" ] || fail "Hommaterial non è installata qui: usa prima installa.sh"
+  [ -n "$APP_DIR" ] || fail "D Home non è installata qui: usa prima installa.sh"
   ENV_FILE="$APP_DIR/.env"
   # shellcheck disable=SC1090
   set -a; . "$ENV_FILE"; set +a
@@ -117,10 +117,10 @@ main() {
   latest=$(curl -fsSL --max-time 30 "https://raw.githubusercontent.com/$REPO/$ref/pwa/server/package.json" | json_version) \
     || fail "Non riesco a leggere l'ultima versione da GitHub. Controlla la connessione."
   [ -n "$latest" ] || fail "Versione su GitHub non trovata."
-  info "Installata: ${installed:-Hommaterial non risponde} · ultima: $latest"
+  info "Installata: ${installed:-D Home non risponde} · ultima: $latest"
 
   if [ "$installed" = "$latest" ] && [ "$mode" != force ]; then
-    ok "Hommaterial è già aggiornata"
+    ok "D Home è già aggiornata"
     return 0
   fi
   if [ "$mode" = check ]; then
@@ -128,7 +128,7 @@ main() {
     return 0
   fi
 
-  step "Scarico Hommaterial $latest"
+  step "Scarico D Home $latest"
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
   curl -fsSL --max-time 300 "https://codeload.github.com/$REPO/tar.gz/$ref" | tar -xz -C "$WORK" \
@@ -139,12 +139,12 @@ main() {
   version=$(json_version <"$src/server/package.json")
   ok "Scaricato"
 
-  # La nuova immagine ha un nome a parte: se la build non riesce, Hommaterial resta com'è.
+  # La nuova immagine ha un nome a parte: se la build non riesce, D Home resta com'è.
   step "Preparo la nuova versione (su un Raspberry servono alcuni minuti)"
   local log="$WORK/build.log"
   if ! docker build --pull -t "$NEW_IMAGE" "$src" >"$log" 2>&1; then
     tail -n 25 "$log" | sed 's/^/    /'
-    fail "Build non riuscita: Hommaterial resta alla versione ${installed:-di prima}."
+    fail "Build non riuscita: D Home resta alla versione ${installed:-di prima}."
   fi
   ok "Immagine pronta"
 
@@ -161,7 +161,7 @@ main() {
     fi
   fi
 
-  step "Avvio Hommaterial $version"
+  step "Avvio D Home $version"
   local had_old=0
   if docker image inspect "$IMAGE" >/dev/null 2>&1; then
     docker tag "$IMAGE" "$OLD_IMAGE"
@@ -179,9 +179,9 @@ main() {
       recreate || true
       docker rmi "$OLD_IMAGE" >/dev/null 2>&1 || true
     fi
-    fail "Hommaterial $version non risponde. Log con: docker logs $APP"
+    fail "D Home $version non risponde. Log con: docker logs $APP"
   fi
-  ok "Hommaterial $version è in funzione"
+  ok "D Home $version è in funzione"
 
   # Pulizia: la vecchia immagine e la cache della build occupano spazio sulla scheda SD.
   docker rmi "$OLD_IMAGE" >/dev/null 2>&1 || true

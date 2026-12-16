@@ -2,7 +2,7 @@
 
 ## Progetti da cui deriva il funzionamento
 
-Hommaterial non include codice di questi progetti. Il modo in cui il server di
+D Home non include codice di questi progetti. Il modo in cui il server di
 casa accede ad Alexa, facoltativa, è stato ricavato studiandoli. Senza il loro lavoro questa app non sarebbe nata.
 
 | Progetto | Autore | Licenza | Cosa ne deriva |

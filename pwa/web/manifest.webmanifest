@@ -1,6 +1,6 @@
 {
-  "name": "Hommaterial",
-  "short_name": "Hommaterial",
+  "name": "D Home",
+  "short_name": "D Home",
   "description": "Controlla i dispositivi della casa collegati ad Alexa, dal server di casa.",
   "lang": "it",
   "id": "/",
@@ -12,7 +12,6 @@
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

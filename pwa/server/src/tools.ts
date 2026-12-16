@@ -420,7 +420,7 @@ export const TOOLS: Tool[] = [
 const DEFAULT_AC = { temperature: 24, mode: 2, fan: 1 }
 
 /** What the client is told when it connects: how to use the tools. */
-export const INSTRUCTIONS = `Hommaterial is the owner's self-hosted smart home. Call get_home first: it gives every device, group, custom device
+export const INSTRUCTIONS = `D Home is the owner's self-hosted smart home. Call get_home first: it gives every device, group, custom device
 and remote with its id and state, and what the owner wrote about them ("owner_says", "notes"): follow those notes to tell
 which thing is meant ("la luce grande" may be a lamp whose notes say so). Use only ids from get_home. Rooms are named by
 the owner: "tutte le luci della cucina" means every device that can be switched in that room. Times are in the home's time

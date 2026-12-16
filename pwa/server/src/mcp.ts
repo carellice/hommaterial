@@ -8,7 +8,7 @@ import { INSTRUCTIONS, TOOLS } from './tools.ts'
 // Claude on the phone, the web and the desktop reaches the home through a "custom connector": an
 // MCP server that Anthropic's servers call over the internet. This is it, on a port of its own
 // (MCP_PORT) that Tailscale Funnel makes public (casaos/claude.sh): it serves only the MCP endpoint
-// and the OAuth sign-in, never the app. The sign-in is the Hommaterial account, password and all.
+// and the OAuth sign-in, never the app. The sign-in is the D Home account, password and all.
 
 const ACCESS_TTL = 60 * 60_000
 const CODE_TTL = 5 * 60_000
@@ -94,16 +94,16 @@ const registrations: number[] = []
 
 const WORDS = {
   it: {
-    title: 'Collega a Hommaterial', asks: '%s chiede di comandare la tua casa: dispositivi, telecomandi, timer e automazioni.',
+    title: 'Collega a D Home', asks: '%s chiede di comandare la tua casa: dispositivi, telecomandi, timer e automazioni.',
     back: 'Dopo l\'accesso tornerai su %s.', user: 'Nome utente', password: 'Password', allow: 'Accedi e consenti',
     wrong: 'Nome utente o password sbagliati.', locked: 'Troppi tentativi: riprova tra 15 minuti.',
-    revoke: 'Puoi scollegarlo quando vuoi da Hommaterial, Impostazioni → Account → Claude.', bad: 'Richiesta di collegamento non valida',
+    revoke: 'Puoi scollegarlo quando vuoi da D Home, Impostazioni → Account → Claude.', bad: 'Richiesta di collegamento non valida',
   },
   en: {
-    title: 'Connect to Hommaterial', asks: '%s asks to control your home: devices, remotes, timers and automations.',
+    title: 'Connect to D Home', asks: '%s asks to control your home: devices, remotes, timers and automations.',
     back: 'After signing in you will go back to %s.', user: 'Username', password: 'Password', allow: 'Sign in and allow',
     wrong: 'Wrong username or password.', locked: 'Too many attempts: try again in 15 minutes.',
-    revoke: 'You can disconnect it at any time from Hommaterial, Settings → Account → Claude.', bad: 'Invalid connection request',
+    revoke: 'You can disconnect it at any time from D Home, Settings → Account → Claude.', bad: 'Invalid connection request',
   },
 }
 const words = (req: IncomingMessage) => (String(req.headers['accept-language'] ?? '').toLowerCase().startsWith('it') ? WORDS.it : WORDS.en)
@@ -116,7 +116,7 @@ function page(res: ServerResponse, status: number, html: string, formTo = '') {
     'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
   })
   res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hommaterial</title><style>body{font-family:system-ui,sans-serif;background:#FAF8FF;color:#1A1B21;max-width:420px;margin:auto;padding:24px;line-height:1.5}
+<title>D Home</title><style>body{font-family:system-ui,sans-serif;background:#FAF8FF;color:#1A1B21;max-width:420px;margin:auto;padding:24px;line-height:1.5}
 input{display:block;width:100%;box-sizing:border-box;padding:14px;margin:6px 0 14px;border:1px solid #C5C6D0;border-radius:12px;font:inherit}
 button{width:100%;background:#1A3FB0;color:#fff;border:0;padding:14px;border-radius:99px;font:inherit;font-weight:600}
 .e{background:#FFDAD6;color:#410002;padding:10px 14px;border-radius:12px}.s{color:#5B5D72;font-size:.9em}</style></head><body>${html}</body></html>`)
@@ -225,7 +225,7 @@ export async function rpc(message: any, user: accounts.User): Promise<unknown> {
       const asked = String(message.params?.protocolVersion ?? '')
       return reply({
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0], capabilities: { tools: {} },
-        serverInfo: { name: 'hommaterial', title: 'Hommaterial', version: VERSION }, instructions: INSTRUCTIONS,
+        serverInfo: { name: 'hommaterial', title: 'D Home', version: VERSION }, instructions: INSTRUCTIONS,
       })
     }
     case 'ping':
@@ -307,5 +307,5 @@ export function start(port: number, version: string) {
   const host = process.env.MCP_HOST ?? '127.0.0.1'
   const server = createServer(handle)
   server.requestTimeout = 10 * 60_000
-  server.listen(port, host, () => console.log(`Hommaterial per Claude (MCP) su http://${host}:${port}/mcp`))
+  server.listen(port, host, () => console.log(`D Home per Claude (MCP) su http://${host}:${port}/mcp`))
 }

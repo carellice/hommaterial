@@ -1,4 +1,4 @@
-# Hommaterial for the home server: a small Node server with SQLite inside, which serves the web app
+# D Home for the home server: a small Node server with SQLite inside, which serves the web app
 # as it is (no build step) and speaks to Alexa, SwitchBot and the LG TVs in place of the browser.
 FROM node:24-alpine
 RUN apk add --no-cache openssl tini

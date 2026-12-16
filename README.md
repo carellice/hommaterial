@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/icon.png" alt="Icona di Hommaterial" width="128" height="128">
+  <img src="docs/icon.png" alt="Icona di D Home" width="128" height="128">
 </p>
 
-<h1 align="center">Hommaterial</h1>
+<h1 align="center">D Home</h1>
 
 <p align="center"><b>Comanda la tua smart home, sul tuo server e senza cedere i tuoi dati.</b></p>
 
@@ -18,7 +18,7 @@
 Per pubblicare una nuova versione da questo PC usa `release.bat`: [guida al rilascio](RELEASING.md).
 
 <p align="center">
-  <a href="docs/video/hommaterial-promo.mp4"><img src="docs/video/anteprima.gif" alt="Presentazione animata di Hommaterial" width="720"></a>
+  <a href="docs/video/hommaterial-promo.mp4"><img src="docs/video/anteprima.gif" alt="Presentazione animata di D Home" width="720"></a>
 </p>
 
 <p align="center">🎬 Il video di presentazione, con l'audio: <a href="docs/video/hommaterial-promo.mp4"><b>orizzontale 16:9</b></a> · <a href="docs/video/hommaterial-promo-verticale.mp4"><b>verticale 9:16</b></a></p>
@@ -184,9 +184,9 @@ musica, audiolibri e assistente. Lo stile grafico è uno solo, Dueffe.
   voce: «riproduci tutta la musica in modo casuale», «riproduci la musica di
   Claudio Baglioni», «metti l'album …»; mentre suona, «pausa», «riprendi»,
   «canzone successiva», «brano precedente».
-- Hommaterial può essere l'assistente digitale predefinito del telefono, al posto
+- D Home può essere l'assistente digitale predefinito del telefono, al posto
   di Google Assistant: in **Impostazioni di Android → App → App predefinite →
-  App assistente digitale** scegli Hommaterial. Il gesto dell'assistente (tasto
+  App assistente digitale** scegli D Home. Il gesto dell'assistente (tasto
   laterale, pressione lunga su Home o scorrimento dall'angolo) apre un pannello in
   basso, sopra quello che c'è sullo schermo, già in ascolto: le parole compaiono
   mentre le dici, le luci colorate seguono la voce e il risultato si legge lì,
