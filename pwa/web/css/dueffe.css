@@ -173,8 +173,7 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 @keyframes df-dust { to { transform: translateY(-50%); } }
 @keyframes df-twinkle { from { opacity: .55; } to { opacity: 1; } }
 /* What covers the whole screen lies on a still aurora of its own. */
-[data-look="dueffe"] .full-dialog,
-[data-look="dueffe"] .music-full {
+[data-look="dueffe"] .full-dialog {
   background:
     radial-gradient(60% 40% at 20% 0%, #ffb8002e, transparent 70%),
     radial-gradient(50% 40% at 100% 60%, #ffd84d1a, transparent 70%),
@@ -212,8 +211,7 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] .note-card,
 [data-look="dueffe"] .timer-row,
 [data-look="dueffe"] .listen-panel,
-[data-look="dueffe"] .side-panel,
-[data-look="dueffe"] .bottom-bar { box-shadow: none; }
+[data-look="dueffe"] .side-panel { box-shadow: none; }
 [data-look="dueffe"] .card,
 [data-look="dueffe"] .note-card,
 [data-look="dueffe"] .timer-row {
@@ -272,15 +270,9 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] .grid > *:nth-child(9) { animation-delay: 440ms; }
 [data-look="dueffe"] .grid > *:nth-child(n + 10) { animation-delay: 495ms; }
 @keyframes df-reveal { from { opacity: 0; transform: translateY(42px) scale(.94); } }
-/* Pages slide in by 8% from their side. */
-[data-look="dueffe"] .tab-page { animation: df-page .46s var(--ease-reveal) backwards; }
-[data-look="dueffe"] .tab-page.from-left { animation-name: df-page-left; }
-@keyframes df-page { from { opacity: 0; transform: translateX(8%); } }
-@keyframes df-page-left { from { opacity: 0; transform: translateX(-8%); } }
 
 /* ——— Icons of the sections: a squircle on Surface High with a golden line, the icon in gold ——— */
-[data-look="dueffe"] .section-icon,
-[data-look="dueffe"] .list-empty-icon {
+[data-look="dueffe"] .section-icon {
   background: var(--df-surface-high);
   color: var(--df-primary);
   border: 1px solid var(--df-line);
@@ -383,34 +375,6 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; border: 2px solid var(--df-on-primary); background: var(--df-primary); }
 [data-look="dueffe"] input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--df-on-primary); background: var(--df-primary); }
 
-/* ——— The bottom bar: a floating bar of near black, blurred, the gold under the chosen tab ——— */
-[data-look="dueffe"] .bottom-bar {
-  background: var(--df-nav);
-  border: 1px solid var(--df-line);
-  border-radius: 28px;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  transition: transform .4s var(--ease-reveal), opacity .3s;
-}
-[data-look="dueffe"] .tab-pill { height: 56px; border-radius: 22px; color: var(--df-muted); position: relative; isolation: isolate; transition: color .25s; }
-[data-look="dueffe"] .tab-pill::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(135deg, var(--df-primary), var(--df-primary-strong));
-  opacity: 0;
-  transform: scaleX(.6);
-  transition: opacity .26s var(--ease-std), transform .62s var(--ease-spring);
-}
-[data-look="dueffe"] .tab-pill:hover { background: transparent; color: var(--df-text); }
-[data-look="dueffe"] .tab-pill .tab-label { font-weight: 600; transition: max-width .62s var(--ease-reveal), opacity .26s, margin .62s var(--ease-reveal); }
-[data-look="dueffe"] .tab-pill.selected { background: transparent; color: var(--df-on-primary); }
-[data-look="dueffe"] .tab-pill.selected::before { opacity: 1; transform: none; }
-[data-look="dueffe"] .tab-pill.selected .icon { animation: df-nav-bounce .7s var(--ease-spring); }
-@keyframes df-nav-bounce { 0% { transform: scale(.6) rotate(-14deg); } 60% { transform: scale(1.12) rotate(4deg); } 100% { transform: none; } }
-
 /* ——— Side bars on wide screens ——— */
 [data-look="dueffe"] .side-item { border-radius: 18px; }
 [data-look="dueffe"] .side-item.selected,
@@ -437,10 +401,7 @@ html[data-look="dueffe"] { background: var(--df-bg); }
   [data-look="dueffe"] body::before,
   [data-look="dueffe"] body::after,
   [data-look="dueffe"] .grid > *,
-  [data-look="dueffe"] .tab-page,
-  [data-look="dueffe"] .snackbar,
-  [data-look="dueffe"] .tab-pill.selected .icon { animation: none; }
+  [data-look="dueffe"] .snackbar { animation: none; }
   [data-look="dueffe"] .tile,
-  [data-look="dueffe"] .tab-pill::before,
   [data-look="dueffe"] .switch::after { transition: none; }
 }

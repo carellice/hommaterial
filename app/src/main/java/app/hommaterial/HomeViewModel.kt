@@ -11,11 +11,6 @@ import app.hommaterial.data.webAnswerPrompt
 import app.hommaterial.voice.parseNavigate
 import app.hommaterial.voice.parseClock
 import app.hommaterial.voice.ClockCommand
-import app.hommaterial.voice.MusicCommand
-import app.hommaterial.voice.parseMusic
-import app.hommaterial.music.Audiobooks
-import app.hommaterial.music.MusicLibrary
-import app.hommaterial.music.MusicPlayer
 import android.content.ActivityNotFoundException
 import android.provider.AlarmClock
 import android.content.ComponentName
@@ -667,7 +662,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // A question first: "is the lamp on?" holds "on" and must not switch it.
         if (tellState(heard)) return
         if (act(heard)) return
-        if (playMusic(heard)) return
         if (!assistantStore.configured) return answer(parseVoice(heard, voiceDevices(), _state.value.roomAliases))
         if (heard.any { BRIEF_SAID.containsMatchIn(it) }) return brief()
         voiceJob?.cancel()
@@ -676,30 +670,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val request = if (others.isEmpty()) said else "$said\n(Other guesses of the speech recognizer: ${others.joinToString(" | ")})"
             askAssistant(request, said)
         }
-    }
-
-    /** Plays, pauses or moves the music of the phone as asked in what was [heard]; false when not about it. */
-    private fun playMusic(heard: List<String>): Boolean {
-        val context = getApplication<Application>()
-        if (!MusicLibrary.enabled()) return false
-        val command = parseMusic(heard, MusicLibrary.load(context).filterNot(Audiobooks::isBook), MusicPlayer.now.value.queued) ?: return false
-        val said = when (command) {
-            is MusicCommand.Play -> {
-                MusicPlayer.play(context, command.tracks, shuffle = command.shuffle)
-                when {
-                    command.name == null && command.shuffle -> str(R.string.voice_music_all_shuffle)
-                    command.name == null -> str(R.string.voice_music_all)
-                    else -> context.resources.getQuantityString(R.plurals.voice_music_named, command.tracks.size, command.name, command.tracks.size)
-                }
-            }
-            MusicCommand.Pause -> str(R.string.voice_music_pause).also { MusicPlayer.pause(context) }
-            MusicCommand.Resume -> str(R.string.voice_music_resume).also { MusicPlayer.resume(context) }
-            MusicCommand.Next -> str(R.string.voice_music_next).also { MusicPlayer.next(context) }
-            MusicCommand.Previous -> str(R.string.voice_music_previous).also { MusicPlayer.previous(context) }
-        }
-        _haptics.tryEmit(Haptic.Confirm)
-        _messages.tryEmit(said)
-        return true
     }
 
     /** Sets a timer or an alarm in the clock app of the phone, as asked in what was [heard]; false when not about it. */

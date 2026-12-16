@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.TipsAndUpdates
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -565,8 +564,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
                 }
             }
 
-            Section(R.string.s_music_settings, R.string.music_settings_text) { MusicSettings() }
-
             Group(R.string.settings_group_voice)
             Section(R.string.s_voice, R.string.voice_settings_text) {
                 Toggle(R.string.read_aloud, R.string.read_aloud_text, state.readAloud, vm::setReadAloud)
@@ -816,7 +813,7 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
     }
 }
 
-/** The search at the head of the settings, and of the music, with a button to empty it. */
+/** The search at the head of the settings, with a button to empty it. */
 @Composable
 internal fun SettingsSearchField(query: String, hint: String = str(R.string.settings_search_hint), onChange: (String) -> Unit) {
     OutlinedTextField(
@@ -845,7 +842,6 @@ private fun sectionKeys(@StringRes title: Int): Int? = when (title) {
     R.string.s_switchbot -> R.string.settings_keys_switchbot
     R.string.s_lgtv -> R.string.settings_keys_lgtv
     R.string.s_alexa -> R.string.settings_keys_alexa
-    R.string.s_music_settings -> R.string.settings_keys_music
     R.string.s_voice -> R.string.settings_keys_voice
     R.string.s_assistant -> R.string.settings_keys_assistant
     R.string.s_ai_examples -> R.string.settings_keys_ai_examples
@@ -929,7 +925,6 @@ private fun sectionIcon(@StringRes title: Int): ImageVector? = when (title) {
     R.string.s_assistant -> Icons.Outlined.AutoAwesome
     R.string.s_ai_examples -> Icons.Outlined.Lightbulb
     R.string.s_voice -> Icons.Outlined.RecordVoiceOver
-    R.string.s_music_settings -> Icons.Outlined.LibraryMusic
     R.string.s_updates -> Icons.Outlined.SystemUpdate
     R.string.s_rooms -> Icons.Outlined.MeetingRoom
     R.string.s_devices -> Icons.Outlined.DevicesOther

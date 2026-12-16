@@ -1,7 +1,5 @@
 package app.hommaterial.ui
 
-import app.hommaterial.music.MusicLibrary
-
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -229,15 +227,6 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
     BackHandler(enabled = query != null) { query = null }
     // The tile asked to open its panel, by its id, until it does.
     val opening = remember { mutableStateOf<String?>(null) }
-    // The page of the bottom bar, which stays in sight but for the search and the keyboard.
-    var tab by rememberSaveable { mutableStateOf(TAB_HOME) }
-    // The music has a page once its folder is chosen in the settings.
-    val hasMusic = MusicLibrary.folder.collectAsState().value != null || MusicLibrary.server.collectAsState().value
-    if ((tab == TAB_MUSIC || tab == TAB_BOOKS) && !hasMusic) tab = TAB_HOME
-    val musicScanning by MusicLibrary.scanning.collectAsState()
-    val context = LocalContext.current
-    BackHandler(enabled = tab != TAB_HOME && query == null) { tab = TAB_HOME }
-    val typing = WindowInsets.isImeVisible
     val found = query?.let { search(it, homeSections(PAGE_ALL, state)) }.orEmpty()
 
     /** What a touch on the tile of [entry] does: the search runs it for the one it found first. */
@@ -259,7 +248,6 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
         if (keepOpen) query = null
     }
 
-    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.screenTexture(),
         containerColor = screenColor(),
@@ -267,30 +255,13 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
             AppTopBar(
                 title = {
                     val typed = query
-                    if (tab == TAB_MUSIC) {
-                        Text(str(R.string.s_music))
-                    } else if (tab == TAB_BOOKS) {
-                        Text(str(R.string.music_books))
-                    } else if (typed == null) {
+                    if (typed == null) {
                         Title(state.updatedAt)
                     } else {
                         SearchField(typed, onChange = { query = it }) { found.firstOrNull()?.let(::activate) }
                     }
                 },
                 actions = {
-                    if (tab == TAB_MUSIC || tab == TAB_BOOKS) {
-                        // Reads the music again, without waiting for a pull.
-                        IconButton(onClick = { MusicLibrary.refresh(context) }, enabled = !musicScanning) {
-                            if (musicScanning) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Outlined.Refresh, contentDescription = str(R.string.refresh_now))
-                            }
-                        }
-                        VoiceButton(vm, correcting = state.correcting)
-                        OverflowMenu(state, vm, onSettings, onArrange = { arranging = true })
-                        return@AppTopBar
-                    }
                     if (query != null) {
                         IconButton(onClick = { query = null }) {
                             Icon(Icons.Outlined.Close, contentDescription = str(R.string.search_close))
@@ -314,29 +285,9 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
                 },
             )
         },
-        // Over the bottom bar, not on it.
-        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (query == null) BOTTOM_BAR_SPACE else 0.dp)) },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-        AnimatedContent(
-            tab,
-            transitionSpec = {
-                // A page comes in from the side its tab is on in the bar.
-                val sign = if (tabIndex(targetState) > tabIndex(initialState)) 1 else -1
-                (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { sign * it / 5 } + fadeIn())
-                    .togetherWith(slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { -sign * it / 5 } + fadeOut())
-            },
-            label = "tab",
-        ) { shown ->
-        if (shown == TAB_MUSIC) {
-            MusicPage()
-            return@AnimatedContent
-        }
-        if (shown == TAB_BOOKS) {
-            AudiobooksPage()
-            return@AnimatedContent
-        }
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(padding).fillMaxSize()) {
             if (pages.size > 1 && query == null) {
                 SideBar(pages, current, expanded = width >= SIDE_BAR_DP, clock) { page = it }
             }
@@ -361,22 +312,6 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
                 }
             }
         }
-        }
-        FloatingBottomBar(
-            current = tab,
-            // With the home alone there is nothing to move between.
-            visible = hasMusic && query == null && !typing,
-            onSelect = { tab = it },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
-        )
-        MusicNowBar(
-            enabled = hasMusic,
-            visible = query == null && !typing,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = BOTTOM_NAV_SPACE),
-        )
-        }
-    }
-    MusicFullScreen()
     }
 }
 
@@ -440,7 +375,7 @@ private fun SearchResults(query: String, found: List<Entry>, state: UiState, vm:
     LazyVerticalGrid(
         columns = GridCells.Adaptive(LocalHomeLook.current.tileMinWidth),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + BOTTOM_BAR_SPACE),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -664,7 +599,7 @@ private fun PageGrid(page: String, state: UiState, vm: HomeViewModel) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(LocalHomeLook.current.tileMinWidth),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + BOTTOM_BAR_SPACE),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(LocalHomeLook.current.gap),
     ) {

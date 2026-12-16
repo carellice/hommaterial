@@ -90,8 +90,8 @@ Nell'app Android, **Impostazioni → Server di casa** collega il telefono allo s
 server: stanze, gruppi, preferiti, dispositivi personalizzati, telecomandi, azioni programmate,
 automazioni e avvisi sono gli stessi nell'app e nel browser, e i timer, le azioni e le
 automazioni li esegue il server (il telefono smette di farlo da sé, per non farli due volte).
-È spento finché non lo accendi: senza, l'app Android non ha dispositivi da comandare, ma musica,
-audiolibri e assistente funzionano lo stesso.
+È spento finché non lo accendi: senza, l'app Android non ha dispositivi da comandare, ma l'assistente
+funziona lo stesso.
 
 - Senza rete le modifiche restano sul telefono e partono appena il server torna raggiungibile;
   se nel frattempo la stessa cosa è stata cambiata altrove, vale l'ultima modifica arrivata.
@@ -99,22 +99,6 @@ audiolibri e assistente funzionano lo stesso.
   collegati all'account del server.
 - Le notifiche push arrivano ai browser; l'app Android mostra le sue da sé.
 - Per l'HTTPS in casa installa sul telefono il certificato del server, come per il browser.
-
-## Musica
-
-La pagina **Musica** suona i brani della cartella della musica scelta all'installazione
-(di solito `/DATA/Media/Music`): ogni account ha la sua sottocartella, con il suo nome.
-Si caricano dalla pagina, brani o cartelle intere, oppure si copiano lì direttamente.
-Sui server installati prima della musica, l'aggiornamento notturno collega da solo
-`/DATA/Media/Music` (o `/opt/hommaterial/music`) e ci sposta quello già caricato:
-`hommaterial-aggiorna` si aggiorna dopo ogni passaggio, quindi serve fino alla seconda notte.
-L'app Android la ascolta in streaming e la scarica per quando non c'è rete.
-
-Gli **audiolibri** vanno in una cartella `Audiolibri` dentro quella dell'account, una
-sottocartella per ogni libro: hanno la loro pagina, **Audiolibri**, e riprendono da dove li hai lasciati.
-Si caricano anche dal telefono o dal pulsante di caricamento della pagina (un file o una
-cartella intera per libro) e sull'app Android si scaricano come la musica. Nelle impostazioni
-della musica, "Controlla la cartella Audiolibri" dice se la cartella c'è e quanti libri contiene.
 
 ## Claude
 

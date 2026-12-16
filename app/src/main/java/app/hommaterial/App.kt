@@ -5,7 +5,6 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import app.hommaterial.data.ServerSync
 import app.hommaterial.data.forgetAlexa
-import app.hommaterial.music.MusicLibrary
 
 class App : Application() {
     override fun onCreate() {
@@ -13,7 +12,6 @@ class App : Application() {
         instance = this
         ServerSync.init(this)
         forgetAlexa(this)
-        MusicLibrary.init(this)
     }
 
     companion object {

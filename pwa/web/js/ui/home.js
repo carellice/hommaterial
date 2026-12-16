@@ -17,7 +17,6 @@ import { RemoteTile } from './remotes.js';
 import { HistoryCharts } from './chart.js';
 import { SchedulesDialog, TimerChoices } from './schedules.js';
 import { AutomationsDialog } from './automations.js';
-import { MusicPage, AudiobooksPage, PlayerBar, UploadButton, reloadMusic } from './music.js';
 import { WebLinks } from './assistant.js';
 
 // By size of the tiles: compact, normal, large.
@@ -113,16 +112,6 @@ export function HomeScreen({ onSettings }) {
   }, []);
   const found = query != null ? search(query, homeSections(PAGE_ALL, s)) : [];
   const look = homeLook(s, wide);
-  // The page of the bottom bar, which stays in sight but for the search and the keyboard.
-  const [tab, setTabNow] = useState(TAB_HOME);
-  // A page comes in from the side its tab is on in the bar.
-  const [from, setFrom] = useState('from-right');
-  const setTab = (next) => {
-    setFrom(TABS.findIndex(([k]) => k === next) > TABS.findIndex(([k]) => k === tab) ? 'from-right' : 'from-left');
-    setTabNow(next);
-  };
-  useBack(() => setTab(TAB_HOME), tab !== TAB_HOME && query == null);
-  const typing = useKeyboard();
 
   /** What a touch on the tile of [entry] does: the search runs it for the one it found first. */
   function activate(entry) {
@@ -145,16 +134,10 @@ export function HomeScreen({ onSettings }) {
   return html`
     <div class="screen">
       <div class="top-bar">
-        ${tab !== TAB_HOME
-          ? html`<div class="title"><div class="title-large">${str(TABS.find(([k]) => k === tab)[1])}</div></div>`
-          : query == null
+        ${query == null
           ? html`<${Title} updatedAt=${s.updatedAt} />`
           : html`<${SearchField} query=${query} onChange=${setQuery} onEnter=${() => found[0] && activate(found[0])} />`}
-        ${tab !== TAB_HOME
-          ? html`<${RefreshButton} key=${tab} onRefresh=${reloadMusic} />
-            <${UploadButton} books=${tab === TAB_BOOKS} />
-            <${VoiceButton} /><${OverflowMenu} s=${s} onSettings=${onSettings} onArrange=${() => setArranging(true)} />`
-          : query != null
+        ${query != null
           ? html`<${IconButton} icon="close" label=${str('search_close')} onClick=${() => setQuery(null)} />`
           : html`
             ${showClock && pages.length === 1 && html`<${ClockText} cls="title-large" style="padding:0 12px" />`}
@@ -162,9 +145,7 @@ export function HomeScreen({ onSettings }) {
             <${VoiceButton} />
             <${OverflowMenu} s=${s} onSettings=${onSettings} onArrange=${() => setArranging(true)} />`}
       </div>
-      ${tab === TAB_MUSIC ? html`<div class=${`body-row tab-page ${from}`} key="music"><${MusicPage} /></div>`
-      : tab === TAB_BOOKS ? html`<div class=${`body-row tab-page ${from}`} key="books"><${AudiobooksPage} /></div>` : html`
-      <div class="body-row tab-page from-left" key="home">
+      <div class="body-row">
         ${pages.length > 1 && query == null && html`
           <${SideBar} pages=${pages} current=${current} expanded=${width >= SIDE_BAR} clock=${showClock} onSelect=${setPage} />`}
         <${PullToRefresh} refreshing=${s.refreshing} onRefresh=${store.refresh} key=${current}>
@@ -174,61 +155,10 @@ export function HomeScreen({ onSettings }) {
               : html`<${PageGrid} page=${current} s=${s} look=${look} />`}
           </div>
         <//>
-      </div>`}
-      ${query == null && !typing && html`<${PlayerBar} />`}
-      <${BottomBar} current=${tab} visible=${query == null && !typing} onSelect=${setTab} />
+      </div>
       ${arranging && html`<${ArrangeDialog} s=${s} onDismiss=${() => setArranging(false)} />`}
       ${s.voice && html`<${VoiceDialog} ask=${s.voice} />`}
     </div>`;
-}
-
-const TAB_HOME = 'home';
-const TAB_MUSIC = 'music';
-const TAB_BOOKS = 'books';
-const TABS = [[TAB_HOME, 'nav_home', 'home'], [TAB_MUSIC, 's_music', 'library_music'], [TAB_BOOKS, 'music_books', 'menu_book']];
-
-/** Reads the songs again from the server, without waiting for a pull. */
-function RefreshButton({ onRefresh }) {
-  const [busy, setBusy] = useState(false);
-  return busy
-    ? html`<span class="icon-btn" aria-busy="true"><${Spinner} /></span>`
-    : html`<${IconButton} icon="refresh" label=${str('refresh_now')} onClick=${async () => {
-      setBusy(true);
-      try {
-        await onRefresh();
-      } finally {
-        setBusy(false);
-      }
-    }} />`;
-}
-
-/**
- * The floating bar at the bottom of the app: a pill over the page, where the chosen tab grows to
- * show its name on a tinted background and the others keep only their icon (ui/BottomNav.kt).
- */
-function BottomBar({ current, visible, onSelect }) {
-  return html`
-    <nav class=${`bottom-bar ${visible ? '' : 'hidden'}`} role="tablist" aria-hidden=${!visible}>
-      ${TABS.map(([key, label, icon]) => html`
-        <button key=${key} class=${`tab-pill ${key === current ? 'selected' : ''}`} role="tab" aria-selected=${key === current}
-          aria-label=${str(label)} tabindex=${visible ? 0 : -1} onClick=${() => onSelect(key)}>
-          <${Icon} name=${icon} filled=${key === current} />
-          <span class="tab-label label-large">${str(label)}</span>
-        </button>`)}
-    </nav>`;
-}
-
-/** Whether the keyboard of a phone is open: the bar makes room for what is being typed. */
-function useKeyboard() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return undefined;
-    const check = () => setOpen(viewport.height < window.innerHeight * 0.8);
-    viewport.addEventListener('resize', check);
-    return () => viewport.removeEventListener('resize', check);
-  }, []);
-  return open;
 }
 
 function ClockText({ cls, style }) {

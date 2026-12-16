@@ -15,7 +15,6 @@ import * as lgtv from './lgtv.ts'
 import { send as push, subscribe, unsubscribe, vapidPublicKey } from './push.ts'
 import * as alexa from './alexa.ts'
 import * as switchBot from './switchbot.ts'
-import * as music from './music.ts'
 import * as websearch from './websearch.ts'
 import * as mcp from './mcp.ts'
 
@@ -803,35 +802,6 @@ route('POST', '/api/backup/import', async (req, res) => {
   }
   if (backup.assistantKeys?.token) assistant.connect(text(backup.assistantKeys.accountId, 100), text(backup.assistantKeys.token, 500))
   data.touch()
-  ok(res)
-})
-
-// --- music: the songs of the folder of the account on the server -----------------------------
-
-route('GET', '/api/music', async (_req, res, _p, _u, user) =>
-  json(res, 200, { tracks: await music.library(user.username), folder: music.accountDir(user.username), audiobooks: music.hasAudiobooks(user.username) }))
-
-route('GET', '/api/music/file', (req, res, _p, url, user) => music.stream(req, res, user.username, url.searchParams.get('path') ?? ''))
-
-route('GET', '/api/music/cover', async (_req, res, _p, url, user) => music.cover(res, user.username, url.searchParams.get('path') ?? ''))
-
-route('PUT', '/api/music/file', async (req, res, _p, url, user) =>
-  json(res, 200, { path: await music.upload(req, user.username, url.searchParams.get('path') ?? '') }))
-
-// Where each audiobook was left and its chapters listened to, shared by the devices of the account.
-route('GET', '/api/audiobooks', (_req, res) => json(res, 200, music.bookState(data.getSecret('audiobooks', null))))
-
-// A place: { book, path, time (seconds), at (ms) }, or path null for a book listened to the end. The latest wins.
-route('POST', '/api/audiobooks/place', async (req, res) => {
-  const body = await readJson<{ book?: unknown; path?: unknown; time?: unknown; at?: unknown }>(req)
-  data.setSecret('audiobooks', music.placeBook(data.getSecret('audiobooks', null), body))
-  json(res, 200, music.bookState(data.getSecret('audiobooks', null)))
-})
-
-// A chapter listened to its end: { book, path }.
-route('POST', '/api/audiobooks/done', async (req, res) => {
-  const body = await readJson<{ book?: unknown; path?: unknown }>(req)
-  data.setSecret('audiobooks', music.bookDone(data.getSecret('audiobooks', null), body))
   ok(res)
 })
 

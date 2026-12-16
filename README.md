@@ -28,7 +28,7 @@ La domotica passa dal **server di casa** che installi tu (per esempio su CasaOS)
 lì colleghi i servizi dei tuoi dispositivi (SwitchBot e, se vuoi, Alexa con
 tutti i dispositivi della tua casa) e l'app comanda tutto attraverso di lui.
 Alexa è facoltativa: senza, niente account Amazon. Senza server l'app funziona lo stesso per
-musica, audiolibri e assistente. Lo stile grafico è uno solo, Dueffe.
+l'assistente. Musica e audiolibri sono in [D Music](https://github.com/carellice/d-music). Lo stile grafico è uno solo, Dueffe.
 
 ## Indice
 
@@ -49,7 +49,6 @@ musica, audiolibri e assistente. Lo stile grafico è uno solo, Dueffe.
 - [Installazione su CasaOS](pwa/README.md#installazione-su-casaos)
 - [Primo accesso](pwa/README.md#primo-accesso)
 - [L'app Android sullo stesso server](pwa/README.md#lapp-android-sullo-stesso-server)
-- [Musica](pwa/README.md#musica)
 - [Claude](pwa/README.md#claude)
 - [Aggiornamenti](pwa/README.md#aggiornamenti)
 - [Cosa cambia rispetto all'app Android](pwa/README.md#cosa-cambia-rispetto-allapp-android)
@@ -123,9 +122,6 @@ musica, audiolibri e assistente. Lo stile grafico è uno solo, Dueffe.
 - Lo stesso widget si può mettere anche sulla schermata di blocco, dove
   Android lo consente: Android 16 QPR2 e successivi, e i tablet con l'hub
   dei widget.
-- Nella barra in basso ci sono tre pagine: **Casa**, **Musica** e
-  **Audiolibri**. Nelle pagine della musica e degli audiolibri l'icona in alto
-  a destra rilegge subito la libreria.
 - Fino a dieci dispositivi a scelta si comandano dalle Impostazioni rapide di
   Android, ognuno con il suo riquadro.
   Sotto il nome del dispositivo il riquadro mostra la stanza in cui si
@@ -164,26 +160,6 @@ musica, audiolibri e assistente. Lo stile grafico è uno solo, Dueffe.
   alle 7:30» mette 6:30, 6:40, 6:50… fino alle 7:30. «Spegni tutte le sveglie» spegne
   la prossima e apre l'Orologio sulle altre: Android non lascia a un'altra app
   spegnerne più di una alla volta. Una frase che accende o spegne qualcosa resta ai dispositivi.
-- Con il server di casa, la musica può venire da lì: in **Impostazioni → Musica**,
-  «Musica da» → **Server di casa**, e i brani della tua cartella sul server
-  suonano in streaming. **Scarica** (su un brano, un album, un artista, o
-  «Scarica tutto») li tiene anche sul telefono: senza rete si vedono e suonano
-  solo quelli. Si caricano dalla pagina **Musica** della versione web.
-  Mentre scarica, il cerchio mostra a che punto è e un tocco ferma i download;
-  sui brani già scaricati un tocco li toglie dal telefono: restano sul server e
-  tornano a suonare in streaming.
-  Anche con l'app chiusa i download proseguono, con l'avanzamento e il tasto
-  per fermarli nelle notifiche.
-- Su Android c'è un lettore musicale: in **Impostazioni → Musica** scegli una
-  cartella del telefono (con le sue sottocartelle) e compare la pagina **Musica**
-  nella barra in basso, con brani, album, artisti e cartelle; gli audiolibri hanno
-  la loro pagina **Audiolibri**, accanto. La musica continua
-  in background, con i comandi nella notifica e nella schermata di blocco. Un tocco
-  sulla barra del brano apre il lettore a tutto schermo (copertina, avanzamento,
-  casuale e ripeti, timer di spegnimento con l'icona della luna); il campo in alto cerca tra brani, album, artisti e cartelle. Con la
-  voce: «riproduci tutta la musica in modo casuale», «riproduci la musica di
-  Claudio Baglioni», «metti l'album …»; mentre suona, «pausa», «riprendi»,
-  «canzone successiva», «brano precedente».
 - D Home può essere l'assistente digitale predefinito del telefono, al posto
   di Google Assistant: in **Impostazioni di Android → App → App predefinite →
   App assistente digitale** scegli D Home. Il gesto dell'assistente (tasto
