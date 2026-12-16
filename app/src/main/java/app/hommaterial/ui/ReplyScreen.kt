@@ -182,7 +182,7 @@ fun ReplyScreen(reply: VoiceReply, readAloud: Boolean, vm: HomeViewModel, onAskA
                                         style = if (text != null && !reply.brief && reply.show.isEmpty()) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                                         color = if (text != null) colors.onSurface else colors.onSurfaceVariant,
                                     )
-                                    if (reply.brief) BriefCards(reply, vm) else if (reply.show.isNotEmpty()) ReplyCards(reply.show, reply.events, vm)
+                                    if (reply.brief) BriefCards(reply, vm) else if (reply.show.isNotEmpty()) ReplyCards(reply.show, vm)
                                     reply.actions.forEachIndexed { i, action -> ActionRow(action, i) }
                                     if (reply.links.isNotEmpty()) WebLinks(reply.links, Modifier.padding(top = 8.dp))
                                 }
@@ -341,11 +341,9 @@ fun agentLabel(a: AgentAction): String = when (a.kind) {
     "power" -> str(if (a.on) R.string.voice_on else R.string.voice_off, a.name)
     "run" -> str(R.string.schedule_run, a.name)
     "later" -> str(if (a.on) R.string.ai_later_on else R.string.ai_later_off, a.minutes, a.name)
-    "automation" -> str(
+    else -> str(
         R.string.ai_automation,
         conditionText(a.sensorName, a.trigger, a.threshold),
         str(if (a.key.startsWith(Quick.macroKey(""))) R.string.schedule_run else if (a.on) R.string.voice_on else R.string.voice_off, a.name),
     )
-    "list" -> str(R.string.ai_list, a.list, a.items.joinToString(", "))
-    else -> str(R.string.ai_event, a.title, a.date.ifEmpty { a.start.replace('T', ' ') })
 }

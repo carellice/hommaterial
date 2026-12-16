@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,9 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.hommaterial.HomeViewModel
 import app.hommaterial.R
-import app.hommaterial.data.REST_CALENDAR
-import app.hommaterial.data.REST_LISTS
-import app.hommaterial.data.REST_TEAM
 import app.hommaterial.UiState
 import app.hommaterial.data.REST_CLOCK
 import app.hommaterial.data.REST_DATE
@@ -55,9 +51,6 @@ fun RestScreen(state: UiState, vm: HomeViewModel, night: Boolean, onWake: () -> 
     // Moved a little every minute, so that nothing stays lit on the same pixels for days.
     val minute = (now / 60_000).toInt()
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    val lists = rememberListsModel(vm)
-    LaunchedEffect(state.listViews) { lists.views = state.listViews }
-    val calendar = rememberCalendarModel(vm)
 
     Box(
         Modifier
@@ -76,9 +69,6 @@ fun RestScreen(state: UiState, vm: HomeViewModel, night: Boolean, onWake: () -> 
                     Text(clock(now), fontSize = if (wide) 128.sp else 84.sp, fontWeight = FontWeight.Light)
                 }
                 if (REST_DATE in items) Text(dateText(now), style = MaterialTheme.typography.headlineSmall)
-                if (REST_TEAM in items) RestTeam(state, vm)
-                if (REST_CALENDAR in items && state.calendarReady) RestAgenda(calendar, state)
-                if (REST_LISTS in items) RestLists(lists)
                 if (REST_SENSORS in items) {
                     val chosen = monitor.restSensors
                     val sensors = devices.filter {

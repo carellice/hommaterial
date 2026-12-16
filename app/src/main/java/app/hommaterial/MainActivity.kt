@@ -44,31 +44,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hommaterial.data.ServerSync
-import app.hommaterial.quick.EXTRA_TAB
-import app.hommaterial.ui.accentScheme
-import app.hommaterial.ui.LOOK_METRO
-import app.hommaterial.ui.LOOK_NOTHING
-import app.hommaterial.ui.LOOK_DUEFFE
 import app.hommaterial.ui.DF
-import app.hommaterial.ui.LocalDueffe
 import app.hommaterial.ui.DueffeShapes
 import app.hommaterial.ui.DueffeTypography
 import app.hommaterial.ui.dueffeScheme
-import app.hommaterial.ui.LocalNothing
-import app.hommaterial.ui.NothingShapes
-import app.hommaterial.ui.NothingTypography
-import app.hommaterial.ui.nothingScheme
-import app.hommaterial.ui.LOOK_SKEUO
-import app.hommaterial.ui.LocalMetro
-import app.hommaterial.ui.MetroShapes
-import app.hommaterial.ui.MetroTypography
-import app.hommaterial.ui.metroScheme
-import app.hommaterial.ui.LocalSkeuo
-import app.hommaterial.ui.LocalSkeuoMaterials
 import app.hommaterial.ui.ScreenSurface
-import app.hommaterial.ui.SkeuoMaterials
-import app.hommaterial.ui.SkeuoShapes
-import app.hommaterial.ui.skeuoScheme
 import app.hommaterial.ui.HomeScreen
 import app.hommaterial.ui.LocalHaptics
 import app.hommaterial.ui.OnboardingScreen
@@ -79,7 +59,6 @@ import app.hommaterial.ui.RestScreen
 import app.hommaterial.ui.SettingsScreen
 import app.hommaterial.ui.UpdateDialog
 import app.hommaterial.ui.rememberNow
-import app.hommaterial.ui.requestedTab
 import java.util.Calendar
 import kotlinx.coroutines.delay
 
@@ -94,7 +73,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) openTab(intent)
         enableEdgeToEdge()
         setContent {
             val vm: HomeViewModel = viewModel()
@@ -105,12 +83,9 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             // The icons of the system bars must stay readable on the theme chosen in the app.
-            val skeuo = state.look == LOOK_SKEUO
-            DisposableEffect(dark, skeuo) {
+            DisposableEffect(dark) {
                 val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
-                // The bar on top of the skeuomorphic look is dark metal: its icons go white.
-                val top = if (skeuo) SystemBarStyle.dark(Color.TRANSPARENT) else style
-                enableEdgeToEdge(statusBarStyle = top, navigationBarStyle = style)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
             // A panel on a wall stays lit, uses the whole screen and never comes back to the app:
@@ -174,7 +149,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            HommaterialTheme(dark, state.accent, state.look, haptics = state.haptics, hapticLevel = state.hapticLevel) {
+            HommaterialTheme(dark, haptics = state.haptics, hapticLevel = state.hapticLevel) {
                 val haptic = LocalHaptics.current
                 LaunchedEffect(vm, haptic) { vm.haptics.collect(haptic) }
                 // Every return to the app shows fresh states.
@@ -192,16 +167,6 @@ class MainActivity : ComponentActivity() {
                 UpdateDialog(state, vm)
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        openTab(intent)
-    }
-
-    /** The page of the bottom bar a widget asked for, if any. */
-    private fun openTab(intent: Intent?) {
-        intent?.getStringExtra(EXTRA_TAB)?.let { requestedTab.value = it }
     }
 
     override fun onUserInteraction() {
@@ -267,8 +232,8 @@ private fun isNight(at: Long, from: Int, to: Int): Boolean {
 }
 
 @Composable
-private fun HommaterialTheme(dark: Boolean, accent: String, look: Int, haptics: Boolean, hapticLevel: Int, content: @Composable () -> Unit) {
-    LookTheme(dark, accent, look) {
+private fun HommaterialTheme(dark: Boolean, haptics: Boolean, hapticLevel: Int, content: @Composable () -> Unit) {
+    LookTheme(dark) {
         // Painted behind every screen: what a sliding screen uncovers is the theme, not the window.
         ScreenSurface {
             ProvideHaptics(haptics, hapticLevel, content)
@@ -276,36 +241,13 @@ private fun HommaterialTheme(dark: Boolean, accent: String, look: Int, haptics: 
     }
 }
 
-/** The colors, shapes and type of the chosen [look], with the locals its pieces read: also for the panel of the assistant. */
+/** The colors, shapes and type of the Dueffe look: also for the panel of the assistant. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun LookTheme(dark: Boolean, accent: String, look: Int, content: @Composable () -> Unit) {
-    val accentColors = accentScheme(accent, dark, LocalContext.current)
-    val skeuo = look == LOOK_SKEUO
-    val metro = look == LOOK_METRO
-    val nothing = look == LOOK_NOTHING
-    val dueffe = look == LOOK_DUEFFE
-    val colors = when {
-        skeuo -> skeuoScheme(accentColors, dark)
-        metro -> metroScheme(accentColors, dark)
-        nothing -> nothingScheme(dark)
-        dueffe -> { DF.light = !dark; dueffeScheme() }
-        else -> accentColors
-    }
-    MaterialTheme(
-        colorScheme = colors,
-        shapes = if (skeuo) SkeuoShapes else if (metro) MetroShapes else if (nothing) NothingShapes else if (dueffe) DueffeShapes else MaterialTheme.shapes,
-        typography = if (metro) MetroTypography else if (nothing) NothingTypography else if (dueffe) DueffeTypography else MaterialTheme.typography,
-    ) {
-        CompositionLocalProvider(
-            LocalSkeuo provides skeuo,
-            LocalMetro provides metro,
-            LocalNothing provides nothing,
-            LocalDueffe provides dueffe,
-            // Dueffe presses with a spring, not a ripple.
-            androidx.compose.material3.LocalRippleConfiguration provides if (dueffe) null else androidx.compose.material3.LocalRippleConfiguration.current,
-            LocalSkeuoMaterials provides if (skeuo) remember(dark, colors) { SkeuoMaterials(dark, colors) } else null,
-            content = content,
-        )
+internal fun LookTheme(dark: Boolean, content: @Composable () -> Unit) {
+    DF.light = !dark
+    MaterialTheme(colorScheme = dueffeScheme(), shapes = DueffeShapes, typography = DueffeTypography) {
+        // Dueffe presses with a spring, not a ripple.
+        CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null, content = content)
     }
 }

@@ -1,10 +1,10 @@
 /*
- * The Dueffe look, chosen in Settings → Appearance → Style: the design system of Dueffe Home.
+ * The Dueffe look, the only style of the app: the design system of Dueffe Home.
  * Dark (or light with the theme: ivory paper, dark ink, a deeper gold): an almost black ground, warm surfaces, ivory words and one gold accent; Bricolage
  * Grotesque for titles, Inter for the rest; cards in a vertical gradient with a thin golden line and
  * no shadow, gold buttons in a 135° gradient, a living aurora of golden nebulae and rising dust under
- * the screens, a spring press, cascading entrances. It only applies under html[data-look="dueffe"],
- * set by ui/app.js; app.css stays untouched underneath. html:root wins over the :root rules the
+ * the screens, a spring press, cascading entrances. It applies under html[data-look="dueffe"],
+ * set in index.html; app.css stays untouched underneath. html:root wins over the :root rules the
  * accent writes at run time and over those of the light and dark themes: Dueffe has its own.
  */
 
@@ -209,33 +209,18 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] .menu,
 [data-look="dueffe"] .sheet,
 [data-look="dueffe"] .snackbar,
-[data-look="dueffe"] .fab,
-[data-look="dueffe"] .cal-event,
 [data-look="dueffe"] .note-card,
-[data-look="dueffe"] .list-picker,
 [data-look="dueffe"] .timer-row,
-[data-look="dueffe"] .team-box,
-[data-look="dueffe"] .cal-home,
-[data-look="dueffe"] .weather-card,
-[data-look="dueffe"] .team-card,
-[data-look="dueffe"] .item-group,
 [data-look="dueffe"] .listen-panel,
 [data-look="dueffe"] .side-panel,
 [data-look="dueffe"] .bottom-bar { box-shadow: none; }
 [data-look="dueffe"] .card,
 [data-look="dueffe"] .note-card,
-[data-look="dueffe"] .list-picker,
-[data-look="dueffe"] .timer-row,
-[data-look="dueffe"] .team-box,
-[data-look="dueffe"] .item-group,
-[data-look="dueffe"] .cal-home {
+[data-look="dueffe"] .timer-row {
   background: var(--df-card);
   border: 1px solid var(--df-line);
   border-radius: 26px;
 }
-[data-look="dueffe"] .cal-event { background: var(--df-card); border: 1px solid var(--df-line); border-radius: 20px; }
-[data-look="dueffe"] .weather-card,
-[data-look="dueffe"] .team-card { border: 1px solid var(--df-line); border-radius: 26px; }
 [data-look="dueffe"] .dialog,
 [data-look="dueffe"] .side-panel { background: linear-gradient(180deg, var(--df-surface-high), var(--df-bg-elevated)); border: 1px solid var(--df-line); border-radius: 26px; }
 [data-look="dueffe"] .sheet { background: linear-gradient(180deg, var(--df-surface-high), var(--df-bg-elevated)); border: 1px solid var(--df-line); border-bottom: none; border-radius: 26px 26px 0 0; }
@@ -295,10 +280,7 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 
 /* ——— Icons of the sections: a squircle on Surface High with a golden line, the icon in gold ——— */
 [data-look="dueffe"] .section-icon,
-[data-look="dueffe"] .note-icon,
-[data-look="dueffe"] .list-picker-icon,
-[data-look="dueffe"] .list-empty-icon,
-[data-look="dueffe"] .cal-badge {
+[data-look="dueffe"] .list-empty-icon {
   background: var(--df-surface-high);
   color: var(--df-primary);
   border: 1px solid var(--df-line);
@@ -307,8 +289,7 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 
 /* ——— Buttons: gold for the main action, Surface with the strong line for the others ——— */
 [data-look="dueffe"] .filled-btn,
-[data-look="dueffe"] .tonal-btn,
-[data-look="dueffe"] .outlined-btn {
+[data-look="dueffe"] .tonal-btn {
   border-radius: 18px;
   min-height: 46px;
   padding: 0 18px;
@@ -316,16 +297,12 @@ html[data-look="dueffe"] { background: var(--df-bg); }
   transition: transform .45s var(--ease-spring), border-color .25s, opacity .25s;
 }
 [data-look="dueffe"] .filled-btn { background: var(--df-gold); color: var(--df-on-primary); border: none; }
-[data-look="dueffe"] .tonal-btn,
-[data-look="dueffe"] .outlined-btn { background: var(--df-surface); color: var(--df-text); border: 1px solid var(--df-line-strong); }
-[data-look="dueffe"] .tonal-btn:hover,
-[data-look="dueffe"] .outlined-btn:hover { border-color: var(--df-primary); background: var(--df-surface); }
+[data-look="dueffe"] .tonal-btn { background: var(--df-surface); color: var(--df-text); border: 1px solid var(--df-line-strong); }
+[data-look="dueffe"] .tonal-btn:hover { border-color: var(--df-primary); background: var(--df-surface); }
 [data-look="dueffe"] .filled-btn:active,
 [data-look="dueffe"] .tonal-btn:active,
-[data-look="dueffe"] .outlined-btn:active,
 [data-look="dueffe"] .text-btn:active,
-[data-look="dueffe"] .icon-btn:active,
-[data-look="dueffe"] .fab:active { transform: scale(.95); transition: transform .12s var(--ease-std); }
+[data-look="dueffe"] .icon-btn:active { transform: scale(.95); transition: transform .12s var(--ease-std); }
 [data-look="dueffe"] .filled-btn:disabled,
 [data-look="dueffe"] .tonal-btn:disabled { opacity: .4; }
 [data-look="dueffe"] .text-btn { color: var(--df-primary); border-radius: 14px; font-weight: 600; transition: transform .45s var(--ease-spring); }
@@ -333,11 +310,8 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] .text-btn.danger { color: var(--df-error); }
 [data-look="dueffe"] .icon-btn { transition: transform .45s var(--ease-spring), background .2s; }
 [data-look="dueffe"] .icon-btn:hover { background: #ffd84d14; }
-[data-look="dueffe"] .fab,
-[data-look="dueffe"] .fab.extended { background: var(--df-gold); color: var(--df-on-primary); border-radius: 20px; transition: transform .45s var(--ease-spring); }
 [data-look="dueffe"] .icon-btn.filled,
-[data-look="dueffe"] .pad-key.primary,
-[data-look="dueffe"] .add-send { background: var(--df-gold); color: var(--df-on-primary); }
+[data-look="dueffe"] .pad-key.primary { background: var(--df-gold); color: var(--df-on-primary); }
 [data-look="dueffe"] .icon-btn.tonal { background: var(--df-surface); border: 1px solid var(--df-line-strong); color: var(--df-text); }
 [data-look="dueffe"] .key,
 [data-look="dueffe"] .pad-key,
@@ -390,14 +364,12 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] .field.error input { border-color: var(--df-error); animation: df-shake .4s var(--ease-std); }
 @keyframes df-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
 [data-look="dueffe"] .settings-search,
-[data-look="dueffe"] .add-field,
 [data-look="dueffe"] .chat-field {
   background: var(--df-surface);
   border: 1px solid var(--df-line-strong);
   border-radius: 18px;
 }
 [data-look="dueffe"] .settings-search:focus-within,
-[data-look="dueffe"] .add-field:focus-within,
 [data-look="dueffe"] .chat-field:focus { border-color: var(--df-primary); }
 
 /* ——— The slider: a 4 px rail of Surface Higher, filled with the gold ——— */
@@ -443,29 +415,12 @@ html[data-look="dueffe"] { background: var(--df-bg); }
 [data-look="dueffe"] .side-item { border-radius: 18px; }
 [data-look="dueffe"] .side-item.selected,
 [data-look="dueffe"] .rail-item.selected .pill { background: var(--df-gold); color: var(--df-on-primary); }
-[data-look="dueffe"] .list-choice.selected,
-[data-look="dueffe"] .team-pick.selected,
-[data-look="dueffe"] .table-line.mine { background: #ffd84d24; color: var(--df-text); box-shadow: inset 3px 0 0 var(--df-primary); }
 
 /* ——— Lists and segments ——— */
-[data-look="dueffe"] .segments { border: 1px solid var(--df-line); background: var(--df-surface); border-radius: 999px; }
-[data-look="dueffe"] .segment { color: var(--df-muted); font-weight: 600; }
-[data-look="dueffe"] .segment-pill { background: linear-gradient(135deg, var(--df-primary), var(--df-primary-strong)); border-radius: 999px; }
-[data-look="dueffe"] .segment.selected { color: var(--df-on-primary); }
-[data-look="dueffe"] .segment.selected .segment-count { color: var(--df-on-primary); background: #16100624; }
-[data-look="dueffe"] .check-circle { border: 1.5px solid var(--df-line-strong); }
-[data-look="dueffe"] .item-row.checked .check-circle { background: var(--df-gold); border-color: var(--df-primary); color: var(--df-on-primary); }
-[data-look="dueffe"] .progress,
-[data-look="dueffe"] .list-progress { border-radius: 2px; background: var(--df-surface-higher); }
-[data-look="dueffe"] .progress span,
-[data-look="dueffe"] .list-progress span { border-radius: 2px; background: linear-gradient(90deg, var(--df-primary), var(--df-primary-strong)); }
+[data-look="dueffe"] .progress { border-radius: 2px; background: var(--df-surface-higher); }
+[data-look="dueffe"] .progress span { border-radius: 2px; background: linear-gradient(90deg, var(--df-primary), var(--df-primary-strong)); }
 
 /* ——— Home: today and tomorrow ——— */
-[data-look="dueffe"] .cal-home { color: var(--df-text); }
-[data-look="dueffe"] .cal-home-head,
-[data-look="dueffe"] .cal-home .supporting,
-[data-look="dueffe"] .cal-tomorrow,
-[data-look="dueffe"] .cal-home-more { color: var(--df-muted); }
 
 /* ——— The chat: the assistant on a card, what I write in gold ——— */
 [data-look="dueffe"] .chat-bubble { background: var(--df-card); border: 1px solid var(--df-line); border-radius: 22px; }

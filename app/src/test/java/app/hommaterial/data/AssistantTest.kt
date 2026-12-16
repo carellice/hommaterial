@@ -156,11 +156,8 @@ class AssistantTest {
             {"do":"run","target":"d1"},
             {"do":"automation","sensor":"d3","when":"temperatureAbove","threshold":26,"target":"r2","on":true},
             {"do":"automation","sensor":"d3","when":"sometimes","threshold":26,"target":"r2"},
-            {"do":"list","list":"Spesa","items":["uova"," ","guanciale"]},
-            {"do":"event","title":"Dentista","start":"2026-11-12T15:00:00"},
-            {"do":"event","title":"Ferie","date":"2026-12-24"},
-            {"do":"event","title":"Lavoro","start":"2026-11-15T20:00","end":"22:00","minutes":60},
-            {"do":"event","title":"Senza data"}]}""",
+            {"do":"list","list":"Spesa","items":["uova"]},
+            {"do":"event","title":"Dentista","start":"2026-11-12T15:00:00"}]}""",
         )
         val plan = parseAgent(answer, catalog())
         assertEquals(
@@ -169,38 +166,17 @@ class AssistantTest {
                 AgentAction("later", "lamp", "Luce scrivania", on = false, minutes = 20),
                 AgentAction("run", "macro:m", "Film"),
                 AgentAction("automation", "remote:ac1", "Clima", sensor = "temp", sensorName = "Termometro", trigger = "temperatureAbove", threshold = 26.0),
-                AgentAction("list", list = "Spesa", items = listOf("uova", "guanciale")),
-                AgentAction("event", title = "Dentista", start = "2026-11-12T15:00", minutes = 60),
-                AgentAction("event", title = "Ferie", date = "2026-12-24"),
-                AgentAction("event", title = "Lavoro", start = "2026-11-15T20:00", minutes = 120),
             ),
             plan.actions,
         )
         assertTrue(plan.needsConfirm)
         // Only a single switch is done without asking.
         assertFalse(parseAgent(JSONObject("""{"reply":"","actions":[{"do":"power","target":"d1","on":true}]}"""), catalog()).needsConfirm)
-        // What to show: the kinds as they are, the things by their key, nothing unknown.
-        val shown = parseAgent(JSONObject("""{"reply":"","actions":[],"show":["Weather","d3","x9","d3","agenda"]}"""), catalog()).show
-        assertEquals(listOf("weather", "temp", "agenda"), shown)
+        // What to show: the kinds as they are, the things by their key, nothing unknown or removed.
+        val shown = parseAgent(JSONObject("""{"reply":"","actions":[],"show":["Timers","d3","x9","d3","weather"]}"""), catalog()).show
+        assertEquals(listOf("timers", "temp"), shown)
         val day = java.time.ZoneOffset.UTC
         val line = historyLine("Termometro", listOf(Reading(0, 20.0, 50), Reading(3_600_000, 22.5, null)), day)
         assertEquals("\"Termometro\" by day (MM-DD min-max): 01-01 20.0-22.5°C 50.0-50.0%", line)
-    }
-
-    @Test
-    fun listsAreFoundByALooseName() {
-        val lists = listOf("To-do list", "Spesa", "Lista dei regali")
-        assertEquals("To-do list", closestList(lists, "to-do list") { it })
-        assertEquals("To-do list", closestList(lists, "todo list") { it })
-        assertEquals("To-do list", closestList(lists, "todo") { it })
-        assertEquals("Spesa", closestList(lists, "spésa") { it })
-        assertNull(closestList(lists, "list") { it }) // two lists hold it: none is guessed
-        assertNull(closestList(lists, "") { it })
-    }
-
-    @Test
-    fun listsContextShowsWhatIsLeft() {
-        val text = listsContext(listOf("Spesa" to listOf("latte", "pane"), "To-do" to emptyList(), "Notion" to null))
-        assertEquals("Lists, with what is still to do in each:\n- \"Spesa\": latte; pane\n- \"To-do\": (empty)\n- \"Notion\": (could not be read)", text)
     }
 }

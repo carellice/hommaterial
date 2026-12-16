@@ -19,7 +19,7 @@ backup è lo stesso file: si esporta da una e si importa nell'altra.
 Un sito da solo non può parlare con SwitchBot o i TV LG, e funziona solo finché è aperto.
 Il server di casa fa quello che sul telefono fa l'app Android in sottofondo, e qualcosa in più:
 
-- **parla con i servizi dei dispositivi** (SwitchBot e, se vuoi, Alexa), **Notion e Cloudflare** al posto del browser e del telefono: token e chiavi restano sul
+- **parla con i servizi dei dispositivi** (SwitchBot e, se vuoi, Alexa), **Cloudflare** al posto del browser e del telefono: token e chiavi restano sul
   server, il browser non li vede mai;
 - **esegue timer, azioni programmate, automazioni e avvisi di temperatura 24 ore su 24**, anche
   con l'app chiusa e il telefono spento, e lo dice con una **notifica push** a ogni dispositivo
@@ -90,8 +90,8 @@ Nell'app Android, **Impostazioni → Server di casa** collega il telefono allo s
 server: stanze, gruppi, preferiti, dispositivi personalizzati, telecomandi, azioni programmate,
 automazioni e avvisi sono gli stessi nell'app e nel browser, e i timer, le azioni e le
 automazioni li esegue il server (il telefono smette di farlo da sé, per non farli due volte).
-È spento finché non lo accendi: senza, l'app Android non ha dispositivi da comandare, ma liste,
-note, calendario, meteo, musica e assistente funzionano lo stesso.
+È spento finché non lo accendi: senza, l'app Android non ha dispositivi da comandare, ma musica,
+audiolibri e assistente funzionano lo stesso.
 
 - Senza rete le modifiche restano sul telefono e partono appena il server torna raggiungibile;
   se nel frattempo la stessa cosa è stata cambiata altrove, vale l'ultima modifica arrivata.
@@ -111,7 +111,7 @@ Sui server installati prima della musica, l'aggiornamento notturno collega da so
 L'app Android la ascolta in streaming e la scarica per quando non c'è rete.
 
 Gli **audiolibri** vanno in una cartella `Audiolibri` dentro quella dell'account, una
-sottocartella per ogni libro: hanno la loro scheda e riprendono da dove li hai lasciati.
+sottocartella per ogni libro: hanno la loro pagina, **Audiolibri**, e riprendono da dove li hai lasciati.
 Si caricano anche dal telefono o dal pulsante di caricamento della pagina (un file o una
 cartella intera per libro) e sull'app Android si scaricano come la musica. Nelle impostazioni
 della musica, "Controlla la cartella Audiolibri" dice se la cartella c'è e quanti libri contiene.
@@ -120,10 +120,10 @@ della musica, "Controlla la cartella Audiolibri" dice se la cartella c'è e quan
 
 Facoltativo: collega Hommaterial a [Claude](https://claude.ai) e comanda la casa scrivendogli,
 dall'app Claude sul telefono, da claude.ai o da Claude Desktop: "accendi la plafoniera",
-"spegni tutto in sala alle 23", "che temperatura c'è in camera?", "aggiungi il latte alla spesa".
+"spegni tutto in sala alle 23", "che temperatura c'è in camera?".
 Claude vede e usa quello che vede l'app: dispositivi, gruppi, dispositivi personalizzati,
 telecomandi e condizionatori, TV LG, timer, azioni programmate, automazioni, avvisi, storico dei
-sensori, liste e note di Notion, Google Calendar. Segue le note scritte per l'assistente.
+sensori. Segue le note scritte per l'assistente.
 
 Sul server, dopo l'installazione:
 
@@ -189,7 +189,7 @@ pubblicato su `main`. Senza quel cambio i server non si aggiornano.
   gli account e le sessioni, e `users/<numero>/hommaterial.db` per ogni account, con i servizi
   collegati, le scelte, le chiavi di SwitchBot, Cloudflare e dei TV LG, lo storico dei sensori.
 - Le password degli account sono salvate come hash (scrypt), mai in chiaro.
-- Il server parla solo con i servizi che colleghi (SwitchBot, Notion, Cloudflare…) e con
+- Il server parla solo con i servizi che colleghi (SwitchBot, Cloudflare…) e con
   GitHub per gli aggiornamenti. Non ci sono statistiche né pubblicità.
 - Il backup in JSON contiene le chiavi di SwitchBot e Cloudflare e dei TV LG: custodiscilo.
 - **Non esporre il server su Internet** senza protezione: con Tailscale lo raggiungono solo i

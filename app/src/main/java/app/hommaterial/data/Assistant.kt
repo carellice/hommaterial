@@ -413,8 +413,7 @@ ${if (devices.isNotEmpty()) "It holds: ${devices.joinToString(", ")}\n" else ""}
 
 /**
  * One thing the assistant would do, by the key of the app: [kind] is "power", "run", "later",
- * "automation" (when [sensor] gets to [trigger] past [threshold]), "list" or "event" (at [start],
- * local "YYYY-MM-DDTHH:MM", for [minutes], or the whole day of [date]).
+ * "automation" (when [sensor] gets to [trigger] past [threshold]).
  */
 data class AgentAction(
     val kind: String,
@@ -426,17 +425,12 @@ data class AgentAction(
     val sensorName: String = "",
     val trigger: String = "",
     val threshold: Double = 0.0,
-    val list: String = "",
-    val items: List<String> = emptyList(),
-    val title: String = "",
-    val start: String = "",
-    val date: String = "",
 )
 
 /** What the assistant answered: the words and what it would do. */
 data class AgentPlan(val reply: String, val actions: List<AgentAction>, val show: List<String> = emptyList()) {
     /** Switching or running one thing is done at once; anything more waits for a yes. */
-    val needsConfirm: Boolean get() = actions.size > 1 || actions.any { it.kind in setOf("automation", "list", "event") }
+    val needsConfirm: Boolean get() = actions.size > 1 || actions.any { it.kind == "automation" }
 }
 
 /** Kept word for word the same as AGENT_RULES in server/src/assistant.ts. */
@@ -448,25 +442,15 @@ Return JSON {"reply": text for the user, "actions": [...], "show": [...]}. Actio
 - {"do":"automation","sensor":id of a device,"when":"temperatureAbove"|"temperatureBelow"|"humidityAbove"|"humidityBelow"|"on"|"off","threshold":number,"target":id,"on":true|false}:
   from now on, each time that device gets there, switch or run the target. One condition and one action only:
   for anything more (a time of day, several actions) make the closest one and say in the reply what was left out.
-- {"do":"list","list":exact name of a list,"items":[...]}: add items to a list; a dish asked for becomes its ingredients, one per item.
-A list may be said loosely (no dashes or spaces, singular for plural, another word for the same thing): it means the closest list below.
-- {"do":"event","title":text,"start":"YYYY-MM-DDTHH:MM","end":"HH:MM"} or {"do":"event","title":text,"date":"YYYY-MM-DD"} for a whole day: add to the calendar.
-  A time said loosely is still a time, never a whole day: breakfast 8:00, morning 9:00, lunch 13:00, afternoon 16:00,
-  dinner ("a cena", "all'ora di cena") 20:00, evening 21:00, night 23:00. A whole day only when nothing hints at a time.
-  Several events in one request ("every day this week from 9 to 18 except Friday from 10", "Monday and Thursday at 7"):
-  one event action for each, with its own date and times; the reply says how many and on which days.
-  A day said apart ("tranne domenica dalle 20 alle 22") takes its own start and end, not those of the others.
 "Tutto tranne X" means each switchable device (of the room, if one is said) except X, one action each.
-Questions about the home (what is on, temperatures, how a sensor went, the agenda, what is in a list) are answered
-in the reply from the data below, with no actions. A brief of the day: greet, then the weather, what is on, the temperatures,
-the events of today and tomorrow, the timers; six sentences at most. A note given below is summed up in a few sentences.
+Questions about the home (what is on, temperatures, how a sensor went) are answered
+in the reply from the data below, with no actions. A brief of the day: greet, then what is on, the temperatures,
+the timers; five sentences at most.
 What is about nothing of this app (general knowledge, advice, conversation, a question of any kind) is answered
-by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather when none is given below), say so briefly.
-The weather, the degrees outside, rain or what to wear are answered from the weather below, never from the sensors of the home.
+by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather), say so briefly.
 The reply is read aloud: short plain sentences, no lists, no markdown, never the ids. When acting, say briefly what you do.
 Use only what is listed; when something asked for is not there, say so and do nothing about it.
-"show" lists what the reply is about, drawn as cards under it: "weather" (the weather, the degrees outside, what to wear),
-"agenda" (the calendar), "timers" (timers and schedules), "climate" (the temperatures of the whole home), and the ids
+"show" lists what the reply is about, drawn as cards under it: "timers" (timers and schedules), "climate" (the temperatures of the whole home), and the ids
 of the things asked about or acted on (a sensor for its temperature, a device for whether it is on). Empty when nothing fits."""
 
 /** The instructions for a request in words, with what the client knows besides the home in [context]. */
@@ -476,30 +460,6 @@ fun agentPrompt(catalog: AssistantCatalog, house: String, language: String, now:
     append("The things of the home:\n").append(catalog.describe(withState = true))
     if (context.isNotBlank()) append('\n').append(context.trim())
 }.trim()
-
-/** The lists for the assistant, each with what is still to do in it; null items when they could not be read. */
-fun listsContext(lists: List<Pair<String, List<String>?>>): String =
-    "Lists, with what is still to do in each:\n" + lists.joinToString("\n") { (name, items) ->
-        "- \"$name\": " + when {
-            items == null -> "(could not be read)"
-            items.isEmpty() -> "(empty)"
-            else -> items.take(50).joinToString("; ") + if (items.size > 50) "; and ${items.size - 50} more" else ""
-        }
-    }
-
-/**
- * The list meant by [said]: the same name, else the same once case, accents, spaces and dashes
- * are left out, else the only one whose name holds the other ("todo" for "To-do list").
- */
-fun <T> closestList(lists: List<T>, said: String, name: (T) -> String): T? {
-    fun key(text: String) = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
-        .replace(Regex("""[^\p{L}\p{N}]"""), "").lowercase()
-    val wanted = key(said)
-    if (wanted.isEmpty()) return null
-    return lists.find { name(it).trim().equals(said.trim(), ignoreCase = true) }
-        ?: lists.find { key(name(it)) == wanted }
-        ?: lists.filter { key(name(it)).let { n -> n.isNotEmpty() && (wanted in n || n in wanted) } }.singleOrNull()
-}
 
 /** The readings of a sensor of the last week, a line a day: what the model needs to tell how it went. */
 fun historyLine(name: String, readings: List<Reading>, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
@@ -514,17 +474,9 @@ fun historyLine(name: String, readings: List<Reading>, zone: java.time.ZoneId = 
 }
 
 /** What the reply may show besides the things of the home: see "show" in AGENT_RULES. */
-val SHOW_KINDS = setOf("weather", "agenda", "timers", "climate")
+val SHOW_KINDS = setOf("timers", "climate")
 
 private val AUTOMATION_TRIGGERS = setOf("temperatureAbove", "temperatureBelow", "humidityAbove", "humidityBelow", "on", "off")
-
-/** The minutes from [start] ("YYYY-MM-DDTHH:MM") to [end] ("HH:MM", or a whole date and time), past midnight if earlier; null when unreadable. */
-fun eventMinutes(start: String, end: String): Int? {
-    fun clock(text: String) = Regex("""(\d{1,2}):(\d{2})""").find(text)?.destructured?.let { (h, m) -> h.toInt() * 60 + m.toInt() }
-    val from = clock(start.substringAfter('T', "")) ?: return null
-    val to = clock(end.substringAfter('T')) ?: return null
-    return (to - from).let { if (it <= 0) it + 24 * 60 else it }
-}
 
 /** Reads what the model would do, keeping only what names things of the [catalog], each by its key in the app. */
 fun parseAgent(answer: JSONObject, catalog: AssistantCatalog): AgentPlan {
@@ -562,24 +514,6 @@ fun parseAgent(answer: JSONObject, catalog: AssistantCatalog): AgentPlan {
                     )
                 }
             }
-            "list" -> {
-                val items = a.optJSONArray("items")?.let { arr -> (0 until arr.length()).map { arr.optString(it).trim() } }
-                    .orEmpty().filter { it.isNotEmpty() && it != "null" }.take(40)
-                val name = a.optString("list").trim()
-                if (name.isNotEmpty() && items.isNotEmpty()) actions += AgentAction("list", list = name, items = items)
-            }
-            "event" -> {
-                val title = a.optString("title").trim()
-                val start = a.optString("start")
-                val date = a.optString("date")
-                val minutes = eventMinutes(start, a.optString("end"))
-                    ?: a.optDouble("minutes", 60.0).let { if (it.isNaN() || it < 1) 60 else Math.round(it).toInt() }
-                if (title.isNotEmpty() && Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*""").matches(start)) {
-                    actions += AgentAction("event", title = title, start = start.take(16), minutes = minutes.coerceIn(5, 24 * 60))
-                } else if (title.isNotEmpty() && Regex("""\d{4}-\d{2}-\d{2}""").matches(date)) {
-                    actions += AgentAction("event", title = title, date = date)
-                }
-            }
         }
     }
     val reply = if (answer.isNull("reply")) "" else answer.optString("reply").trim()
@@ -594,9 +528,7 @@ private const val SCHEMA_AGENT = """
  "reply":{"type":"string"},
  "actions":{"type":"array","items":{"type":"object","properties":{
   "do":{"type":"string"},"target":{"type":"string"},"on":{"type":"boolean"},"minutes":{"type":"number"},
-  "sensor":{"type":"string"},"when":{"type":"string"},"threshold":{"type":"number"},
-  "list":{"type":"string"},"items":{"type":"array","items":{"type":"string"}},
-  "title":{"type":"string"},"start":{"type":"string"},"end":{"type":"string"},"date":{"type":"string"}},"required":["do"]}},
+  "sensor":{"type":"string"},"when":{"type":"string"},"threshold":{"type":"number"}},"required":["do"]}},
  "show":{"type":"array","items":{"type":"string"}}},
  "required":["reply","actions"]}
 """

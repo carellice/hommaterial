@@ -140,17 +140,6 @@ export const DEFAULTS: Record<string, unknown> = {
   autoUpdate: true,
   haptics: true,
   hapticLevel: 70,
-  // The lists and the notes of Notion chosen, the same on every device; null until one chooses.
-  notionLists: null,
-  notionNotes: null,
-  // The names given to the lists in the app and the lists joined into one (shared/lists.js).
-  listViews: { names: {}, merged: [] },
-  // The favorite team, the same on every device: null until one chooses, false for none.
-  team: null,
-  // How many minutes before a match of the team its reminder comes; 0 for none.
-  teamReminder: 0,
-  // The place of the weather at the top of the home, the same on every device: null until one chooses, false for none.
-  weather: null,
 }
 
 export function get<T>(key: string): T {
@@ -199,7 +188,7 @@ export function all(): Record<string, unknown> {
 // What has nothing to do with the devices of Alexa, kept when they go.
 const NOT_FROM_ALEXA = [
   'remotes', 'remoteButtons', 'hiddenRemotes', 'acSettings', 'lgTvs', 'assistantNotes', 'assistantHouse', 'assistantTaught',
-  'autoUpdate', 'haptics', 'hapticLevel', 'notionLists', 'notionNotes', 'listViews', 'team', 'teamReminder', 'weather',
+  'autoUpdate', 'haptics', 'hapticLevel',
 ]
 
 /**
@@ -218,9 +207,14 @@ export function forgetAlexa() {
   setMeta('alexa_gone', '1')
 }
 
-/** Meross and Tuya / Smart Life are no longer services of the app: the keys they left go. */
+/**
+ * Meross, Tuya / Smart Life, Notion, Google Calendar, the favorite team and the weather are no
+ * longer of the app: the keys and the choices they left go.
+ */
 export function forgetRemovedServices() {
-  db.exec("DELETE FROM meta WHERE key IN ('meross', 'meross_abilities', 'tuya', 'tuya_pending', 'tuya_specs')")
+  db.exec(`DELETE FROM meta WHERE key IN ('meross', 'meross_abilities', 'tuya', 'tuya_pending', 'tuya_specs',
+    'notion_token', 'notion_workspace', 'google_client', 'google_refresh', 'google_account', 'teamReminded')`)
+  db.exec("DELETE FROM kv WHERE key IN ('notionLists', 'notionNotes', 'listViews', 'team', 'teamReminder', 'weather')")
 }
 
 // --- history of the sensors --------------------------------------------------------------------

@@ -10,7 +10,6 @@ import {
   standardCommands, commandLabel, describe, conditionText, ACTION_POWER, ACTION_REMOTE, ACTION_MACRO,
 } from '/shared/model.js';
 import { APP_VERSION } from './version.js';
-import { defaultOf, TO_DO, SHOPPING } from '/shared/lists.js';
 import { createBackup, parseBackup, selectBackup } from '/shared/backup.js';
 import { enablePush, disablePush, pushState } from './push.js';
 
@@ -61,7 +60,7 @@ function monitorFromJson(o = {}) {
     rest: o.rest ?? d.rest,
     restMinutes: Math.max(1, o.restMinutes ?? d.restMinutes),
     restItems: strings(o.restItems)
-      ? [...strings(o.restItems), ...REST_ITEMS.filter((i) => !(strings(o.restSeen) ?? FIRST_REST_ITEMS).includes(i) && !o.restItems.includes(i))]
+      ? [...strings(o.restItems).filter((i) => REST_ITEMS.includes(i)), ...REST_ITEMS.filter((i) => !(strings(o.restSeen) ?? FIRST_REST_ITEMS).includes(i) && !o.restItems.includes(i))]
       : d.restItems,
     restSensors: strings(o.restSensors),
     restBrightness: clamp(o.restBrightness ?? d.restBrightness, 0, 100),
@@ -78,15 +77,12 @@ const EMPTY_DATA = {
   tileSpans: {}, macros: [], shortcuts: null, widget: null, tiles: Array(10).fill(null), timers: {}, schedules: [],
   automations: [], alerts: {}, remotes: [], remoteButtons: {}, hiddenRemotes: [], acSettings: {}, lgTvs: [],
   assistantNotes: [], assistantHouse: '', assistantTaught: [], autoUpdate: true, haptics: true, hapticLevel: 70,
-  listViews: { names: {}, merged: [] }, teamReminder: 0,
 };
 
 const EMPTY_STATUS = {
   switchBot: false,
   alexa: { linked: false, marketplace: '' },
   assistant: { configured: false, accountId: '', model: '' },
-  calendar: { client: false, linked: false, account: '' },
-  notion: { linked: false, workspace: '' },
   webSearch: false,
 };
 
@@ -95,17 +91,12 @@ const lgRemote = (tv) => ({ id: tv.id, name: tv.name, type: LG_TYPE });
 
 /** The state of the app for what the server sent: [data] in the format of the Android app. */
 function fromServer(data, status) {
-  // The Notion lists and notes chosen are kept in the browser: applySnapshot takes the server's into it.
-  // So is the favorite team, the same on every device.
-  const { notionLists, notionNotes, team, weather, ...rest } = data;
   return {
-    ...rest,
-    switchBotRemotes: rest.remotes,
+    ...data,
+    switchBotRemotes: data.remotes,
     remotes: [...data.remotes, ...data.lgTvs.map(lgRemote)],
     switchBot: status.switchBot,
     alexa: { ...EMPTY_STATUS.alexa, ...status.alexa },
-    calendar: { ...EMPTY_STATUS.calendar, ...status.calendar },
-    notion: { ...EMPTY_STATUS.notion, ...status.notion },
     webSearch: status.webSearch === true,
     assistant: {
       ...status.assistant,
@@ -128,8 +119,6 @@ function initialState() {
     showHidden: false,
     layout: settings.get('layout', LAYOUT_GRID),
     theme: settings.get('theme', 0),
-    look: settings.get('look', 0),
-    accent: settings.get('accent', 'auto'),
     language: settings.get('language', 'auto'),
     monitor: monitorFromJson(settings.get('monitor', {})),
     pin: settings.has(PIN_KEY),
@@ -142,20 +131,6 @@ function initialState() {
     reply: null,
     // Whether those answers are read aloud at once: this browser only.
     readAloud: settings.get('readAloud', false),
-    // The calendars chosen in this browser, by id; null until the user chooses, showing those Google shows.
-    calendarShown: settings.get('calendarShown', null),
-    notionLists: settings.get('notionLists', []),
-    notionNotes: settings.get('notionNotes', []),
-    calendarDefault: settings.get('calendarDefault', null),
-    calendarHome: settings.get('calendarHome', true),
-    // The favorite team, what was last read of it and whether that failed.
-    team: settings.get('team', null),
-    // The weather at the top of the home: the place chosen, null for none, and what was read of it.
-    weather: settings.get('weather', null),
-    weatherInfo: null,
-    weatherFailed: false,
-    teamInfo: null,
-    teamFailed: false,
     update: null,
     updatePrompt: false,
     push: pushState(),
@@ -227,41 +202,7 @@ function applySnapshot(answer) {
   // Devices with a command in flight keep their optimistic state.
   const states = { ...next.states };
   for (const id of state.busy) if (state.states[id]) states[id] = state.states[id];
-  // The lists and notes of Notion chosen travel with the account; the first device to sync gives its own.
-  const notion = {};
-  for (const key of ['notionLists', 'notionNotes']) {
-    if (Array.isArray(answer.data?.[key]) && !pendingValues.has(key)) {
-      settings.set(key, answer.data[key]);
-      notion[key] = answer.data[key];
-    } else if (answer.data && answer.data[key] == null && state[key].length) {
-      post('/api/data', { values: { [key]: state[key] } }).catch(() => {});
-    }
-  }
-  // The favorite team too: null on the server until a device chooses, false for none.
-  const serverTeam = answer.data?.team;
-  if (serverTeam != null && !pendingValues.has('team')) {
-    const team = serverTeam || null;
-    settings.set('team', team);
-    notion.team = team;
-    if (team?.id !== state.team?.id) Object.assign(notion, { teamInfo: null, teamFailed: false });
-  } else if (answer.data && serverTeam == null && state.team) {
-    post('/api/data', { values: { team: state.team } }).catch(() => {});
-  }
-  // The place of the weather the same way.
-  const place = answer.data?.weather;
-  if (place != null && !pendingValues.has('weather')) {
-    const weather = place || null;
-    settings.set('weather', weather);
-    notion.weather = weather;
-    if (weather?.lat !== state.weather?.lat || weather?.lon !== state.weather?.lon) Object.assign(notion, { weatherInfo: null, weatherFailed: false });
-  } else if (answer.data && place == null && state.weather) {
-    post('/api/data', { values: { weather: state.weather } }).catch(() => {});
-  }
-  const teamChanged = 'teamInfo' in notion && notion.team;
-  const weatherChanged = 'weatherInfo' in notion && notion.weather;
-  update({ ...next, ...notion, states, synced: true });
-  if (teamChanged) loadTeam();
-  if (weatherChanged) loadWeather();
+  update({ ...next, states, synced: true });
   cache?.set('snapshot', { data: answer.data, status: answer.status });
 }
 
@@ -615,110 +556,6 @@ export async function clearHistory() {
   if (await guarded(() => del('/api/history'))) say(str('history_cleared'));
 }
 
-// ——— The lists: those of Notion chosen, asked every time ———
-
-/** Runs [block] for the lists screen, telling a failure as the rest of the app does; null when it failed. */
-async function onList(block) {
-  let result = null;
-  const ok = await guarded(async () => {
-    result = await block();
-  });
-  return ok ? result ?? true : null;
-}
-
-/** The lists of Notion chosen in the settings. */
-export async function allLists() {
-  if (!state.notion.linked) return [];
-  return state.notionLists.map((it) => ({ id: `${NOTION_LIST}${it.kind}:${it.id}`, name: it.name, type: LIST_NOTION, active: null }));
-}
-
-// ——— Notion: to-do lists and notes, through the home server (server/src/notion.ts) ———
-
-export const NOTION_LIST = 'notion:';
-export const LIST_NOTION = 'NOTION';
-
-/** The path of a list of Notion on the server. */
-function notionPath(listId) {
-  const rest = listId.slice(NOTION_LIST.length);
-  return `/api/notion/lists/${rest.slice(0, rest.indexOf(':'))}/${encodeURIComponent(rest.slice(rest.indexOf(':') + 1))}`;
-}
-
-/** Tries the secret of the integration and keeps it on the server if Notion takes it; the error to show otherwise. */
-export async function connectNotion(token) {
-  try {
-    await post('/api/notion/connect', { token });
-  } catch (e) {
-    return e instanceof OfflineError ? e.message || str('no_connection') : e.message || str('something_wrong');
-  }
-  await sync(true);
-  say(str('notion_linked_ok'));
-  return null;
-}
-
-export async function disconnectNotion() {
-  await guarded(() => post('/api/notion/disconnect', {}));
-  setNotionLists([]);
-  setNotionNotes([]);
-  await sync(true);
-}
-
-export const notionSources = () => onList(async () => (await get('/api/notion/sources')).sources);
-
-export function setNotionLists(sources) {
-  settings.set('notionLists', sources);
-  put({ notionLists: sources });
-}
-
-/** Renames or joins lists in the app; the server gives it to the other devices (shared/lists.js). */
-export const setListViews = (views) => put({ listViews: views });
-
-export function setNotionNotes(sources) {
-  settings.set('notionNotes', sources);
-  put({ notionNotes: sources });
-}
-
-export const notionNotes = () => onList(async () => {
-  if (!state.notionNotes.length) return [];
-  const query = encodeURIComponent(state.notionNotes.map((it) => `${it.kind}:${it.id}`).join(','));
-  return (await get(`/api/notion/notes?sources=${query}`)).notes;
-});
-
-export const notionNote = (id) => onList(async () => (await get(`/api/notion/notes/${encodeURIComponent(id)}`)).blocks);
-
-// A note of Notion changes at once, as its lists (data/Notion.kt).
-
-/** Changes the text of a block, or deletes it when the text is left empty. */
-export async function editNoteBlock(block, text) {
-  const path = `/api/notion/blocks/${encodeURIComponent(block.id)}`;
-  return (await onList(() => (text.trim() ? api('PUT', path, { type: block.type, text }) : del(path)))) != null;
-}
-
-export async function tickNoteBlock(block, checked) {
-  navigator.vibrate?.(12);
-  return (await onList(() => api('PUT', `/api/notion/blocks/${encodeURIComponent(block.id)}`, { type: block.type, checked }))) != null;
-}
-
-export async function addToNote(id, text) {
-  navigator.vibrate?.(12);
-  return (await onList(() => post(`/api/notion/notes/${encodeURIComponent(id)}/blocks`, { text }))) != null;
-}
-
-export const listItems = (listId) => onList(async () => (await get(`${notionPath(listId)}/items`)).items);
-
-export async function addListItem(listId, name) {
-  navigator.vibrate?.(12);
-  return (await onList(() => post(`${notionPath(listId)}/items`, { name }))) != null;
-}
-
-export const setListItemDone = async (listId, item, completed) =>
-  (await onList(() => api('PUT', `${notionPath(listId)}/items/${encodeURIComponent(item.id)}`, { completed }))) != null;
-
-export const renameListItem = async (listId, item, name) =>
-  (await onList(() => api('PUT', `${notionPath(listId)}/items/${encodeURIComponent(item.id)}`, { name }))) != null;
-
-export const deleteListItem = async (listId, item) =>
-  (await onList(() => del(`${notionPath(listId)}/items/${encodeURIComponent(item.id)}`))) != null;
-
 // ——— Rooms and groups ———
 
 const omit = (map, key) => {
@@ -816,15 +653,14 @@ export async function runMacro(macro) {
 
 const voiceDevices = () => placed(state).filter((d) => !state.hidden.includes(d.applianceId));
 
-/** The names the chat with the assistant completes while they are typed, with the to-do [lists] (HomeViewModel.kt). */
-export function completionWords(lists) {
+/** The names the chat with the assistant completes while they are typed (HomeViewModel.kt). */
+export function completionWords() {
   const devices = voiceDevices();
   return {
     power: [...devices.filter((d) => d.hasPower).map((d) => d.name), ...state.groups.map((g) => g.name),
       ...shownRemotes(state).filter((r) => remoteKind(r) !== 'CUSTOM').map((r) => r.name)],
     run: state.macros.map((m) => m.name),
     rooms: [...new Set(devices.map((d) => d.room).filter(Boolean))],
-    lists,
     phrases: state.macros.flatMap((m) => m.phrases ?? []),
     verbs: str('assistant_verbs').split('|'),
   };
@@ -885,194 +721,6 @@ function answer(result) {
   else if (result.type !== 'run') say(result.heard.trim() ? str('voice_not_understood', result.heard) : str('voice_nothing_heard'));
 }
 
-// ——— The calendar: Google Calendar through the home server (server/src/calendar.ts) ———
-
-export const calendars = () => onList(async () => (await get('/api/calendar/calendars')).calendars);
-
-export const calendarEvents = (ids, from, to) => onList(async () => {
-  const query = new URLSearchParams({ calendars: ids.join(','), from, to });
-  return (await get(`/api/calendar/events?${query}`)).events;
-});
-
-/** Creates an event in [calendar], when [event] is null, or changes it, moving it there if it was elsewhere. */
-export async function saveEvent(event, calendar, input) {
-  const done = await onList(() => (event
-    ? api('PUT', `/api/calendar/events/${encodeURIComponent(event.calendar)}/${encodeURIComponent(event.id)}`,
-      { event: input, moveTo: calendar !== event.calendar ? calendar : undefined })
-    : post('/api/calendar/events', { calendar, event: input })));
-  if (done) say(str('calendar_saved'));
-  return done != null;
-}
-
-export async function deleteEvent(event) {
-  const done = await onList(() => del(`/api/calendar/events/${encodeURIComponent(event.calendar)}/${encodeURIComponent(event.id)}`));
-  if (done) say(str('calendar_deleted'));
-  return done != null;
-}
-
-export function setCalendarShown(ids) {
-  settings.set('calendarShown', ids);
-  update({ calendarShown: ids });
-}
-
-export function setCalendarDefault(id) {
-  settings.set('calendarDefault', id);
-  update({ calendarDefault: id });
-}
-
-// ——— The favorite team, read by the server from ESPN (shared/football.js) ———
-
-/** Chooses the favorite team, or none; what was read of the previous one goes. */
-export function setTeam(team) {
-  settings.set('team', team);
-  // On the server "none" is false; here it is null.
-  put({ team: team ?? false });
-  update({ team, teamInfo: null, teamFailed: false });
-  if (team) loadTeam();
-}
-
-/** How many minutes before every match of the team the server sends a reminder; 0 for none. */
-export const setTeamReminder = (minutes) => put({ teamReminder: minutes });
-
-/** A calendar file with the match, for the calendar of the device to add it. */
-export function matchCalendarFile(match) {
-  const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const escape = (text) => String(text).replace(/[\\;,]/g, (c) => `\\${c}`);
-  const start = Date.parse(match.date);
-  const day = (ms) => stamp(ms).slice(0, 8);
-  const when = match.timeValid
-    ? [`DTSTART:${stamp(start)}`, `DTEND:${stamp(start + 2 * 3_600_000)}`]
-    : [`DTSTART;VALUE=DATE:${day(start)}`, `DTEND;VALUE=DATE:${day(start + 86_400_000)}`];
-  const text = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hommaterial//IT', 'BEGIN:VEVENT',
-    `UID:match-${match.id}@hommaterial`, `DTSTAMP:${stamp(Date.now())}`, ...when,
-    `SUMMARY:${escape(`${match.home.name} – ${match.away.name}`)}`,
-    `DESCRIPTION:${escape(match.competition)}`,
-    match.venue && `LOCATION:${escape(match.venue)}`,
-    'END:VEVENT', 'END:VCALENDAR',
-  ].filter(Boolean).join('\r\n');
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
-  link.download = `${match.home.name}-${match.away.name}.ics`.replace(/[^\w.-]+/g, '_');
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-}
-
-// ——— The weather at the top of the home: Open-Meteo, which asks for no key ———
-
-/** Chooses the place of the weather, or none to hide it. */
-export function setWeather(place) {
-  settings.set('weather', place);
-  // On the server "none" is false; here it is null.
-  put({ weather: place ?? false });
-  update({ weather: place, weatherInfo: null, weatherFailed: false });
-  if (place) loadWeather();
-}
-
-let weatherLoading = false;
-
-/** Reads the weather again, unless read less than fifteen minutes ago or [force]. */
-export async function loadWeather(force = false) {
-  const place = state.weather;
-  if (!place || weatherLoading || (!force && state.weatherInfo && Date.now() - state.weatherInfo.readAt < 15 * 60_000)) return;
-  weatherLoading = true;
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`
-      + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m'
-      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5';
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(String(response.status));
-    const json = await response.json();
-    if (state.weather?.lat !== place.lat) return;
-    const d = json.daily ?? {};
-    update({
-      weatherInfo: {
-        readAt: Date.now(),
-        temperature: json.current.temperature_2m,
-        feels: json.current.apparent_temperature,
-        humidity: json.current.relative_humidity_2m,
-        wind: json.current.wind_speed_10m,
-        code: json.current.weather_code,
-        day: json.current.is_day === 1,
-        days: (d.time ?? []).map((date, i) => ({
-          date, code: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], rain: d.precipitation_probability_max?.[i] ?? null,
-        })),
-      },
-      weatherFailed: false,
-    });
-  } catch {
-    if (state.weather?.lat === place.lat) update({ weatherFailed: true });
-  } finally {
-    weatherLoading = false;
-  }
-}
-
-/** The towns called like [query], to choose the place of the weather; null when they cannot be read. */
-export async function searchPlaces(query) {
-  try {
-    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=${lang()}&format=json`);
-    if (!response.ok) return null;
-    return ((await response.json()).results ?? []).map((r) => ({
-      name: r.name, detail: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude,
-    }));
-  } catch {
-    return null;
-  }
-}
-
-let teamLoading = false;
-
-/** Reads the table and the matches of the team again, unless read less than five minutes ago or [force]. */
-export async function loadTeam(force = false) {
-  const team = state.team;
-  if (!team || teamLoading || (!force && state.teamInfo && Date.now() - state.teamInfo.readAt < 5 * 60_000)) return;
-  teamLoading = true;
-  try {
-    const info = await get(`/api/football/team/${team.league}/${team.id}`);
-    if (state.team?.id === team.id) update({ teamInfo: { ...info, readAt: Date.now() }, teamFailed: false });
-  } catch {
-    if (state.team?.id === team.id) update({ teamFailed: true });
-  } finally {
-    teamLoading = false;
-  }
-}
-
-/** The teams that can be chosen, by league; null when they cannot be read. */
-export async function footballTeams() {
-  try {
-    return (await get('/api/football/teams')).leagues;
-  } catch {
-    return null;
-  }
-}
-
-export function setCalendarHome(on) {
-  settings.set('calendarHome', on);
-  update({ calendarHome: on });
-}
-
-/** Keeps on the home server the keys of the OAuth client made in Google Cloud. */
-export async function setGoogleClient(clientId, clientSecret) {
-  const done = await guarded(() => post('/api/calendar/client', { clientId, clientSecret }));
-  await sync(true);
-  return done;
-}
-
-export const googleAuthUrl = () => onList(async () => (await get('/api/calendar/auth')).url);
-
-/** Finishes the sign-in with the address the browser ended on. */
-export async function linkGoogle(url) {
-  const done = await guarded(() => post('/api/calendar/link', { url }));
-  await sync(true);
-  if (done) say(str('calendar_linked_ok'));
-  return done;
-}
-
-export async function unlinkGoogle() {
-  await guarded(() => post('/api/calendar/unlink', {}));
-  await sync(true);
-}
-
 /**
  * Acts on what the speech recognizer [heard], its guesses best first. A voice phrase of a custom
  * device runs it; a device, group, custom device or remote of the app named without doubt is
@@ -1125,127 +773,13 @@ export const speechUnavailable = () => say(str('voice_unavailable'));
 
 // ——— The assistant acting on requests in words (server/src/assistant.ts, parseAgent) ———
 
-const pad2 = (n) => String(n).padStart(2, '0');
-const localDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-/** A moment with the offset of the home, as Google Calendar wants it. */
-function localMoment(d) {
-  const offset = -d.getTimezoneOffset();
-  const hours = pad2(Math.floor(Math.abs(offset) / 60));
-  return `${localDate(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:00${offset >= 0 ? '+' : '-'}${hours}:${pad2(Math.abs(offset) % 60)}`;
-}
-
-/** The lists for the assistant, each with what is still to do in it (as listsContext in Assistant.kt). */
-export function listsContext(lists) {
-  const line = ({ name, items }) => `- "${name}": ${items == null ? '(could not be read)' : !items.length ? '(empty)'
-    : items.slice(0, 50).join('; ') + (items.length > 50 ? `; and ${items.length - 50} more` : '')}`;
-  return `Lists, with what is still to do in each:\n${lists.map(line).join('\n')}`;
-}
-
-/** What a list is called: by the name the user gave it, the to-do and shopping ones by their name in the app when they have none. */
-export function listName(list) {
-  if (list.type === 'TO_DO' && !list.name) return str('list_todo');
-  if (list.type === 'SHOPPING_LIST' && !list.name) return str('list_shopping');
-  return list.name || list.type;
-}
-
-/**
- * The list meant by [said]: the same name, else the same once case, accents, spaces and dashes are
- * left out, else the only one whose name holds the other (as closestList in Assistant.kt).
- */
-export function closestList(lists, said) {
-  const key = (text) => text.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-  const wanted = key(said);
-  if (!wanted) return null;
-  const holding = lists.filter((l) => { const n = key(listName(l)); return n && (n.includes(wanted) || wanted.includes(n)); });
-  // The name shown in the app.
-  return lists.find((l) => listName(l).trim().toLowerCase() === said.trim().toLowerCase())
-    ?? lists.find((l) => key(listName(l)) === wanted)
-    ?? (holding.length === 1 ? holding[0] : null);
-}
-
-/**
- * The list meant by [said]. The words for the to-do and shopping lists mean the ones chosen in the
- * settings (as listFor in HomeViewModel.kt).
- */
-export function listFor(lists, said, views = state.listViews) {
-  const found = closestList(lists, said);
-  if (found && found.type !== TO_DO && found.type !== SHOPPING) return found;
-  const type = found?.type ?? [[TO_DO, 'list_todo'], [SHOPPING, 'list_shopping']]
-    .find(([, name]) => closestList([{ name: str(name) }], said))?.[0];
-  return (type && defaultOf(lists, views, type)) ?? found;
-}
-
-/** The events read for the last request, null without a calendar: the agenda of the brief. */
-let briefEvents = null;
-
-/** What the assistant is told besides the home: the lists, the agenda of the next days, the timers. Each part may be missing. */
-async function agentContext() {
-  const quiet = (work) => work().catch(() => null);
-  const today = new Date(new Date().setHours(0, 0, 0, 0));
-  const [lists, events] = await Promise.all([
-    // Each list with what is left to do in it, read at once; a list that is slow or fails says so.
-    quiet(async () => Promise.all(((await allLists()) ?? []).map(async (l) => ({
-      list: l,
-      name: listName(l),
-      items: await Promise.race([
-        listItems(l.id).then((items) => Array.isArray(items) ? items.filter((it) => !it.completed).map((it) => it.name) : null, () => null),
-        new Promise((done) => setTimeout(() => done(null), 4000)),
-      ]),
-    })))),
-    quiet(async () => {
-      if (!state.calendar.linked) return null;
-      const all = (await get('/api/calendar/calendars')).calendars;
-      const shown = all.filter((c) => (state.calendarShown ? state.calendarShown.includes(c.id) : c.shown)).map((c) => c.id);
-      const query = new URLSearchParams({ calendars: shown.join(','), from: localMoment(today), to: localMoment(new Date(today.getTime() + 3 * 86_400_000)) });
-      return (await get(`/api/calendar/events?${query}`)).events;
-    }),
-  ]);
-  const parts = [];
-  if (lists?.length) {
-    parts.push(listsContext(lists));
-    // The lists chosen in the settings for what is to do and to buy, when the request names none.
-    const all = lists.map((l) => l.list);
-    const todo = defaultOf(all, state.listViews, TO_DO);
-    const shopping = defaultOf(all, state.listViews, SHOPPING);
-    const said = [todo && `things to do go to "${listName(todo)}"`, shopping && `things to buy go to "${listName(shopping)}"`].filter(Boolean);
-    if (said.length) parts.push(`When no list is named, ${said.join(' and ')}.`);
-  }
-  briefEvents = events;
-  if (events) parts.push(`Calendar, today and the next two days:\n${events.map((e) => `- ${e.start}${e.allDay ? ' (all day)' : ` to ${e.end}`}: ${e.title}`).join('\n') || '- nothing'}`);
+/** What the assistant is told besides the home: the timers and the schedules. */
+function agentContext() {
   const timers = [
     ...Object.entries(state.timers).map(([id, at]) => `- ${state.devices.find((d) => d.applianceId === id)?.name ?? id} switches off at ${clock(at)}`),
     ...state.schedules.filter((it) => it.enabled).map((it) => `- ${it.label} at ${clock(it.at)}${it.days.length ? ' (repeats)' : ''}`),
   ];
-  if (timers.length) parts.push(`Timers and schedules:\n${timers.join('\n')}`);
-  // The weather of the place chosen in the settings: read again first when old, for four seconds at most.
-  if (state.weather) {
-    await Promise.race([loadWeather(), new Promise((done) => setTimeout(done, 4000))]);
-    if (state.weatherInfo) parts.push(weatherContext(state.weather.name, state.weatherInfo));
-  }
-  return parts.join('\n');
-}
-
-/** What a WMO weather code means, in English for the assistant. The app: skyText in Weather.kt. */
-function skyText(code) {
-  if (code === 0) return 'clear';
-  if (code === 1) return 'mostly clear';
-  if (code === 2) return 'partly cloudy';
-  if (code === 3) return 'overcast';
-  if (code === 45 || code === 48) return 'fog';
-  if (code >= 51 && code <= 57) return 'drizzle';
-  if (code >= 61 && code <= 67) return 'rain';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
-  if (code >= 80 && code <= 82) return 'showers';
-  if (code >= 95) return 'thunderstorm';
-  return 'cloudy';
-}
-
-/** The weather for the assistant: now and the next days. Kept alike to weatherContext in Weather.kt. */
-function weatherContext(place, w) {
-  const t = (v) => `${Math.round(v)}°C`;
-  return `Weather outside in "${place}" (the forecast of the app; questions on the weather, on the degrees outside or on what to wear are answered from it, not from the sensors of the home):\n`
-    + `- now: ${skyText(w.code)}, ${t(w.temperature)} (feels ${t(w.feels)}), humidity ${w.humidity}%, wind ${Math.round(w.wind)} km/h`
-    + w.days.map((d) => `\n- ${d.date}: ${skyText(d.code)}, ${t(d.min)} to ${t(d.max)}${d.rain != null ? `, rain ${d.rain}%` : ''}`).join('');
+  return timers.length ? `Timers and schedules:\n${timers.join('\n')}` : '';
 }
 
 const nowText = () => new Date().toLocaleString(lang(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1256,9 +790,7 @@ export function agentLabel(a) {
     case 'power': return str(a.on ? 'voice_on' : 'voice_off', a.name);
     case 'run': return str('schedule_run', a.name);
     case 'later': return str(a.on ? 'ai_later_on' : 'ai_later_off', a.minutes, a.name);
-    case 'automation': return str('ai_automation', conditionText(a.sensorName, a.when, a.threshold), str(a.key.startsWith('macro:') ? 'schedule_run' : a.on ? 'voice_on' : 'voice_off', a.name));
-    case 'list': return str('ai_list', a.list, a.items.join(', '));
-    default: return str('ai_event', a.title, a.date ?? a.start.replace('T', ' '));
+    default: return str('ai_automation', conditionText(a.sensorName, a.when, a.threshold), str(a.key.startsWith('macro:') ? 'schedule_run' : a.on ? 'voice_on' : 'voice_off', a.name));
   }
 }
 
@@ -1304,28 +836,6 @@ async function doAgent(actions) {
       const action = actionsOf(a.key, a.on)[0];
       if (device && action) await addAutomation(device, a.when, a.threshold, action, conditionText(device.name, a.when, a.threshold), describe(action, state));
       else ok = false;
-    } else if (a.do === 'list') {
-      const lists = await allLists();
-      const list = listFor(lists ?? [], a.list);
-      if (!list) ok = false;
-      else for (const item of a.items) ok = (await addListItem(list.id, item)) && ok;
-    } else if (a.do === 'event') {
-      const all = (await calendars()) ?? [];
-      const writable = all.filter((c) => c.writable);
-      const calendar = writable.find((c) => c.id === state.calendarDefault) ?? writable.find((c) => c.primary) ?? writable[0];
-      if (!calendar) {
-        ok = false;
-        continue;
-      }
-      let input;
-      if (a.date) {
-        const day = new Date(`${a.date}T00:00`);
-        input = { title: a.title, location: '', notes: '', allDay: true, start: a.date, end: localDate(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) };
-      } else {
-        const start = new Date(a.start);
-        input = { title: a.title, location: '', notes: '', allDay: false, start: localMoment(start), end: localMoment(new Date(start.getTime() + a.minutes * 60_000)) };
-      }
-      ok = (await saveEvent(null, calendar.id, input)) && ok;
     }
   }
   return ok;
@@ -1361,24 +871,24 @@ export async function askAssistant(request, { said = request, extra = '', brief 
   const show = (change) => update((s) => (s.reply?.id === asked.id ? { reply: { ...asked, waiting: false, ...change } } : {}));
   let plan;
   try {
-    const context = [await agentContext(), extra, talkContext()].filter(Boolean).join('\n');
+    const context = [agentContext(), extra, talkContext()].filter(Boolean).join('\n');
     plan = await post('/api/assistant/agent', { home: assistantHome(), request, context, now: nowText(), offset: new Date().getTimezoneOffset() });
   } catch (e) {
     show({ reply: e instanceof OfflineError ? str('no_connection') : e.message || str('something_wrong') });
     return null;
   }
   keepTalk(said, plan.reply);
-  const confirm = plan.actions.length > 1 || plan.actions.some((a) => ['automation', 'list', 'event'].includes(a.do));
+  const confirm = plan.actions.length > 1 || plan.actions.some((a) => a.do === 'automation');
   // What was switched or run is shown too, with what the answer is about.
   const about = plan.show ?? [];
   const shown = [...new Set([...about, ...plan.actions.filter((a) => a.do === 'power' || a.do === 'run').map((a) => a.key)])];
   if (brief) {
-    show({ reply: plan.reply, events: briefEvents });
+    show({ reply: plan.reply });
   } else if (confirm) {
-    show({ reply: plan.reply || str('ai_confirm_text'), actions: plan.actions, show: about, events: briefEvents });
+    show({ reply: plan.reply || str('ai_confirm_text'), actions: plan.actions, show: about });
   } else {
     const done = await doAgent(plan.actions);
-    show({ reply: done ? plan.reply || str('ai_done') : str('ai_partly'), show: shown, events: briefEvents });
+    show({ reply: done ? plan.reply || str('ai_done') : str('ai_partly'), show: shown });
   }
   return plan;
 }
@@ -1424,10 +934,6 @@ export const askBrief = () => askAssistant(str('ai_brief_request'), { said: str(
 
 /** A spoken request for the brief of the day, shown in cards like the one of the menu. As BRIEF_SAID in HomeViewModel.kt. */
 const BRIEF_SAID = /\briepilogo\b.*\b(giornata|oggi|giorno)\b|\bbrief of (the|my) day\b/i;
-
-/** Sums up a note of Notion, given as its [title] and its [text]. */
-export const summarizeNote = (title, text) =>
-  askAssistant(str('ai_summary_request'), { said: str('ai_summary_of', title), extra: `The note "${title}":\n${text.slice(0, 20_000)}` });
 
 export const dismissReply = () => update({ reply: null });
 
@@ -1693,16 +1199,6 @@ export function setTheme(theme) {
   update({ theme });
 }
 
-export function setLook(look) {
-  settings.set('look', look);
-  update({ look });
-}
-
-export function setAccent(accent) {
-  settings.set('accent', accent);
-  update({ accent });
-}
-
 export function setLanguage(language) {
   settings.set('language', language);
   applyLanguage(language);
@@ -1839,13 +1335,11 @@ async function restore(backup, selected) {
     lgTvs: Array.isArray(backup.lgTvs) ? backup.lgTvs : null,
   });
   const theme = clamp(Number(backup.theme ?? 0), 0, 2);
-  const look = clamp(Number(backup.look ?? 0), 0, 4);
   const layout = clamp(Number(backup.layout ?? 0), 0, 1);
   const language = backup.language || 'auto';
-  const accent = typeof backup.accent === 'string' && backup.accent ? backup.accent : 'auto';
-  settings.edit({ theme, look, accent, layout, language });
+  settings.edit({ theme, layout, language });
   applyLanguage(language);
-  update({ theme, look, accent, layout, language });
+  update({ theme, layout, language });
   if (selected.includes('monitor') && backup.monitor) setMonitor(monitorFromJson(backup.monitor));
   await sync(true);
   if (answer.switchBot) refresh();

@@ -94,13 +94,13 @@ const registrations: number[] = []
 
 const WORDS = {
   it: {
-    title: 'Collega a Hommaterial', asks: '%s chiede di comandare la tua casa: dispositivi, telecomandi, timer, automazioni, liste, note e calendario.',
+    title: 'Collega a Hommaterial', asks: '%s chiede di comandare la tua casa: dispositivi, telecomandi, timer e automazioni.',
     back: 'Dopo l\'accesso tornerai su %s.', user: 'Nome utente', password: 'Password', allow: 'Accedi e consenti',
     wrong: 'Nome utente o password sbagliati.', locked: 'Troppi tentativi: riprova tra 15 minuti.',
     revoke: 'Puoi scollegarlo quando vuoi da Hommaterial, Impostazioni → Account → Claude.', bad: 'Richiesta di collegamento non valida',
   },
   en: {
-    title: 'Connect to Hommaterial', asks: '%s asks to control your home: devices, remotes, timers, automations, lists, notes and calendar.',
+    title: 'Connect to Hommaterial', asks: '%s asks to control your home: devices, remotes, timers and automations.',
     back: 'After signing in you will go back to %s.', user: 'Username', password: 'Password', allow: 'Sign in and allow',
     wrong: 'Wrong username or password.', locked: 'Too many attempts: try again in 15 minutes.',
     revoke: 'You can disconnect it at any time from Hommaterial, Settings → Account → Claude.', bad: 'Invalid connection request',

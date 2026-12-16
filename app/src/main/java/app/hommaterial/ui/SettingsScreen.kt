@@ -438,44 +438,12 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
         @Composable
         fun Group(@StringRes title: Int) {
             if (searching) return
-            // In the skeuomorphic look, the engraved capitals of a grouped table.
-            val skeuo = LocalSkeuoMaterials.current
-            // In Modern UI, the big light lowercase words of a header in the accent.
-            if (LocalMetro.current) {
-                Text(
-                    str(title).lowercase(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp, top = 16.dp),
-                )
-                return
-            }
-            // In Dueffe, a section headline in Bricolage, ivory.
-            if (LocalDueffe.current) {
-                Text(
-                    str(title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 4.dp, top = 18.dp),
-                )
-                return
-            }
-            // In Nothing, the small spaced capitals of an instrument panel.
-            if (LocalNothing.current) {
-                Text(
-                    str(title).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp, top = 24.dp),
-                )
-                return
-            }
+            // A section headline in Bricolage, ivory.
             Text(
-                if (skeuo != null) str(title).uppercase() else str(title),
-                style = if (skeuo != null) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, shadow = skeuo.emboss)
-                else MaterialTheme.typography.titleSmall,
-                color = if (skeuo != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+                str(title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 4.dp, top = 18.dp),
             )
         }
 
@@ -495,9 +463,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
             Section(R.string.s_appearance) {
                 val themes = listOf(R.string.theme_auto, R.string.theme_light, R.string.theme_dark)
                 Chips(R.string.theme, themes.mapIndexed { i, label -> i to str(label) }, state.theme, vm::setTheme)
-                Chips(R.string.look, listOf(LOOK_MATERIAL to str(R.string.look_material), LOOK_SKEUO to str(R.string.look_skeuo), LOOK_METRO to str(R.string.look_metro), LOOK_NOTHING to str(R.string.look_nothing), LOOK_DUEFFE to str(R.string.look_dueffe)), state.look, vm::setLook)
-                // Nothing is monochrome and Dueffe is gold: the accent waits for another look.
-                if (state.look != LOOK_NOTHING && state.look != LOOK_DUEFFE) AccentPicker(state.accent, vm::setAccent)
                 val layouts = listOf(LAYOUT_GRID to str(R.string.layout_grid), LAYOUT_LIST to str(R.string.layout_list))
                 Chips(R.string.layout, layouts, state.layout, vm::setLayout)
                 Toggle(R.string.haptics, R.string.haptics_text, state.haptics, vm::setHaptics)
@@ -530,9 +495,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
                     },
                 )
             }
-
-            Section(R.string.s_weather, R.string.weather_text) { WeatherSettings(state, vm) }
-            Section(R.string.s_team, R.string.team_text) { TeamSettings(state, vm) }
 
             Group(R.string.settings_group_services)
             Section(R.string.s_server, R.string.server_text) { ServerSettings(state, vm) }
@@ -602,12 +564,6 @@ fun SettingsScreen(state: UiState, vm: HomeViewModel, onBack: () -> Unit) {
                     Setting(title = str(R.string.lgtv_add), text = str(R.string.lgtv_add_text), onClick = vm::searchLgTvs)
                 }
             }
-
-            Section(R.string.s_calendar, R.string.calendar_settings_text) { CalendarSettings(state, vm) }
-
-            Section(R.string.s_lists, R.string.lists_settings_text) { ListsSettings(state, vm) }
-
-            Section(R.string.s_notion, R.string.notion_settings_text) { NotionSettings(state, vm) }
 
             Section(R.string.s_music_settings, R.string.music_settings_text) { MusicSettings() }
 
@@ -885,15 +841,10 @@ internal fun SettingsSearchField(query: String, hint: String = str(R.string.sett
 private fun sectionKeys(@StringRes title: Int): Int? = when (title) {
     R.string.s_appearance -> R.string.settings_keys_appearance
     R.string.s_notifications -> R.string.settings_keys_notifications
-    R.string.s_team -> R.string.settings_keys_team
-    R.string.s_weather -> R.string.settings_keys_weather
     R.string.s_server -> R.string.settings_keys_server
     R.string.s_switchbot -> R.string.settings_keys_switchbot
     R.string.s_lgtv -> R.string.settings_keys_lgtv
     R.string.s_alexa -> R.string.settings_keys_alexa
-    R.string.s_calendar -> R.string.settings_keys_calendar
-    R.string.s_lists -> R.string.settings_keys_lists
-    R.string.s_notion -> R.string.settings_keys_notion
     R.string.s_music_settings -> R.string.settings_keys_music
     R.string.s_voice -> R.string.settings_keys_voice
     R.string.s_assistant -> R.string.settings_keys_assistant
@@ -926,16 +877,11 @@ private fun Accordion(
     content: @Composable () -> Unit,
 ) {
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
-    val skeuo = LocalSkeuo.current
-    val metro = LocalMetro.current
-    val nothing = LocalNothing.current
-    val dueffe = LocalDueffe.current
     Surface(
-        color = if (skeuo || dueffe) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+        color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = if (metro) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(if (skeuo) 12.dp else if (nothing) 16.dp else if (dueffe) 26.dp else 20.dp),
-        border = if (nothing) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-        modifier = if (dueffe) Modifier.dueffeCard() else Modifier.skeuoPanel(corners(12.dp)),
+        shape = RoundedCornerShape(26.dp),
+        modifier = Modifier.dueffeCard(),
     ) {
         Column {
             Row(
@@ -943,20 +889,8 @@ private fun Accordion(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 sectionIcon(title)?.let { icon ->
-                    Box(
-                        if (skeuo) Modifier.size(40.dp).skeuoBadge()
-                        else if (metro) Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary)
-                        else if (nothing) Modifier.size(40.dp).nothingRing()
-                        else if (dueffe) Modifier.size(40.dp).dueffeIcon()
-                        else Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            tint = if (skeuo || metro) Color.White else if (nothing) MaterialTheme.colorScheme.onSurface else if (dueffe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(if (nothing) 20.dp else 22.dp),
-                        )
+                    Box(Modifier.size(40.dp).dueffeIcon(), contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(16.dp))
                 }
@@ -988,8 +922,6 @@ private fun Accordion(
 private fun sectionIcon(@StringRes title: Int): ImageVector? = when (title) {
     R.string.s_appearance -> Icons.Outlined.Palette
     R.string.s_notifications -> Icons.Outlined.Notifications
-    R.string.s_team -> Icons.Outlined.SportsSoccer
-    R.string.s_weather -> Icons.Outlined.WbSunny
     R.string.s_server -> Icons.Outlined.Dns
     R.string.s_switchbot -> Icons.Outlined.SettingsRemote
     R.string.s_lgtv -> Icons.Outlined.Tv
@@ -997,9 +929,6 @@ private fun sectionIcon(@StringRes title: Int): ImageVector? = when (title) {
     R.string.s_assistant -> Icons.Outlined.AutoAwesome
     R.string.s_ai_examples -> Icons.Outlined.Lightbulb
     R.string.s_voice -> Icons.Outlined.RecordVoiceOver
-    R.string.s_calendar -> Icons.Outlined.CalendarMonth
-    R.string.s_lists -> Icons.Outlined.Checklist
-    R.string.s_notion -> Icons.Outlined.Description
     R.string.s_music_settings -> Icons.Outlined.LibraryMusic
     R.string.s_updates -> Icons.Outlined.SystemUpdate
     R.string.s_rooms -> Icons.Outlined.MeetingRoom
@@ -1074,94 +1003,6 @@ internal fun Chips(
                 )
             }
         }
-    }
-}
-
-/**
- * The color of the app: a swatch for each accent, and first the one that follows the wallpaper of
- * the phone. The chosen swatch is ringed and ticked.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AccentPicker(selected: String, onSelect: (String) -> Unit) {
-    val haptic = LocalHaptics.current
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(str(R.string.accent), style = MaterialTheme.typography.bodyLarge)
-        if (hasWallpaperColors) {
-            Text(
-                str(R.string.accent_text),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-            )
-        }
-        FlowRow(
-            Modifier.padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // The automatic swatch shows the color the wallpaper gives, whatever the app has now.
-            val context = LocalContext.current
-            val wallpaper = remember {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicLightColorScheme(context).primary else null
-            }
-            val choices = buildList {
-                // Without the colors of the wallpaper, the automatic accent would be the blue again.
-                if (hasWallpaperColors) add(Triple(ACCENT_AUTO, R.string.accent_auto, wallpaper))
-                ACCENTS.forEach { add(Triple(it.key, it.label, it.seed)) }
-            }
-            val shown = selected.takeIf { key -> choices.any { it.first == key } } ?: choices.first().first
-            for ((key, label, seed) in choices) {
-                Swatch(seed, key == shown, str(label), auto = key == ACCENT_AUTO) {
-                    haptic(Haptic.Tick)
-                    onSelect(key)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Swatch(seed: Color?, selected: Boolean, label: String, auto: Boolean = false, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val ring by animateDpAsState(if (selected) 3.dp else 0.dp, label = "ring")
-    val tick by animateFloatAsState(
-        if (selected) 1f else 0f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "tick",
-    )
-    // The accents of Windows Phone were squares.
-    val shape = if (LocalMetro.current) androidx.compose.ui.graphics.RectangleShape else CircleShape
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(shape)
-            .border(ring, colors.onSurface, shape)
-            .padding(if (selected) 5.dp else 0.dp)
-            .clip(shape)
-            .background(seed ?: colors.primaryContainer)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (auto) {
-            Icon(
-                Icons.Outlined.Wallpaper,
-                contentDescription = null,
-                tint = if ((seed ?: colors.primaryContainer).luminance() > 0.5f) Color.Black else Color.White,
-                modifier = Modifier.size(22.dp).alpha(1f - tick),
-            )
-        }
-        Icon(
-            Icons.Outlined.Check,
-            contentDescription = null,
-            tint = when {
-                seed == null -> colors.onPrimaryContainer
-                seed.luminance() > 0.5f -> Color.Black
-                else -> Color.White
-            },
-            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = tick; scaleY = tick; alpha = tick },
-        )
     }
 }
 

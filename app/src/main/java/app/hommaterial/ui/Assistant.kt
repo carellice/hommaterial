@@ -588,9 +588,7 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
     val state by vm.state.collectAsState()
     var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val list = rememberLazyListState()
-    // The names of the lists are read once, as the chat opens; the rest comes from the state.
-    val lists by produceState(emptyList<String>()) { value = vm.allLists().map { it.name } }
-    val words = remember(state, lists) { vm.completionWords(lists) }
+    val words = remember(state) { vm.completionWords() }
     // Completed only with the cursor at the end, where the user is writing.
     val suggestions = remember(typed, words) {
         if (typed.selection.collapsed && typed.selection.end == typed.text.length) completeCommand(typed.text, words) else emptyList()
@@ -624,13 +622,10 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
         onDismissRequest = ::close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        val skeuo = LocalSkeuoMaterials.current
-        val metro = LocalMetro.current
-        // The table of the skeuomorphic look under the chat, its bar of brushed metal; the header of a hub in Modern UI.
         Surface(Modifier.fillMaxSize().screenTexture(), color = screenColor()) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 AppTopBar(
-                    title = { Text(str(R.string.assistant_chat).let { if (metro) it.lowercase() else it }) },
+                    title = { Text(str(R.string.assistant_chat)) },
                     navigationIcon = { IconButton(onClick = ::close) { Icon(Icons.Outlined.Close, contentDescription = str(R.string.close)) } },
                     actions = {
                         if (chatLines.isNotEmpty()) {
@@ -668,18 +663,6 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
                     ) {
                         itemsIndexed(shown, key = { _, it -> it.label }) { i, suggestion ->
                             val chosen = cycle?.second == i
-                            if (skeuo != null || metro) {
-                                AppFilterChip(
-                                    selected = chosen,
-                                    onClick = {
-                                        cycle = null
-                                        typed = TextFieldValue(suggestion.text, TextRange(suggestion.text.length))
-                                    },
-                                    label = { Text(suggestion.label, maxLines = 1) },
-                                    modifier = Modifier.animateItem(),
-                                )
-                                return@itemsIndexed
-                            }
                             AssistChip(
                                 onClick = {
                                     cycle = null
@@ -708,12 +691,6 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
                         },
                         placeholder = { Text(str(R.string.assistant_type_hint)) },
                         shape = corners(28.dp),
-                        // A white field cut into the table in the skeuomorphic look.
-                        colors = if (skeuo != null) {
-                            OutlinedTextFieldDefaults.colors(focusedContainerColor = skeuo.field, unfocusedContainerColor = skeuo.field)
-                        } else {
-                            OutlinedTextFieldDefaults.colors()
-                        },
                         maxLines = 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() }),
@@ -733,12 +710,6 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
                     FilledIconButton(
                         onClick = ::send,
                         enabled = typed.text.isNotBlank(),
-                        colors = if (skeuo != null) {
-                            IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = Color.White)
-                        } else {
-                            IconButtonDefaults.filledIconButtonColors()
-                        },
-                        modifier = if (skeuo != null) Modifier.skeuoRaised(CircleShape, lit = typed.text.isNotBlank()) else Modifier,
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = str(R.string.assistant_send))
                     }
@@ -751,29 +722,13 @@ internal fun AssistantChat(vm: HomeViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun ChatBubble(line: ChatLine, current: Boolean, vm: HomeViewModel) {
     val colors = MaterialTheme.colorScheme
-    val skeuo = LocalSkeuo.current
-    val metro = LocalMetro.current
-    // Lit glass for what I wrote and ivory for the answers in the skeuomorphic look; flat squares in Modern UI.
-    val shape = when {
-        metro -> RectangleShape
-        skeuo -> RoundedCornerShape(16.dp)
-        else -> RoundedCornerShape(20.dp, 20.dp, if (line.mine) 4.dp else 20.dp, if (line.mine) 20.dp else 4.dp)
-    }
+    val shape = RoundedCornerShape(20.dp, 20.dp, if (line.mine) 4.dp else 20.dp, if (line.mine) 20.dp else 4.dp)
     Box(Modifier.fillMaxWidth(), contentAlignment = if (line.mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Surface(
-            color = when {
-                skeuo -> Color.Transparent
-                metro && line.mine -> colors.primary
-                line.mine -> colors.primaryContainer
-                else -> colors.surfaceContainerHigh
-            },
-            contentColor = when {
-                (skeuo || metro) && line.mine -> Color.White
-                line.mine -> colors.onPrimaryContainer
-                else -> colors.onSurface
-            },
+            color = if (line.mine) colors.primaryContainer else colors.surfaceContainerHigh,
+            contentColor = if (line.mine) colors.onPrimaryContainer else colors.onSurface,
             shape = shape,
-            modifier = Modifier.widthIn(max = 320.dp).then(if (skeuo) Modifier.skeuoRaised(shape, lit = line.mine) else Modifier),
+            modifier = Modifier.widthIn(max = 320.dp),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 if (line.waiting) {

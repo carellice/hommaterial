@@ -156,7 +156,6 @@ import androidx.compose.ui.window.DialogProperties
 import app.hommaterial.HomeViewModel
 import app.hommaterial.LAYOUT_LIST
 import app.hommaterial.R
-import app.hommaterial.data.Offline
 import app.hommaterial.data.ServerSync
 import app.hommaterial.UiState
 import app.hommaterial.data.ACTION_POWER
@@ -232,45 +231,11 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
     val opening = remember { mutableStateOf<String?>(null) }
     // The page of the bottom bar, which stays in sight but for the search and the keyboard.
     var tab by rememberSaveable { mutableStateOf(TAB_HOME) }
-    // The page of the favorite team, over everything.
-    var teamOpen by rememberSaveable { mutableStateOf(false) }
-    if (state.team == null) teamOpen = false
-    val lists = rememberListsModel(vm)
-    LaunchedEffect(state.listViews) { lists.views = state.listViews }
-    var editingLists by rememberSaveable { mutableStateOf(false) }
-    if (editingLists) ListsEditDialog(lists, state.listViews, vm::setListViews) { editingLists = false }
-    val calendar = rememberCalendarModel(vm)
-    val notes = rememberNotesModel(vm)
-    // The notes have a page once some are chosen; without them it goes back to the home.
-    val hasNotes = state.notionLinked && state.notionNotes.isNotEmpty()
-    if (tab == TAB_NOTES && !hasNotes) tab = TAB_HOME
     // The music has a page once its folder is chosen in the settings.
     val hasMusic = MusicLibrary.folder.collectAsState().value != null || MusicLibrary.server.collectAsState().value
-    if (tab == TAB_MUSIC && !hasMusic) tab = TAB_HOME
+    if ((tab == TAB_MUSIC || tab == TAB_BOOKS) && !hasMusic) tab = TAB_HOME
     val musicScanning by MusicLibrary.scanning.collectAsState()
     val context = LocalContext.current
-    // What was changed without internet went: the lists and the calendar are read again, as they are now.
-    val latest = rememberUpdatedState(state)
-    LaunchedEffect(Unit) {
-        Offline.sent.collect {
-            if (lists.lists != null) lists.reload()
-            calendar.reload(latest.value)
-        }
-    }
-    // A widget opens the app on its own page.
-    val asked by requestedTab.collectAsState()
-    LaunchedEffect(asked) {
-        // The widget of the team opens its page, over the home.
-        if (asked == "team") {
-            tab = TAB_HOME
-            teamOpen = state.team != null
-        } else {
-            asked?.let { tab = it }
-        }
-        requestedTab.value = null
-    }
-    // The lists chosen of Notion come and go with the settings: read again when they change.
-    LaunchedEffect(state.notionLinked, state.notionLists) { if (lists.lists != null) lists.reload() }
     BackHandler(enabled = tab != TAB_HOME && query == null) { tab = TAB_HOME }
     val typing = WindowInsets.isImeVisible
     val found = query?.let { search(it, homeSections(PAGE_ALL, state)) }.orEmpty()
@@ -302,14 +267,10 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
             AppTopBar(
                 title = {
                     val typed = query
-                    if (tab == TAB_LISTS) {
-                        Text(str(R.string.s_lists))
-                    } else if (tab == TAB_CALENDAR) {
-                        Text(str(R.string.s_calendar))
-                    } else if (tab == TAB_NOTES) {
-                        Text(str(R.string.s_notes))
-                    } else if (tab == TAB_MUSIC) {
+                    if (tab == TAB_MUSIC) {
                         Text(str(R.string.s_music))
+                    } else if (tab == TAB_BOOKS) {
+                        Text(str(R.string.music_books))
                     } else if (typed == null) {
                         Title(state.updatedAt)
                     } else {
@@ -317,34 +278,13 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
                     }
                 },
                 actions = {
-                    if (tab == TAB_LISTS || tab == TAB_CALENDAR || tab == TAB_NOTES || tab == TAB_MUSIC) {
-                        // Reads the page again from the devices, Notion or the calendar, without waiting for a pull.
-                        val loading = when (tab) {
-                            TAB_LISTS -> lists.loading
-                            TAB_CALENDAR -> calendar.loading
-                            TAB_MUSIC -> musicScanning
-                            else -> notes.loading
-                        }
-                        IconButton(
-                            onClick = {
-                                when (tab) {
-                                    TAB_LISTS -> lists.reload()
-                                    TAB_CALENDAR -> calendar.reload(state)
-                                    TAB_MUSIC -> MusicLibrary.refresh(context)
-                                    else -> notes.reload()
-                                }
-                            },
-                            enabled = !loading,
-                        ) {
-                            if (loading) {
+                    if (tab == TAB_MUSIC || tab == TAB_BOOKS) {
+                        // Reads the music again, without waiting for a pull.
+                        IconButton(onClick = { MusicLibrary.refresh(context) }, enabled = !musicScanning) {
+                            if (musicScanning) {
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             } else {
                                 Icon(Icons.Outlined.Refresh, contentDescription = str(R.string.refresh_now))
-                            }
-                        }
-                        if (tab == TAB_LISTS && lists.source.orEmpty().isNotEmpty()) {
-                            IconButton(onClick = { editingLists = true }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = str(R.string.lists_edit))
                             }
                         }
                         VoiceButton(vm, correcting = state.correcting)
@@ -388,20 +328,12 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
             },
             label = "tab",
         ) { shown ->
-        if (shown == TAB_LISTS) {
-            ListsPage(lists, bottomSpace = BOTTOM_BAR_SPACE.value.toInt())
-            return@AnimatedContent
-        }
-        if (shown == TAB_CALENDAR) {
-            CalendarPage(calendar, state, vm, onSettings)
-            return@AnimatedContent
-        }
-        if (shown == TAB_NOTES) {
-            NotesPage(notes, state, vm)
-            return@AnimatedContent
-        }
         if (shown == TAB_MUSIC) {
             MusicPage()
+            return@AnimatedContent
+        }
+        if (shown == TAB_BOOKS) {
+            AudiobooksPage()
             return@AnimatedContent
         }
         Row(Modifier.fillMaxSize()) {
@@ -424,25 +356,7 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
                     if (typed != null) {
                         SearchResults(typed, found, state, vm)
                     } else {
-                        // The events of today and tomorrow head the page that opens, not a monitor panel.
-                        val agenda = state.calendarHome && state.calendarReady && !monitor.enabled
-                        // The next match of the favorite team comes first, above the events.
-                        val team = state.team != null && !monitor.enabled
-                        // The weather comes above the team, when switched on in the settings.
-                        val weather = state.weather != null && !monitor.enabled
-                        Crossfade(current, label = "page") { shownPage ->
-                            PageGrid(shownPage, state, vm, top = if ((agenda || team || weather) && shownPage == pages.first()) {
-                                {
-                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        if (weather) WeatherHomeCard(state, vm)
-                                        if (team) TeamHomeCard(state, vm) { teamOpen = true }
-                                        if (agenda) HomeAgenda(calendar, state) { tab = TAB_CALENDAR }
-                                    }
-                                }
-                            } else {
-                                null
-                            })
-                        }
+                        Crossfade(current, label = "page") { shownPage -> PageGrid(shownPage, state, vm) }
                     }
                 }
             }
@@ -450,9 +364,8 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
         }
         FloatingBottomBar(
             current = tab,
-            visible = query == null && !typing,
-            notes = hasNotes,
-            music = hasMusic,
+            // With the home alone there is nothing to move between.
+            visible = hasMusic && query == null && !typing,
             onSelect = { tab = it },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
         )
@@ -462,13 +375,6 @@ fun HomeScreen(state: UiState, vm: HomeViewModel, onSettings: () -> Unit) {
             modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = BOTTOM_NAV_SPACE),
         )
         }
-    }
-    AnimatedVisibility(
-        visible = teamOpen,
-        enter = slideInVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it / 6 } + fadeIn() + scaleIn(initialScale = 0.96f),
-        exit = slideOutVertically(spring(stiffness = Spring.StiffnessMediumLow)) { it / 6 } + fadeOut() + scaleOut(targetScale = 0.96f),
-    ) {
-        TeamScreen(state, vm, onBack = { teamOpen = false })
     }
     MusicFullScreen()
     }
@@ -731,7 +637,7 @@ private fun homeSections(page: String, state: UiState): List<Section> {
 
 /** The tiles of a page: the whole home in sections, or only the favorites, the groups or a room. */
 @Composable
-private fun PageGrid(page: String, state: UiState, vm: HomeViewModel, top: (@Composable () -> Unit)? = null) {
+private fun PageGrid(page: String, state: UiState, vm: HomeViewModel) {
     val sections = homeSections(page, state)
     val list = LocalHomeLook.current.list
     val shown = sections.flatMap { it.entries }.filterIsInstance<Entry.Dev>().map { it.device }
@@ -744,7 +650,7 @@ private fun PageGrid(page: String, state: UiState, vm: HomeViewModel, top: (@Com
     val automations = if (page == PAGE_ALL) state.automations.filter { it.enabled } else emptyList()
 
     val running = timers.isNotEmpty() || due.isNotEmpty() || repeating.isNotEmpty() || automations.isNotEmpty()
-    if (sections.isEmpty() && !running && !state.refreshing && top == null) {
+    if (sections.isEmpty() && !running && !state.refreshing) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // The devices come from the home server only.
             Text(
@@ -762,7 +668,6 @@ private fun PageGrid(page: String, state: UiState, vm: HomeViewModel, top: (@Com
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(LocalHomeLook.current.gap),
     ) {
-        if (top != null) item(key = "top", span = { GridItemSpan(maxLineSpan) }) { top() }
         if (timers.isNotEmpty() || due.isNotEmpty()) {
             item(key = "timers", span = { GridItemSpan(maxLineSpan) }) {
                 SectionHeader(str(R.string.s_timers))
@@ -939,16 +844,11 @@ private fun ArrangeDialog(state: UiState, vm: HomeViewModel, onDismiss: () -> Un
 private fun SectionHeader(name: String, onPower: ((Boolean) -> Unit)? = null) {
     // The fixed height keeps headers aligned whether or not they carry the power button.
     Row(Modifier.padding(top = 4.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        // In Modern UI, the big light lowercase words that head a hub.
-        val metro = LocalMetro.current
-        // In Nothing, the small spaced capitals of an instrument panel.
-        val nothing = LocalNothing.current
-        // In Dueffe, a section headline in Bricolage, ivory.
-        val dueffe = LocalDueffe.current
+        // A section headline in Bricolage, ivory.
         Text(
-            if (metro) name.lowercase() else if (nothing) name.uppercase() else name,
-            style = if (metro || dueffe) MaterialTheme.typography.headlineSmall else if (nothing) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
-            color = if (metro || dueffe) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            name,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (onPower != null) {
@@ -1210,18 +1110,18 @@ internal fun TileBody(icon: ImageVector, busy: Boolean, name: String, status: St
     // As a row of a list: the icon, the name over the state, the symbols at the end.
     if (LocalHomeLook.current.list) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = LocalTileIcon.current.takeOrElse { LocalContentColor.current }, modifier = Modifier.size(listOf(22.dp, 24.dp, 30.dp)[size]))
+            Icon(icon, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.size(listOf(22.dp, 24.dp, 30.dp)[size]))
             Column(Modifier.padding(horizontal = 16.dp).weight(1f)) {
                 Text(
                     name,
-                    style = if (size == 2) type.titleMedium.onTile() else type.titleSmall.onTile(),
-                    fontWeight = if (LocalMetro.current) FontWeight.Normal else FontWeight.SemiBold,
+                    style = if (size == 2) type.titleMedium else type.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     told,
-                    style = if (size == 2) type.bodyMedium.onTile() else type.bodySmall.onTile(),
+                    style = if (size == 2) type.bodyMedium else type.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.alpha(0.75f),
@@ -1233,23 +1133,22 @@ internal fun TileBody(icon: ImageVector, busy: Boolean, name: String, status: St
     }
     Column(Modifier.padding(listOf(12.dp, 14.dp, 18.dp)[size])) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = LocalTileIcon.current.takeOrElse { LocalContentColor.current }, modifier = Modifier.size(listOf(22.dp, 26.dp, 36.dp)[size]))
+            Icon(icon, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.size(listOf(22.dp, 26.dp, 36.dp)[size]))
             Spacer(Modifier.weight(1f))
             Corner()
         }
         Spacer(Modifier.weight(1f))
         Text(
             name,
-            style = if (size == 2) type.titleLarge.onTile() else type.titleSmall.onTile(),
-            fontWeight = if (LocalMetro.current) FontWeight.Normal else FontWeight.SemiBold,
+            style = if (size == 2) type.titleLarge else type.titleSmall,
+            fontWeight = FontWeight.SemiBold,
             // A compact tile has no room for a name on two lines.
             maxLines = if (size == 0) 1 else 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            // In Nothing the state is data: Space Mono in capitals.
-            if (LocalNothing.current) told.uppercase() else told,
-            style = if (LocalNothing.current) type.labelSmall else if (size == 2) type.bodyLarge.onTile() else type.bodySmall.onTile(),
+            told,
+            style = if (size == 2) type.bodyLarge else type.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.alpha(0.75f),
@@ -1331,8 +1230,7 @@ private fun Title(updatedAt: Long?) {
             Text(
                 ageText(updatedAt, now),
                 style = MaterialTheme.typography.bodySmall,
-                // On the metal bar of the skeuomorphic look the words stay white, a little dimmer.
-                color = if (LocalSkeuo.current) LocalContentColor.current.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

@@ -27,8 +27,8 @@ Un'app Android nativa, veloce e minimale, open source e attenta alla privacy.
 La domotica passa dal **server di casa** che installi tu (per esempio su CasaOS):
 lì colleghi i servizi dei tuoi dispositivi (SwitchBot e, se vuoi, Alexa con
 tutti i dispositivi della tua casa) e l'app comanda tutto attraverso di lui.
-Alexa è facoltativa: senza, niente account Amazon. Senza server l'app funziona lo stesso per liste,
-note, calendario, meteo, musica e assistente.
+Alexa è facoltativa: senza, niente account Amazon. Senza server l'app funziona lo stesso per
+musica, audiolibri e assistente. Lo stile grafico è uno solo, Dueffe.
 
 ## Indice
 
@@ -123,15 +123,9 @@ note, calendario, meteo, musica e assistente.
 - Lo stesso widget si può mettere anche sulla schermata di blocco, dove
   Android lo consente: Android 16 QPR2 e successivi, e i tablet con l'hub
   dei widget.
-- Altri due widget: una lista di cose da fare di Notion, dove un
-  tocco spunta una voce e il nome passa alla lista successiva, e l'agenda dei
-  prossimi giorni dai calendari mostrati nell'app.
-- Liste e note da Notion: nelle Impostazioni, in **Notion**, si collega
-  un'integrazione e si scelgono pagine e database. Le liste scelte compaiono
-  nella pagina **Liste**; le note hanno una quarta pagina nella barra in
-  basso.
-- Nelle pagine delle liste, del calendario e delle note, l'icona in alto a
-  destra le legge di nuovo subito.
+- Nella barra in basso ci sono tre pagine: **Casa**, **Musica** e
+  **Audiolibri**. Nelle pagine della musica e degli audiolibri l'icona in alto
+  a destra rilegge subito la libreria.
 - Fino a dieci dispositivi a scelta si comandano dalle Impostazioni rapide di
   Android, ognuno con il suo riquadro.
   Sotto il nome del dispositivo il riquadro mostra la stanza in cui si
@@ -182,7 +176,8 @@ note, calendario, meteo, musica e assistente.
   per fermarli nelle notifiche.
 - Su Android c'è un lettore musicale: in **Impostazioni → Musica** scegli una
   cartella del telefono (con le sue sottocartelle) e compare la pagina **Musica**
-  nella barra in basso, con brani, album, artisti e cartelle. La musica continua
+  nella barra in basso, con brani, album, artisti e cartelle; gli audiolibri hanno
+  la loro pagina **Audiolibri**, accanto. La musica continua
   in background, con i comandi nella notifica e nella schermata di blocco. Un tocco
   sulla barra del brano apre il lettore a tutto schermo (copertina, avanzamento,
   casuale e ripeti, timer di spegnimento con l'icona della luna); il campo in alto cerca tra brani, album, artisti e cartelle. Con la
@@ -302,14 +297,12 @@ note, calendario, meteo, musica e assistente.
   una temperatura o un'umidità, oppure quando un dispositivo si accende o si
   spegne, l'app accende o spegne un dispositivo, esegue un dispositivo
   personalizzato o preme un tasto di un telecomando.
-- **Liste** apre le liste di Notion scelte nelle Impostazioni: si aggiungono
-  voci, si spuntano e si cancellano.
 - Dal menu si impostano le azioni programmate: accendere o spegnere un
   dispositivo, eseguire un dispositivo personalizzato o premere un tasto di
   un telecomando a una certa ora, una volta sola o nei giorni scelti, oppure
   tra qualche minuto. Una notifica dice com'è andata.
 
-Non fa altro, di proposito: niente routine, niente musica. La voce la
+Non fa altro, di proposito: niente routine. La voce la
 trascrive il riconoscimento vocale del telefono, non l'app.
 
 Timer, azioni programmate, automazioni e avvisi dei dispositivi li esegue il
@@ -327,7 +320,7 @@ qualsiasi telefono, iPhone compreso:
 curl -fsSL https://raw.githubusercontent.com/carellice/hommaterial/main/pwa/casaos/installa.sh | sudo bash
 ```
 
-Il server parla con SwitchBot, Cloudflare, Notion e i TV LG al posto del browser, esegue timer,
+Il server parla con SwitchBot, Cloudflare e i TV LG al posto del browser, esegue timer,
 azioni programmate, automazioni e avvisi anche ad app chiusa con notifiche push, raccoglie lo
 storico dei sensori e ha un account per ogni persona della famiglia. Si aggiorna da solo ogni
 notte. L'app Android lo collega da **Impostazioni → Server di casa**, ed è

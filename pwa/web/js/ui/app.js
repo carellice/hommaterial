@@ -3,7 +3,6 @@ import { html, useState, useEffect, useRef } from '../lib.js';
 import { Dialog, Icon, IconButton, Snackbar, useStore, useNow, useBack } from './common.js';
 import * as store from '../store.js';
 import { str } from '/shared/i18n.js';
-import { accentCss } from '/shared/accents.js';
 import { HomeScreen } from './home.js';
 import { SettingsScreen } from './settings.js';
 import { OnboardingScreen, RestScreen } from './screens.js';
@@ -18,29 +17,16 @@ function isNight(at, from, to) {
   return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
-function useTheme(theme, accent, look) {
+function useTheme(theme) {
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 1) root.dataset.theme = 'light';
     else if (theme === 2) root.dataset.theme = 'dark';
     else delete root.dataset.theme;
-    if (look === 1) root.dataset.look = 'skeuo';
-    else if (look === 2) root.dataset.look = 'metro';
-    else if (look === 3) root.dataset.look = 'nothing';
-    else if (look === 4) root.dataset.look = 'dueffe';
-    else delete root.dataset.look;
-    // The colors of the accent, after app.css so that they win over its own.
-    let style = document.getElementById('accent');
-    if (!style) {
-      style = document.createElement('style');
-      style.id = 'accent';
-      document.head.appendChild(style);
-    }
-    style.textContent = accentCss(accent);
     // The bar of the browser takes the color of the background chosen in the app.
     const background = getComputedStyle(root).getPropertyValue('--background').trim();
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', background));
-  }, [theme, accent, look]);
+  }, [theme]);
 }
 
 /** Keeps the screen lit while [on], taking the lock again whenever the page comes back in sight. */
@@ -88,7 +74,7 @@ export function App() {
   const [resting, setResting] = useState(false);
   const touches = useRef(0);
   const [touched, setTouched] = useState(0);
-  useTheme(s.theme, s.accent, s.look);
+  useTheme(s.theme);
   useResume(s.account);
   useEffect(() => {
     store.checkSession();
@@ -204,8 +190,8 @@ function ReplyScreen({ s, reply, readAloud }) {
         ${reply.waiting
           ? html`<${Thinking} icon="auto_awesome" label=${str('ai_thinking')} />`
           : html`<div class=${`reply-answer ${text && !reply.brief && !reply.show?.length ? 'headline-small' : 'title-large'} ${text ? '' : 'faint'}`} key=${reply.id}>${text ?? str('alexa_no_reply')}</div>`}
-        ${!reply.waiting && reply.brief && html`<${BriefCards} s=${s} reply=${reply} />`}
-        ${!reply.waiting && !reply.brief && reply.show?.length > 0 && html`<${ReplyCards} s=${s} show=${reply.show} events=${reply.events} />`}
+        ${!reply.waiting && reply.brief && html`<${BriefCards} s=${s} />`}
+        ${!reply.waiting && !reply.brief && reply.show?.length > 0 && html`<${ReplyCards} s=${s} show=${reply.show} />`}
         ${!reply.waiting && reply.links?.length > 0 && html`<${WebLinks} links=${reply.links} />`}
         ${!reply.waiting && reply.actions?.length > 0 && html`
           <div class="reply-actions">${reply.actions.map((a, i) => html`

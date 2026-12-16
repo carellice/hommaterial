@@ -355,8 +355,6 @@ const SCHEMA_AGENT = {
         properties: {
           do: { type: 'string' }, target: { type: 'string' }, on: { type: 'boolean' }, minutes: { type: 'number' },
           sensor: { type: 'string' }, when: { type: 'string' }, threshold: { type: 'number' },
-          list: { type: 'string' }, items: { type: 'array', items: { type: 'string' } },
-          title: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, date: { type: 'string' },
         },
         required: ['do'],
       },
@@ -386,25 +384,15 @@ Return JSON {"reply": text for the user, "actions": [...], "show": [...]}. Actio
 - {"do":"automation","sensor":id of a device,"when":"temperatureAbove"|"temperatureBelow"|"humidityAbove"|"humidityBelow"|"on"|"off","threshold":number,"target":id,"on":true|false}:
   from now on, each time that device gets there, switch or run the target. One condition and one action only:
   for anything more (a time of day, several actions) make the closest one and say in the reply what was left out.
-- {"do":"list","list":exact name of a list,"items":[...]}: add items to a list; a dish asked for becomes its ingredients, one per item.
-A list may be said loosely (no dashes or spaces, singular for plural, another word for the same thing): it means the closest list below.
-- {"do":"event","title":text,"start":"YYYY-MM-DDTHH:MM","end":"HH:MM"} or {"do":"event","title":text,"date":"YYYY-MM-DD"} for a whole day: add to the calendar.
-  A time said loosely is still a time, never a whole day: breakfast 8:00, morning 9:00, lunch 13:00, afternoon 16:00,
-  dinner ("a cena", "all'ora di cena") 20:00, evening 21:00, night 23:00. A whole day only when nothing hints at a time.
-  Several events in one request ("every day this week from 9 to 18 except Friday from 10", "Monday and Thursday at 7"):
-  one event action for each, with its own date and times; the reply says how many and on which days.
-  A day said apart ("tranne domenica dalle 20 alle 22") takes its own start and end, not those of the others.
 "Tutto tranne X" means each switchable device (of the room, if one is said) except X, one action each.
-Questions about the home (what is on, temperatures, how a sensor went, the agenda, what is in a list) are answered
-in the reply from the data below, with no actions. A brief of the day: greet, then the weather, what is on, the temperatures,
-the events of today and tomorrow, the timers; six sentences at most. A note given below is summed up in a few sentences.
+Questions about the home (what is on, temperatures, how a sensor went) are answered
+in the reply from the data below, with no actions. A brief of the day: greet, then what is on, the temperatures,
+the timers; five sentences at most.
 What is about nothing of this app (general knowledge, advice, conversation, a question of any kind) is answered
-by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather when none is given below), say so briefly.
-The weather, the degrees outside, rain or what to wear are answered from the weather below, never from the sensors of the home.
+by you in the reply, in a few sentences, with no actions. For what you cannot know (today's news, the weather), say so briefly.
 The reply is read aloud: short plain sentences, no lists, no markdown, never the ids. When acting, say briefly what you do.
 Use only what is listed; when something asked for is not there, say so and do nothing about it.
-"show" lists what the reply is about, drawn as cards under it: "weather" (the weather, the degrees outside, what to wear),
-"agenda" (the calendar), "timers" (timers and schedules), "climate" (the temperatures of the whole home), and the ids
+"show" lists what the reply is about, drawn as cards under it: "timers" (timers and schedules), "climate" (the temperatures of the whole home), and the ids
 of the things asked about or acted on (a sensor for its temperature, a device for whether it is on). Empty when nothing fits.`
 
 type Reading = { at: number; temperature: number; humidity: number | null }
@@ -425,7 +413,7 @@ export function historyLine(name: string, readings: Reading[], offsetMinutes: nu
 }
 
 /** What the reply may show besides the things of the home: see "show" in AGENT_RULES. As in Assistant.kt. */
-export const SHOW_KINDS = ['weather', 'agenda', 'timers', 'climate']
+export const SHOW_KINDS = ['timers', 'climate']
 
 /** The other names of the rooms, for what the owner says about the home; empty without any. As in Assistant.kt. */
 export function roomNamesLine(aliases: Record<string, string[]>): string {
@@ -487,23 +475,6 @@ export function parseAgent(answer: any, catalog: Catalog) {
         }
         break
       }
-      case 'list': {
-        const items = (Array.isArray(a.items) ? a.items : []).map((it: unknown) => String(it ?? '').trim()).filter(Boolean).slice(0, 40)
-        if (String(a.list ?? '').trim() && items.length) actions.push({ do: 'list', list: String(a.list).trim(), items })
-        break
-      }
-      case 'event': {
-        const title = String(a.title ?? '').trim()
-        const start = String(a.start ?? '')
-        const date = String(a.date ?? '')
-        const minutes = eventMinutes(start, String(a.end ?? '')) ?? (Math.round(Number(a.minutes)) || 60)
-        if (title && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(start)) {
-          actions.push({ do: 'event', title, start: start.slice(0, 16), minutes: Math.min(Math.max(minutes, 5), 24 * 60) })
-        } else if (title && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-          actions.push({ do: 'event', title, date })
-        }
-        break
-      }
     }
   }
   // What to draw under the reply: the words of SHOW_KINDS as they are, the things of the home by their key.
@@ -521,14 +492,4 @@ export async function alertText(facts: string, language: string): Promise<string
 at most 25 words, saying what happened and, if useful, what could be done. No emoji, no greeting, nothing invented.`
   const answer = await askJson(account(), [['system', system], ['user', facts]], SCHEMA_TEXT, 120, 0.3)
   return String(answer?.text ?? '').trim()
-}
-
-/** The minutes from start ("YYYY-MM-DDTHH:MM") to end ("HH:MM", or a whole date and time), past midnight if earlier; null when unreadable. */
-export function eventMinutes(start: string, end: string): number | null {
-  const clock = (text: string) => { const m = /(\d{1,2}):(\d{2})/.exec(text); return m ? Number(m[1]) * 60 + Number(m[2]) : null }
-  const from = start.includes('T') ? clock(start.split('T')[1]) : null
-  const to = clock(end.includes('T') ? end.split('T')[1] : end)
-  if (from === null || to === null) return null
-  const minutes = to - from
-  return minutes <= 0 ? minutes + 24 * 60 : minutes
 }

@@ -43,21 +43,3 @@ class HomeApi {
     }
 }
 
-/** A list: [type] is TO_DO, SHOPPING_LIST, NOTION or one the user made; [active] how many items are still to do. */
-data class TodoList(val id: String, val name: String, val type: String, val active: Int?) {
-    companion object {
-        fun fromJson(o: JSONObject) = TodoList(
-            o.getString("id"),
-            o.optString("name"),
-            o.optString("type", "CUSTOM"),
-            if (o.isNull("active")) null else o.optInt("active"),
-        )
-    }
-}
-
-/** An item of a list; [waiting] while a change made without internet is not yet sent. */
-data class ListItem(val id: String, val name: String, val completed: Boolean, val version: Long, val waiting: Boolean = false) {
-    companion object {
-        fun fromJson(o: JSONObject) = ListItem(o.getString("id"), o.optString("name"), o.optBoolean("completed"), o.optLong("version", 1))
-    }
-}

@@ -9,10 +9,7 @@ import * as data from './db.ts'
 import * as accounts from './accounts.ts'
 import * as devices from './devices.ts'
 import * as assistant from './assistant.ts'
-import * as calendar from './calendar.ts'
-import * as notion from './notion.ts'
 import * as engine from './engine.ts'
-import * as football from './football.ts'
 import { HttpError, setAccountLanguage } from './errors.ts'
 import * as lgtv from './lgtv.ts'
 import { send as push, subscribe, unsubscribe, vapidPublicKey } from './push.ts'
@@ -211,8 +208,6 @@ function status() {
     switchBot: switchBot.connected(),
     alexa: { linked: alexa.connected(), marketplace: alexa.marketplace() },
     assistant: { configured: assistant.configured(), accountId: assistant.keys()?.accountId ?? '', model: assistant.model() },
-    calendar: { client: calendar.client() != null, linked: calendar.linked(), account: calendar.account() },
-    notion: { linked: notion.linked(), workspace: notion.workspace() },
     webSearch: websearch.key() != null,
   }
 }
@@ -237,7 +232,7 @@ route('POST', '/api/language', async (req, res) => {
 const CLIENT_KEYS = new Set([
   'hidden', 'favorites', 'rooms', 'roomList', 'roomAliases', 'groups', 'order', 'tileSpans', 'macros', 'shortcuts', 'widget', 'tiles',
   'remoteButtons', 'hiddenRemotes', 'acSettings', 'assistantNotes', 'assistantHouse', 'assistantTaught',
-  'autoUpdate', 'haptics', 'hapticLevel', 'notionLists', 'notionNotes', 'listViews', 'team', 'teamReminder', 'weather',
+  'autoUpdate', 'haptics', 'hapticLevel',
 ])
 
 route('POST', '/api/data', async (req, res) => {
@@ -247,12 +242,6 @@ route('POST', '/api/data', async (req, res) => {
   if (Object.keys(accepted).length) data.edit(accepted)
   json(res, 200, { revision: data.revision() })
 })
-
-// --- Favorite team: ESPN, read here because a browser cannot (football.ts) ----------------------
-
-route('GET', '/api/football/teams', async (_req, res) => json(res, 200, { leagues: await football.teams() }))
-
-route('GET', '/api/football/team/:league/:id', async (_req, res, [leagueId, id]) => json(res, 200, await football.team(leagueId, id)))
 
 // --- the devices of the linked services (devices.ts) ---------------------------------------------
 
@@ -591,146 +580,6 @@ route('POST', '/api/lg/:id/test', async (_req, res, [id]) => {
   ok(res)
 })
 
-// --- Notion: to-do lists and notes ------------------------------------------------------------------
-
-route('POST', '/api/notion/connect', async (req, res) => {
-  const { token } = await readJson<{ token?: string }>(req)
-  const secret = text(token, 300).trim()
-  if (!secret) throw new HttpError(400, str('notion_unauthorized'))
-  json(res, 200, { workspace: await notion.connect(secret) })
-})
-
-route('POST', '/api/notion/disconnect', (_req, res) => {
-  notion.disconnect()
-  ok(res)
-})
-
-route('GET', '/api/notion/sources', async (_req, res) => json(res, 200, { sources: await notion.sources() }))
-
-const notionKind = (kind: string) => (kind === 'database' ? 'database' : 'page')
-
-route('GET', '/api/notion/lists/:kind/:id/items', async (_req, res, [kind, id]) =>
-  json(res, 200, { items: await notion.items(notionKind(kind), decodeURIComponent(id)) }))
-
-route('POST', '/api/notion/lists/:kind/:id/items', async (req, res, [kind, id]) => {
-  const { name } = await readJson<{ name?: string }>(req)
-  const value = text(name, 20_000).trim()
-  if (!value) throw new HttpError(400, str('something_wrong'))
-  await notion.add(notionKind(kind), decodeURIComponent(id), value)
-  ok(res)
-})
-
-route('PUT', '/api/notion/lists/:kind/:id/items/:item', async (req, res, [kind, id, item]) => {
-  const { name, completed } = await readJson<{ name?: string; completed?: boolean }>(req)
-  if (name != null) {
-    const value = text(name, 20_000).trim()
-    if (!value) throw new HttpError(400, str('something_wrong'))
-    await notion.rename(notionKind(kind), decodeURIComponent(id), decodeURIComponent(item), value)
-  }
-  // A rename alone leaves the tick as it is.
-  if (typeof completed === 'boolean' || name == null) {
-    await notion.setDone(notionKind(kind), decodeURIComponent(id), decodeURIComponent(item), completed === true)
-  }
-  ok(res)
-})
-
-route('DELETE', '/api/notion/lists/:kind/:id/items/:item', async (_req, res, [kind, , item]) => {
-  await notion.remove(notionKind(kind), decodeURIComponent(item))
-  ok(res)
-})
-
-route('GET', '/api/notion/notes', async (_req, res, _p, url) => {
-  const chosen = (url.searchParams.get('sources') ?? '').split(',').filter(Boolean).slice(0, 50).map((it) => ({
-    kind: notionKind(it.split(':')[0]), id: it.slice(it.indexOf(':') + 1),
-  }))
-  json(res, 200, { notes: await notion.notes(chosen) })
-})
-
-route('GET', '/api/notion/notes/:id', async (_req, res, [id]) => json(res, 200, { blocks: await notion.noteBlocks(decodeURIComponent(id)) }))
-
-/** The id of a page or a block of Notion, checked before it goes into the path of a call. */
-const notionId = (id: string) => {
-  const value = decodeURIComponent(id)
-  if (!/^[0-9a-f-]{32,36}$/i.test(value)) throw new HttpError(400, str('something_wrong'))
-  return value
-}
-
-route('POST', '/api/notion/notes/:id/blocks', async (req, res, [id]) => {
-  const { text: typed } = await readJson<{ text?: string }>(req)
-  const value = text(typed, 20_000).trim()
-  if (!value) throw new HttpError(400, str('something_wrong'))
-  await notion.addToNote(notionId(id), value)
-  ok(res)
-})
-
-route('PUT', '/api/notion/blocks/:id', async (req, res, [id]) => {
-  const { type, text: typed, checked } = await readJson<{ type?: string; text?: string; checked?: boolean }>(req)
-  if (!type || !notion.EDITABLE_BLOCKS.has(type)) throw new HttpError(400, str('something_wrong'))
-  const value = typed == null ? undefined : text(typed, 20_000).trim()
-  if (value === '' || (value == null && typeof checked !== 'boolean')) throw new HttpError(400, str('something_wrong'))
-  await notion.editBlock(notionId(id), type, value, typeof checked === 'boolean' ? checked : undefined)
-  ok(res)
-})
-
-route('DELETE', '/api/notion/blocks/:id', async (_req, res, [id]) => {
-  await notion.deleteBlock(notionId(id))
-  ok(res)
-})
-
-// --- Google Calendar ---------------------------------------------------------------------------
-
-/** The keys of the OAuth client the user made in Google Cloud; the sign-in comes after. */
-route('POST', '/api/calendar/client', async (req, res) => {
-  const body = await readJson<{ clientId?: string; clientSecret?: string }>(req)
-  const id = text(body.clientId, 300).trim()
-  const secret = text(body.clientSecret, 300).trim()
-  if (!id.endsWith('.apps.googleusercontent.com') || !secret) throw new HttpError(400, str('calendar_bad_client'))
-  calendar.setClient(id, secret)
-  data.touch()
-  ok(res)
-})
-
-route('GET', '/api/calendar/auth', (_req, res) => json(res, 200, { url: calendar.authUrl() }))
-
-route('POST', '/api/calendar/link', async (req, res) => {
-  const { url } = await readJson<{ url?: string }>(req)
-  await calendar.link(text(url, 4000))
-  data.touch()
-  ok(res)
-})
-
-route('POST', '/api/calendar/unlink', (_req, res) => {
-  calendar.unlink()
-  data.touch()
-  ok(res)
-})
-
-route('GET', '/api/calendar/calendars', async (_req, res) => json(res, 200, { calendars: await calendar.calendars() }))
-
-route('GET', '/api/calendar/events', async (_req, res, _p, url) => {
-  const ids = (url.searchParams.get('calendars') ?? '').split(',').filter(Boolean)
-  const from = text(url.searchParams.get('from'), 40)
-  const to = text(url.searchParams.get('to'), 40)
-  if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw new HttpError(400, str('something_wrong'))
-  json(res, 200, { events: await calendar.events(ids, from, to) })
-})
-
-route('POST', '/api/calendar/events', async (req, res) => {
-  const body = await readJson<{ calendar?: string; event?: any }>(req)
-  json(res, 200, { event: await calendar.create(text(body.calendar, 300), body.event ?? {}) })
-})
-
-route('PUT', '/api/calendar/events/:calendar/:id', async (req, res, [cal, id]) => {
-  const body = await readJson<{ event?: any; moveTo?: string }>(req)
-  const moveTo = body.moveTo ? text(body.moveTo, 300) : undefined
-  json(res, 200, { event: await calendar.update(decodeURIComponent(cal), decodeURIComponent(id), body.event ?? {}, moveTo) })
-})
-
-route('DELETE', '/api/calendar/events/:calendar/:id', async (_req, res, [cal, id]) => {
-  await calendar.remove(decodeURIComponent(cal), decodeURIComponent(id))
-  ok(res)
-})
-
 // --- the assistant -------------------------------------------------------------------------------
 
 /** Tries the keys and keeps them if Cloudflare takes them. */
@@ -813,7 +662,7 @@ route('POST', '/api/assistant/ask', async (req, res) => {
 
 /**
  * A request in words: what the model answers and would do, by the keys of the app. The client
- * gives the home without what it hides, what it knows besides ([context]: lists, agenda, a note),
+ * gives the home without what it hides, what it knows besides ([context]: the timers),
  * its time and its offset from UTC in minutes, as Date.getTimezoneOffset; the history is added here.
  */
 route('POST', '/api/assistant/agent', async (req, res) => {

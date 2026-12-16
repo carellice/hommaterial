@@ -19,8 +19,6 @@ import app.hommaterial.music.MusicPlayer
 import android.content.ActivityNotFoundException
 import android.provider.AlarmClock
 import android.content.ComponentName
-import app.hommaterial.quick.Boards
-import app.hommaterial.ui.ACCENT_AUTO
 import android.app.Application
 import android.content.Intent
 import android.content.ClipData
@@ -33,7 +31,6 @@ import androidx.lifecycle.viewModelScope
 import app.hommaterial.R
 import app.hommaterial.data.AcSetting
 import app.hommaterial.data.Clients
-import app.hommaterial.data.TodoList
 import app.hommaterial.data.AssistantCatalog
 import app.hommaterial.data.AssistantException
 import app.hommaterial.data.AssistantNote
@@ -52,19 +49,9 @@ import app.hommaterial.data.LG_PREFIX
 import app.hommaterial.data.LgTv
 import app.hommaterial.data.LgTvException
 import app.hommaterial.data.LgTvs
-import app.hommaterial.data.ListItem
 import app.hommaterial.data.Macro
 import app.hommaterial.data.MacroAction
 import app.hommaterial.data.MonitorConfig
-import app.hommaterial.data.FavoriteTeam
-import app.hommaterial.data.Football
-import app.hommaterial.data.ListViews
-import app.hommaterial.data.League
-import app.hommaterial.data.TeamInfo
-import app.hommaterial.data.Weather
-import app.hommaterial.data.WeatherInfo
-import app.hommaterial.data.WeatherPlace
-import app.hommaterial.quick.TeamBoard
 import app.hommaterial.data.Reading
 import app.hommaterial.data.Remote
 import app.hommaterial.data.RemoteKind
@@ -72,20 +59,9 @@ import app.hommaterial.data.Schedule
 import app.hommaterial.data.ServerSync
 import app.hommaterial.data.SwitchBot
 import app.hommaterial.data.Update
-import app.hommaterial.data.CalendarEvent
-import app.hommaterial.data.CalendarInfo
-import app.hommaterial.data.CalendarSource
-import app.hommaterial.data.EventInput
-import app.hommaterial.data.Offline
 import app.hommaterial.data.Updater
 import app.hommaterial.data.WidgetConfig
 import app.hommaterial.data.WorkersAi
-import app.hommaterial.data.LIST_NOTION
-import app.hommaterial.data.NoteBlock
-import app.hommaterial.data.Notion
-import app.hommaterial.data.NotionNote
-import app.hommaterial.data.NotionSource
-import app.hommaterial.data.NotionStore
 import app.hommaterial.data.PhraseSuggestions
 import app.hommaterial.data.parsePhrases
 import app.hommaterial.data.phrasesPrompt
@@ -110,10 +86,6 @@ import app.hommaterial.quick.Quick
 import app.hommaterial.data.AgentAction
 import app.hommaterial.data.AgentPlan
 import app.hommaterial.data.agentPrompt
-import app.hommaterial.data.closestList
-import app.hommaterial.ui.listName
-import app.hommaterial.data.listsContext
-import app.hommaterial.data.weatherContext
 import app.hommaterial.data.parseAgent
 import app.hommaterial.data.historyLine
 import app.hommaterial.data.ACTION_MACRO
@@ -206,10 +178,6 @@ data class UiState(
     val layout: Int = LAYOUT_GRID,
     /** 0 follows the phone, 1 is always light, 2 always dark. */
     val theme: Int = 0,
-    /** How the app is drawn: [app.hommaterial.ui.LOOK_MATERIAL], [app.hommaterial.ui.LOOK_SKEUO], [app.hommaterial.ui.LOOK_METRO], [app.hommaterial.ui.LOOK_NOTHING] or [app.hommaterial.ui.LOOK_DUEFFE]. */
-    val look: Int = 0,
-    /** The color of the app: one of the accents, or [ACCENT_AUTO] for that of the wallpaper. */
-    val accent: String = ACCENT_AUTO,
     /** How this tablet behaves as the panel of the home. */
     val monitor: MonitorConfig = MonitorConfig(),
     /** Whether the SwitchBot account is linked, for the infrared remotes of its hubs. */
@@ -250,37 +218,6 @@ data class UiState(
     val choice: Choice? = null,
     /** The permissions a spoken request waits for, with what was heard to do it once given. */
     val permissionAsk: PermissionAsk? = null,
-    /** The calendars chosen on this device, by id; null until the user chooses, showing those the calendar itself shows. */
-    val calendarShown: Set<String>? = null,
-    /** The calendar new events go to; null for the main one. */
-    val calendarDefault: String? = null,
-    /** Whether the events of today and tomorrow are at the top of the home. */
-    val calendarHome: Boolean = true,
-    /** The names given to the lists in the app and the lists joined into one. */
-    val listViews: ListViews = ListViews(),
-    /** The favorite team, whose next match heads the home; null when none was chosen. */
-    val team: FavoriteTeam? = null,
-    /** What was last read of [team]: table, next match, results. */
-    val teamInfo: TeamInfo? = null,
-    /** Whether the last reading of [team] failed. */
-    val teamFailed: Boolean = false,
-    /** How many minutes before every match of the team its reminder comes; 0 for none. */
-    val teamReminder: Int = 0,
-    /** The place of the weather at the top of the home; null when it is not shown. */
-    val weather: WeatherPlace? = null,
-    val weatherInfo: WeatherInfo? = null,
-    val weatherFailed: Boolean = false,
-    /** Where Google Calendar stands on the home server: the keys given, the account linked. */
-    val calendarClient: Boolean = false,
-    val calendarLinked: Boolean = false,
-    val calendarAccount: String = "",
-    /** Whether the calendars can be read now: Google linked, or the permission given on the phone. */
-    val calendarReady: Boolean = false,
-    /** Notion linked, with the name of its workspace, and what of it this device shows: lists and notes. */
-    val notionLinked: Boolean = false,
-    val notionWorkspace: String = "",
-    val notionLists: List<NotionSource> = emptyList(),
-    val notionNotes: List<NotionSource> = emptyList(),
     /** When the states were last fetched, in epoch milliseconds. */
     val updatedAt: Long? = null,
     /** A newer release found on GitHub, while it is being offered or downloaded. */
@@ -347,10 +284,8 @@ data class VoiceReply(
     val actions: List<AgentAction> = emptyList(),
     /** The pages a web search found, as title to address, shown under the answer. */
     val links: List<Pair<String, String>> = emptyList(),
-    /** The brief of the day: shown with the weather, the agenda, the home and the timers in cards. */
+    /** The brief of the day: shown with the home and the timers in cards. */
     val brief: Boolean = false,
-    /** For the brief and the agenda, the events of today and tomorrow; null without a calendar. */
-    val events: List<CalendarEvent>? = null,
     /** What is drawn in cards under the answer: SHOW_KINDS and keys of the home. */
     val show: List<String> = emptyList(),
 )
@@ -386,8 +321,6 @@ private const val BACKUP_APP = "hommaterial"
 const val LAYOUT_GRID = 0
 const val LAYOUT_LIST = 1
 private const val PIN_KEY = "monitorPin"
-private const val TEAM_FRESH_MS = 5 * 60_000L
-private const val WEATHER_FRESH_MS = 15 * 60_000L
 
 /** How many questions and answers a follow-up request sees, and for how long after the last one. */
 private const val TALK_KEPT = 4
@@ -414,8 +347,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val switchBot = SwitchBot(app, clients.http)
     private val pairedTvs = LgTvs(app)
     private val assistantStore = AssistantStore(app)
-    private val notionStore = NotionStore(app)
-    private val notion = Notion(clients.http, notionStore)
     private val workersAi = WorkersAi(clients.http)
     private val tavily = Tavily(clients.http)
     private val tvRemote = clients.lgTv
@@ -495,30 +426,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             webSearch = webSearchOn(),
             hapticLevel = settings.getInt("hapticLevel", HAPTIC_LEVEL_DEFAULT),
             theme = settings.getInt("theme", 0),
-            look = settings.getInt("look", 0),
-            accent = settings.getString("accent", null) ?: ACCENT_AUTO,
             layout = settings.getInt("layout", LAYOUT_GRID),
             monitor = runCatching {
                 MonitorConfig.fromJson(JSONObject(settings.getString("monitor", "{}")!!))
             }.getOrDefault(MonitorConfig()),
             pin = settings.contains(PIN_KEY),
-            calendarShown = settings.getString("calendarShown", null)?.let { text ->
-                runCatching { JSONArray(text).let { list -> (0 until list.length()).map { list.getString(it) }.toSet() } }.getOrNull()
-            },
-            calendarDefault = settings.getString("calendarDefault", null),
-            calendarHome = settings.getBoolean("calendarHome", true),
-            listViews = runCatching { ListViews.fromJson(JSONObject(settings.getString("listViews", "{}")!!)) }.getOrDefault(ListViews()),
-            team = settings.getString("team", null)?.let { runCatching { FavoriteTeam.fromJson(JSONObject(it)) }.getOrNull() },
-            teamReminder = settings.getInt("teamReminder", 0),
-            weather = settings.getString("weather", null)?.let { runCatching { WeatherPlace.fromJson(JSONObject(it)) }.getOrNull() },
-            calendarClient = ServerSync.calendarClient,
-            calendarLinked = ServerSync.calendarLinked,
-            calendarAccount = ServerSync.calendarAccount,
-            calendarReady = CalendarSource.of(getApplication()).ready,
-            notionLinked = notionStore.linked,
-            notionWorkspace = notionStore.workspace(),
-            notionLists = notionStore.lists(),
-            notionNotes = notionStore.notes(),
             switchBot = switchBot.connected,
             alexa = if (ServerSync.active) ServerSync.alexaMarketplace else null,
             switchBotRemotes = switchBot.remotes(),
@@ -560,17 +472,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 serverBusy = s.serverBusy,
                 serverError = s.serverError,
                 assistant = storedAssistant(s.assistant),
-                // The team may have been changed on another device.
-                teamInfo = s.teamInfo.takeIf { fresh.team == s.team },
-                teamFailed = s.teamFailed && fresh.team == s.team,
-                weatherInfo = s.weatherInfo.takeIf { fresh.weather == s.weather },
-                weatherFailed = s.weatherFailed && fresh.weather == s.weather,
             )
         }
-        val now = _state.value
-        if (now.team != null && now.teamInfo == null) loadTeam()
-        if (now.weather != null && now.weatherInfo == null) loadWeather()
-        TeamBoard.arm(getApplication())
     }
 
     private fun updateAssistant(change: (AssistantUi) -> AssistantUi) =
@@ -1047,8 +950,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The names the chat with the assistant completes while they are typed, with the to-do [lists]. */
-    fun completionWords(lists: List<String>): CompletionWords {
+    /** The names the chat with the assistant completes while they are typed. */
+    fun completionWords(): CompletionWords {
         val s = _state.value
         val devices = voiceDevices()
         return CompletionWords(
@@ -1056,7 +959,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 s.shownRemotes.filter { it.kind != RemoteKind.CUSTOM }.map { it.name },
             run = s.macros.map { it.name },
             rooms = devices.mapNotNull { it.room }.distinct(),
-            lists = lists,
             phrases = s.macros.flatMap { it.phrases },
             verbs = str(R.string.assistant_verbs).split('|'),
         )
@@ -1445,16 +1347,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(theme = theme) }
     }
 
-    fun setLook(look: Int) {
-        settings.edit().putInt("look", look).apply()
-        _state.update { it.copy(look = look) }
-    }
-
-    fun setAccent(accent: String) {
-        settings.edit().putString("accent", accent).apply()
-        _state.update { it.copy(accent = accent) }
-    }
-
     fun setMonitor(config: MonitorConfig) {
         settings.edit().putString("monitor", config.toJson().toString()).apply()
         _state.update { it.copy(monitor = config) }
@@ -1717,50 +1609,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- the assistant acting on requests in words ------------------------------------------------
 
-    /** What the assistant is told besides the home: the lists, the agenda of the next days, the timers, the history. */
-    private suspend fun agentContext(): String {
+    /** What the assistant is told besides the home: the timers, the history. */
+    private fun agentContext(): String {
         val s = _state.value
         val parts = mutableListOf<String>()
-        // The lists with what is left to do in each, read at once; the copy kept here when slow or offline.
-        val every = allLists()
-        val lists = every.distinctBy { listName(it).trim().lowercase() }
-        if (lists.isNotEmpty()) {
-            val items = coroutineScope {
-                lists.map { l -> async { withTimeoutOrNull(4_000) { listItems(l.id) } ?: Offline.items(l.id) } }.map { it.await() }
-            }
-            parts += listsContext(lists.zip(items) { l, all -> listName(l) to all?.filter { !it.completed }?.map { it.name } })
-            // The lists chosen in the settings for what is to do and to buy, when the request names none.
-            val todo = s.listViews.defaultOf(every, ListViews.TO_DO)?.let { "things to do go to \"${listName(it)}\"" }
-            val shopping = s.listViews.defaultOf(every, ListViews.SHOPPING)?.let { "things to buy go to \"${listName(it)}\"" }
-            listOfNotNull(todo, shopping).takeIf { it.isNotEmpty() }?.let { parts += "When no list is named, ${it.joinToString(" and ")}." }
-        }
-        if (calendar.ready) {
-            // Without the agenda the rest is still worth an answer.
-            runCatching {
-                val all = calendar.calendars()
-                val shown = s.calendarShown?.let { chosen -> all.filter { it.id in chosen } } ?: all.filter { it.shown }
-                val from = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                val events = calendar.events(shown.map { it.id }, from, from + 3 * 86_400_000L)
-                val format = java.text.SimpleDateFormat("EEE yyyy-MM-dd HH:mm", java.util.Locale.ROOT)
-                parts += "Calendar, today and the next two days:\n" + events.joinToString("\n") { e ->
-                    "- " + if (e.allDay) "${format.format(e.start).dropLast(6)} (all day): ${e.title}" else "${format.format(e.start)} to ${format.format(e.end).takeLast(5)}: ${e.title}"
-                }.ifEmpty { "- nothing" }
-            }.onFailure { if (it is CancellationException) throw it }
-        }
         val timers = s.timers.map { (id, at) -> "- ${s.devices.find { it.applianceId == id }?.name ?: id} switches off at ${clock(at)}" } +
             s.schedules.filter { it.enabled }.map { "- ${it.label} at ${clock(it.at)}" + if (it.days.isNotEmpty()) " (repeats)" else "" }
         if (timers.isNotEmpty()) parts += "Timers and schedules:\n" + timers.joinToString("\n")
         val sensors = s.devices.filter { it.applianceId !in s.hidden }
             .mapNotNull { d -> history.readings(d.applianceId).takeIf { it.isNotEmpty() }?.let { historyLine(d.name, it) } }
         if (sensors.isNotEmpty()) parts += "Sensor history:\n" + sensors.joinToString("\n")
-        // The weather of the place chosen in the settings: the copy shown when fresh, else read now.
-        s.weather?.let { place ->
-            val kept = s.weatherInfo
-            val info = kept?.takeIf { System.currentTimeMillis() - it.readAt < WEATHER_FRESH_MS }
-                ?: withTimeoutOrNull(4_000) { runCatching { Weather.forecast(clients.http, place) }.getOrNull() }
-                ?: kept
-            if (info != null) parts += weatherContext(place.name, info)
-        }
         return parts.joinToString("\n")
     }
 
@@ -1813,14 +1671,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         keepTalk(said, plan.reply)
         // What was switched or run is shown too, with what the answer is about.
         val shown = (plan.show + plan.actions.filter { it.kind == "power" || it.kind == "run" }.map { it.key }).distinct()
-        val events = if (brief || "agenda" in shown) briefEvents() else null
         if (brief) {
-            show { it.copy(reply = plan.reply, events = events) }
+            show { it.copy(reply = plan.reply) }
         } else if (plan.needsConfirm) {
-            show { it.copy(reply = plan.reply.ifEmpty { str(R.string.ai_confirm_text) }, actions = plan.actions, show = plan.show, events = events) }
+            show { it.copy(reply = plan.reply.ifEmpty { str(R.string.ai_confirm_text) }, actions = plan.actions, show = plan.show) }
         } else {
             val done = doAgent(plan.actions)
-            show { it.copy(reply = if (done) plan.reply.ifEmpty { str(R.string.ai_done) } else str(R.string.ai_partly), show = shown, events = events) }
+            show { it.copy(reply = if (done) plan.reply.ifEmpty { str(R.string.ai_done) } else str(R.string.ai_partly), show = shown) }
         }
         return plan
     }
@@ -1835,25 +1692,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun brief() {
         voiceJob?.cancel()
         voiceJob = viewModelScope.launch { askAssistant(str(R.string.ai_brief_request), str(R.string.ai_brief), brief = true) }
-    }
-
-    /** The events of today and tomorrow in the calendars shown, for the agenda of the brief; null without a calendar. */
-    private suspend fun briefEvents(): List<CalendarEvent>? {
-        if (!calendar.ready) return null
-        return runCatching {
-            val all = calendar.calendars()
-            val shown = _state.value.calendarShown?.let { chosen -> all.filter { it.id in chosen } } ?: all.filter { it.shown }
-            val from = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            calendar.events(shown.map { it.id }, from, from + 2 * 86_400_000L).sortedWith(compareBy({ !it.allDay }, { it.start }))
-        }.onFailure { if (it is CancellationException) throw it }.getOrNull()
-    }
-
-    /** Sums up the note called [title], whose [text] is given. */
-    fun summarize(title: String, text: String) {
-        voiceJob?.cancel()
-        voiceJob = viewModelScope.launch {
-            askAssistant(str(R.string.ai_summary_request), str(R.string.ai_summary_of, title), "The note \"$title\":\n${text.take(20_000)}")
-        }
     }
 
     /** Does what the assistant offered, once the user confirms it. */
@@ -2008,18 +1846,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * The list meant by [said]. The words for the to-do and shopping lists mean the ones chosen in
-     * the settings.
-     */
-    private fun listFor(lists: List<TodoList>, said: String): TodoList? {
-        val found = closestList(lists, said) { listName(it) }
-        if (found != null && found.type != ListViews.TO_DO && found.type != ListViews.SHOPPING) return found
-        val type = found?.type ?: mapOf(ListViews.TO_DO to R.string.list_todo, ListViews.SHOPPING to R.string.list_shopping)
-            .entries.find { (_, name) -> closestList(listOf(str(name)), said) { it } != null }?.key
-        return type?.let { _state.value.listViews.defaultOf(lists, it) } ?: found
-    }
-
     /** Does the actions the assistant chose; false when one of them could not be done. */
     private suspend fun doAgent(actions: List<AgentAction>): Boolean {
         var ok = true
@@ -2036,33 +1862,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                     } else {
                         ok = false
                     }
-                }
-                "list" -> {
-                    val list = listFor(allLists(), a.list)
-                    if (list == null) {
-                        ok = false
-                    } else {
-                        for (item in a.items) {
-                            ok = addNotionItem(list.id, item) && ok
-                        }
-                    }
-                }
-                "event" -> {
-                    val writable = calendars().orEmpty().filter { it.writable }
-                    val target = writable.find { it.id == s.calendarDefault } ?: writable.find { it.primary } ?: writable.firstOrNull()
-                    if (target == null) {
-                        ok = false
-                        continue
-                    }
-                    val zone = java.time.ZoneId.systemDefault()
-                    val input = if (a.date.isNotEmpty()) {
-                        val day = java.time.LocalDate.parse(a.date)
-                        EventInput(a.title, "", "", true, day.atStartOfDay(zone).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
-                    } else {
-                        val start = java.time.LocalDateTime.parse(a.start).atZone(zone).toInstant().toEpochMilli()
-                        EventInput(a.title, "", "", false, start, start + a.minutes * 60_000L)
-                    }
-                    ok = saveEvent(null, target.id, input) && ok
                 }
             }
         }
@@ -2253,8 +2052,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             .put("haptics", s.haptics)
             .put("hapticLevel", s.hapticLevel)
             .put("theme", s.theme)
-            .put("look", s.look)
-            .put("accent", s.accent)
             .put("remoteButtons", JSONObject(s.remoteButtons.mapValues { JSONArray(it.value) }))
             .put("hiddenRemotes", JSONArray(s.hiddenRemotes))
             // Without the PIN: a file that travels must not carry it, not even scrambled.
@@ -2389,8 +2186,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean("haptics", backup.optBoolean("haptics", true))
             .putInt("hapticLevel", backup.optInt("hapticLevel", HAPTIC_LEVEL_DEFAULT).coerceIn(HAPTIC_LEVEL_MIN, 100))
             .putInt("theme", backup.optInt("theme", 0).coerceIn(0, 2))
-            .putInt("look", backup.optInt("look", 0).coerceIn(0, 4))
-            .putString("accent", backup.optString("accent", ACCENT_AUTO).ifBlank { ACCENT_AUTO })
             .putInt("layout", backup.optInt("layout", 0).coerceIn(0, 1))
             .apply()
         _state.update {
@@ -2415,8 +2210,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 haptics = settings.getBoolean("haptics", true),
                 hapticLevel = settings.getInt("hapticLevel", HAPTIC_LEVEL_DEFAULT),
                 theme = settings.getInt("theme", 0),
-                look = settings.getInt("look", 0),
-                accent = settings.getString("accent", null) ?: ACCENT_AUTO,
             )
         }
         backup.optJSONObject("remoteButtons")?.let { saved ->
@@ -2471,351 +2264,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun readings(device: Device): List<Reading> = history.readings(device.applianceId)
-
-    // --- the lists: those of Notion chosen ---------------------------------------------------------
-
-    /** Runs [block] for the lists screen, telling a failure as the rest of the app does; null when it failed. */
-    private suspend fun <T> onList(block: suspend () -> T): T? {
-        var result: T? = null
-        guarded { result = block() }
-        return result
-    }
-
-    /**
-     * Reads [fresh] from Notion or Google, sending first what waits and keeping what comes for later.
-     * Without internet it is what was kept; null only when nothing was, with the reason told.
-     */
-    private suspend fun <T> readKept(kept: () -> T?, keep: (T) -> Unit, fresh: suspend () -> T): T? = try {
-        runCatching { Offline.flush() }
-        fresh().also(keep)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: java.io.IOException) {
-        kept() ?: null.also { _messages.tryEmit(str(R.string.no_connection)) }
-    } catch (e: Exception) {
-        _messages.tryEmit(e.message ?: str(R.string.something_wrong))
-        kept()
-    }
-
-    /** Sends what was changed without internet, if any and if it can. */
-    fun syncOffline() {
-        viewModelScope.launch { runCatching { Offline.flush() } }
-    }
-
-    /** The lists of Notion chosen in the settings. */
-    fun allLists(): List<TodoList> =
-        if (notionStore.linked) notionStore.lists().map { TodoList(it.listId, it.name, LIST_NOTION, null) } else emptyList()
-
-    /** The items of a list, or the copy kept of them when Notion cannot be reached. */
-    suspend fun listItems(listId: String): List<ListItem>? {
-        val source = NotionSource.ofList(listId) ?: return null
-        return readKept({ Offline.items(listId) }, { Offline.putItems(listId, it) }) { notion.items(source) }
-            .also { Boards.update(getApplication()) }
-    }
-
-    // A list of Notion changes at once, with internet only.
-
-    suspend fun addNotionItem(listId: String, name: String): Boolean {
-        val source = NotionSource.ofList(listId) ?: return false
-        return guarded { notion.add(source, name) }.also { _haptics.tryEmit(if (it) Haptic.Confirm else Haptic.Reject) }
-    }
-
-    suspend fun setNotionItemDone(listId: String, item: ListItem, completed: Boolean): Boolean {
-        val source = NotionSource.ofList(listId) ?: return false
-        _haptics.tryEmit(if (completed) Haptic.On else Haptic.Off)
-        return guarded { notion.setDone(source, item, completed) }
-    }
-
-    suspend fun renameNotionItem(listId: String, item: ListItem, name: String): Boolean {
-        val source = NotionSource.ofList(listId) ?: return false
-        return guarded { notion.rename(source, item, name) }
-    }
-
-    suspend fun deleteNotionItem(listId: String, item: ListItem): Boolean {
-        val source = NotionSource.ofList(listId) ?: return false
-        return guarded { notion.delete(source, item) }
-    }
-
-    // --- Notion ----------------------------------------------------------------------------------
-
-    private fun refreshNotion() = _state.update {
-        it.copy(
-            notionLinked = notionStore.linked,
-            notionWorkspace = notionStore.workspace(),
-            notionLists = notionStore.lists(),
-            notionNotes = notionStore.notes(),
-        )
-    }
-
-    /** Tries the secret of the integration and keeps it if Notion takes it; the error to show otherwise. */
-    suspend fun connectNotion(token: String): String? {
-        val error = try {
-            val workspace = notion.test(token)
-            if (!ServerSync.active) notionStore.connect(token, workspace)
-            null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: java.io.IOException) {
-            str(R.string.no_connection)
-        } catch (e: Exception) {
-            e.message ?: str(R.string.something_wrong)
-        }
-        refreshNotion()
-        if (error == null) {
-            _haptics.tryEmit(Haptic.Confirm)
-            _messages.tryEmit(str(R.string.notion_linked_ok))
-        }
-        return error
-    }
-
-    fun disconnectNotion() {
-        viewModelScope.launch {
-            guarded { notion.disconnect() }
-            notionStore.disconnect()
-            refreshNotion()
-        }
-    }
-
-    /** The pages and databases shared with the integration, to choose from; null when they could not be read. */
-    suspend fun notionSources(): List<NotionSource>? = onList { notion.sources() }
-
-    fun setNotionLists(sources: List<NotionSource>) {
-        notionStore.putLists(sources)
-        refreshNotion()
-    }
-
-    fun setNotionNotes(sources: List<NotionSource>) {
-        notionStore.putNotes(sources)
-        refreshNotion()
-    }
-
-    /** The notes of the chosen pages and databases, kept for when there is no internet. */
-    suspend fun notionNotes(): List<NotionNote>? =
-        readKept(Offline::notes, Offline::putNotes) { notion.notes(notionStore.notes()) }
-
-    /** The text of a note, kept for when there is no internet. */
-    suspend fun notionNote(id: String): List<NoteBlock>? =
-        readKept({ Offline.note(id) }, { Offline.putNote(id, it) }) { notion.note(id) }
-
-    // A note of Notion changes at once, with internet only, as its lists.
-
-    /** Changes the text of a block, or deletes it when the text is left empty. */
-    suspend fun editNoteBlock(block: NoteBlock, text: String): Boolean =
-        guarded { if (text.isBlank()) notion.deleteBlock(block) else notion.editBlock(block, text = text) }
-
-    suspend fun tickNoteBlock(block: NoteBlock, checked: Boolean): Boolean {
-        _haptics.tryEmit(if (checked) Haptic.On else Haptic.Off)
-        return guarded { notion.editBlock(block, checked = checked) }
-    }
-
-    suspend fun addToNote(id: String, text: String): Boolean =
-        guarded { notion.addToNote(id, text) }.also { _haptics.tryEmit(if (it) Haptic.Confirm else Haptic.Reject) }
-
-    /** The items as last read: shown at once after a change. */
-    fun keptListItems(listId: String): List<ListItem>? = Offline.items(listId)
-
-    // --- the calendar ----------------------------------------------------------------------------
-
-    private val calendar: CalendarSource get() = CalendarSource.of(getApplication())
-
-    // The calendars of the phone are there without internet already; Google Calendar is kept here.
-    private val keptCalendar: Boolean get() = ServerSync.active
-
-    suspend fun calendars(): List<CalendarInfo>? =
-        if (keptCalendar) readKept(Offline::calendars, Offline::putCalendars) { calendar.calendars() } else onList { calendar.calendars() }
-
-    suspend fun calendarEvents(calendars: List<String>, from: Long, to: Long): List<CalendarEvent>? {
-        val read = if (!keptCalendar) {
-            onList { calendar.events(calendars, from, to) }
-        } else {
-            readKept({ Offline.events(from, to)?.filter { it.calendar in calendars } }, { Offline.putEvents(from, to, it) }) {
-                calendar.events(calendars, from, to)
-            }?.let(Offline::withPending)
-        }
-        // The widget of the agenda shows the same events.
-        read?.let {
-            Boards.putAgenda(getApplication(), it)
-            Boards.update(getApplication())
-        }
-        return read
-    }
-
-    /** The events as last read, with what waits: shown at once after a change. */
-    fun keptEvents(from: Long, to: Long): List<CalendarEvent>? =
-        if (keptCalendar) Offline.events(from, to)?.let(Offline::withPending) else null
-
-    /**
-     * Creates an event in [calendarId], when [event] is null, or changes it, moving it there if it
-     * was elsewhere. With Google it waits in order and goes when it can, internet or not.
-     */
-    suspend fun saveEvent(event: CalendarEvent?, calendarId: String, input: EventInput): Boolean {
-        val done = if (keptCalendar) {
-            if (event == null) Offline.createEvent(calendarId, input) else Offline.updateEvent(event, input, calendarId)
-            true
-        } else {
-            onList { if (event == null) calendar.create(calendarId, input) else calendar.update(event, input, calendarId) } != null
-        }
-        _haptics.tryEmit(if (done) Haptic.Confirm else Haptic.Reject)
-        if (done) _messages.tryEmit(str(if (Offline.online.value || !keptCalendar) R.string.calendar_saved else R.string.offline_saved))
-        return done
-    }
-
-    suspend fun deleteEvent(event: CalendarEvent): Boolean {
-        val done = if (keptCalendar) {
-            Offline.deleteEvent(event)
-            true
-        } else {
-            onList { calendar.delete(event) } != null
-        }
-        if (done) _messages.tryEmit(str(if (Offline.online.value || !keptCalendar) R.string.calendar_deleted else R.string.offline_saved))
-        return done
-    }
-
-    fun setCalendarShown(ids: Set<String>) {
-        settings.edit().putString("calendarShown", JSONArray(ids.toList()).toString()).apply()
-        _state.update { it.copy(calendarShown = ids) }
-    }
-
-    fun setCalendarDefault(id: String) {
-        settings.edit().putString("calendarDefault", id).apply()
-        _state.update { it.copy(calendarDefault = id) }
-    }
-
-    /** Renames or joins lists in the app; on the home server it goes to the other devices. */
-    fun setListViews(views: ListViews) {
-        settings.edit().putString("listViews", views.toJson().toString()).apply()
-        _state.update { it.copy(listViews = views) }
-    }
-
-    /** Chooses the favorite team, or none; what was read of the previous one goes. */
-    fun setTeam(team: FavoriteTeam?) {
-        settings.edit().apply { if (team == null) remove("team") else putString("team", team.toJson().toString()) }.apply()
-        _state.update { it.copy(team = team, teamInfo = null, teamFailed = false) }
-        if (team != null) loadTeam() else TeamBoard.update(getApplication())
-    }
-
-    /** How many minutes before every match of the team its reminder comes; 0 for none. */
-    fun setTeamReminder(minutes: Int) {
-        settings.edit().putInt("teamReminder", minutes).apply()
-        _state.update { it.copy(teamReminder = minutes) }
-        TeamBoard.arm(getApplication())
-    }
-
-    /** Opens the calendar of the phone with the match ready to be added. */
-    fun addMatchToCalendar(match: app.hommaterial.data.Match) {
-        val intent = Intent(Intent.ACTION_INSERT)
-            .setData(android.provider.CalendarContract.Events.CONTENT_URI)
-            .putExtra(android.provider.CalendarContract.Events.TITLE, "${match.home.name} – ${match.away.name}")
-            .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, match.competition)
-            .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, match.venue)
-            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, match.at)
-            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, match.at + 2 * 3_600_000L)
-            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_ALL_DAY, !match.timeValid)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { getApplication<Application>().startActivity(intent) }
-            .onFailure { _messages.tryEmit(str(R.string.something_wrong)) }
-    }
-
-    /** Chooses the place of the weather at the top of the home, or none to hide it. */
-    fun setWeather(chosen: WeatherPlace?) {
-        // Only what is kept: the same place read back compares equal.
-        val place = chosen?.copy(detail = "")
-        settings.edit().apply { if (place == null) remove("weather") else putString("weather", place.toJson().toString()) }.apply()
-        _state.update { it.copy(weather = place, weatherInfo = null, weatherFailed = false) }
-        if (place != null) loadWeather()
-    }
-
-    private var weatherLoading = false
-
-    /** Reads the weather again, unless read less than fifteen minutes ago or [force]. */
-    fun loadWeather(force: Boolean = false) {
-        val place = _state.value.weather ?: return
-        val read = _state.value.weatherInfo
-        if (weatherLoading || (!force && read != null && System.currentTimeMillis() - read.readAt < WEATHER_FRESH_MS)) return
-        weatherLoading = true
-        viewModelScope.launch {
-            val info = runCatching { Weather.forecast(clients.http, place) }.getOrNull()
-            weatherLoading = false
-            if (_state.value.weather != place) return@launch
-            _state.update { if (info != null) it.copy(weatherInfo = info, weatherFailed = false) else it.copy(weatherFailed = true) }
-        }
-    }
-
-    /** The towns called like [query], to choose the place of the weather; null when they cannot be read. */
-    suspend fun weatherPlaces(query: String): List<WeatherPlace>? = runCatching { Weather.places(clients.http, query) }.getOrNull()
-
-    private var teamLoading = false
-
-    /** Reads the table and the matches of the team again, unless read less than five minutes ago or [force]. */
-    fun loadTeam(force: Boolean = false) {
-        val team = _state.value.team ?: return
-        val read = _state.value.teamInfo
-        if (teamLoading || (!force && read != null && System.currentTimeMillis() - read.readAt < TEAM_FRESH_MS)) return
-        teamLoading = true
-        viewModelScope.launch {
-            val info = runCatching { Football.team(clients.http, team) }.getOrNull()
-            teamLoading = false
-            if (_state.value.team != team) return@launch
-            _state.update { if (info != null) it.copy(teamInfo = info, teamFailed = false) else it.copy(teamFailed = true) }
-            // The widget and the reminder go by what was just read.
-            if (info != null) TeamBoard.save(getApplication(), team, info)
-        }
-    }
-
-    /** The teams that can be chosen, by league; null when they cannot be read. */
-    suspend fun footballTeams(): List<Pair<League, List<FavoriteTeam>>>? = runCatching { Football.teams(clients.http) }.getOrNull()
-
-    fun setCalendarHome(on: Boolean) {
-        settings.edit().putBoolean("calendarHome", on).apply()
-        _state.update { it.copy(calendarHome = on) }
-    }
-
-    /** Reads again whether the calendar can be read: after the permission is answered, or Google linked. */
-    fun checkCalendar() = _state.update {
-        it.copy(
-            calendarClient = ServerSync.calendarClient,
-            calendarLinked = ServerSync.calendarLinked,
-            calendarAccount = ServerSync.calendarAccount,
-            calendarReady = calendar.ready,
-        )
-    }
-
-    /** Keeps on the home server the keys of the OAuth client made in Google Cloud. */
-    suspend fun setGoogleClient(id: String, secret: String): Boolean {
-        val done = guarded {
-            ServerSync.call("POST", "/api/calendar/client", JSONObject().put("clientId", id.trim()).put("clientSecret", secret.trim()))
-            ServerSync.pull(force = true)
-        }
-        checkCalendar()
-        return done
-    }
-
-    /** The page of Google where the user signs in and allows the calendar. */
-    suspend fun googleAuthUrl(): String? = onList { ServerSync.call("GET", "/api/calendar/auth").getString("url") }
-
-    /** Finishes the sign-in with the address the browser ended on. */
-    suspend fun linkGoogle(address: String): Boolean {
-        val done = guarded {
-            ServerSync.call("POST", "/api/calendar/link", JSONObject().put("url", address.trim()))
-            ServerSync.pull(force = true)
-        }
-        checkCalendar()
-        if (done) {
-            _haptics.tryEmit(Haptic.Confirm)
-            _messages.tryEmit(str(R.string.calendar_linked_ok))
-        }
-        return done
-    }
-
-    fun unlinkGoogle() {
-        viewModelScope.launch {
-            guarded {
-                ServerSync.call("POST", "/api/calendar/unlink")
-                ServerSync.pull(force = true)
-            }
-            checkCalendar()
-        }
-    }
 
     // --- the home server -------------------------------------------------------------------------
 

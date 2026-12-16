@@ -19,9 +19,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Timers and alarms asked by voice are set in the clock app of the phone. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- The calendars of the phone, when there is no home server to read Google Calendar from. -->
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- The panel of the assistant listens by itself, showing the words as they are said. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Only when asked by voice: "chiama Flavio", "portami a casa di Flavio". -->
@@ -214,46 +211,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/home_widget" />
-        </receiver>
-        <receiver
-            android:name=".quick.ListsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_lists_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/lists_widget" />
-        </receiver>
-        <receiver
-            android:name=".quick.AgendaWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_agenda_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/agenda_widget" />
-        </receiver>
-        <receiver
-            android:name=".quick.TeamWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_team_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/team_widget" />
-        </receiver>
-        <receiver
-            android:name=".quick.TeamReminderReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
         </receiver>
         <receiver
             android:name=".quick.ScheduleReceiver"

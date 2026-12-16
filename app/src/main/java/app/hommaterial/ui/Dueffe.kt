@@ -74,18 +74,12 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /*
- * The Dueffe look, chosen in Settings → Appearance → Style: the design system of Dueffe Home. Dark
+ * The Dueffe look, the only one of the app: the design system of Dueffe Home. Dark
  * (or light, ivory with dark ink, with the theme of the app), an almost black ground with warm surfaces, ivory words and one gold accent; Bricolage
  * Grotesque for titles, Inter for the rest; cards in a vertical gradient with a thin golden line and
  * no shadow, gold buttons in a 135° gradient, a living aurora of golden nebulae and rising dust under
- * the screens, and a spring press instead of the ripple. As with the other looks, every piece falls
- * back to its Material component when the look is off.
+ * the screens, and a spring press instead of the ripple.
  */
-
-const val LOOK_DUEFFE = 4
-
-/** Whether the screens are drawn in the Dueffe look. */
-internal val LocalDueffe = staticCompositionLocalOf { false }
 
 /**
  * The tokens of the Dueffe design system. Dark by default; the light theme is the ivory of the paper with

@@ -7,8 +7,6 @@ import * as data from './db.ts'
 import * as devices from './devices.ts'
 import * as engine from './engine.ts'
 import * as assistant from './assistant.ts'
-import * as calendar from './calendar.ts'
-import * as notion from './notion.ts'
 import * as lgtv from './lgtv.ts'
 import { HttpError } from './errors.ts'
 import type { Device, DeviceState } from './devices.ts'
@@ -128,34 +126,6 @@ const scheduleView = (it: Schedule) => ({
   id: it.id, does: it.label, next: localIso(new Date(it.at)), repeats_on: it.days.map((d) => DAYS[d - 1]), enabled: it.enabled,
 })
 
-/** The Notion source behind a list or a note id of get_lists / list_notes ("database:…" or "page:…"). */
-function source(id: unknown) {
-  const text = String(id ?? '')
-  const kind = text.startsWith('database:') ? 'database' : text.startsWith('page:') ? 'page' : fail(`Unknown list "${text}": call get_lists for the ids.`)
-  if (!notion.linked()) fail('Notion is not linked: link it in the app, Settings → Notion.')
-  return { kind, id: text.slice(kind.length + 1) }
-}
-
-async function writableCalendar(id: unknown): Promise<string> {
-  if (!calendar.linked()) fail('Google Calendar is not linked: link it in the app, Settings → Calendar.')
-  const writable = (await calendar.calendars()).filter((c) => c.writable)
-  if (id) return writable.find((c) => c.id === String(id))?.id ?? fail(`No calendar "${id}" that can be written: call list_calendars.`)
-  return (writable.find((c) => c.primary) ?? writable[0])?.id ?? fail('No calendar can be written.')
-}
-
-/** The fields of an event for Google, from what Claude gave. */
-function eventInput(a: any) {
-  const allDay = a.all_day === true
-  if (allDay) {
-    const start = String(a.start ?? '').slice(0, 10)
-    const end = a.end ? String(a.end).slice(0, 10) : localIso(new Date(moment(start, 'start').getTime() + 86_400_000)).slice(0, 10)
-    return { title: String(a.title ?? ''), location: String(a.location ?? ''), notes: String(a.notes ?? ''), allDay, start, end }
-  }
-  const start = moment(a.start, 'start')
-  const end = a.end ? moment(a.end, 'end') : new Date(start.getTime() + 60 * 60_000)
-  return { title: String(a.title ?? ''), location: String(a.location ?? ''), notes: String(a.notes ?? ''), allDay, start: localIso(start), end: localIso(end) }
-}
-
 // --- the tools -----------------------------------------------------------------------------------
 
 const str = { type: 'string' }
@@ -204,7 +174,6 @@ export const TOOLS: Tool[] = [
         })),
         schedules: s.schedules.map(scheduleView),
         automations: s.automations.map((a: Automation) => ({ id: a.id, when: a.title, does: a.label, enabled: a.enabled })),
-        services: { notion: notion.linked(), calendar: calendar.linked() },
       }
     },
   },
@@ -444,130 +413,6 @@ export const TOOLS: Tool[] = [
       const last = readings.at(-1)!
       return `${assistant.historyLine(device.name, readings, new Date().getTimezoneOffset())}\nLast: ${last.temperature}°C`
         + `${last.humidity == null ? '' : ` ${last.humidity}%`} at ${localIso(new Date(last.at))}`
-    },
-  },
-  {
-    name: 'get_lists',
-    description: 'The to-do and shopping lists of the app (from Notion), with their ids.',
-    inputSchema: object({}),
-    run() {
-      if (!notion.linked()) return 'Notion is not linked: there are no lists.'
-      const s = home()
-      return (s.notionLists ?? []).map((it: any) => ({ id: `${it.kind}:${it.id}`, name: s.listViews?.names?.[`notion:${it.kind}:${it.id}`] ?? it.name }))
-    },
-  },
-  {
-    name: 'get_list_items',
-    description: 'The items of a list, with whether each is done.',
-    inputSchema: object({ list: str }, ['list']),
-    async run({ list }) {
-      const { kind, id } = source(list)
-      return (await notion.items(kind, id)).map((it) => ({ id: it.id, name: it.name, done: it.completed }))
-    },
-  },
-  {
-    name: 'add_list_items',
-    description: 'Add items to a list (a dish asked for can become its ingredients, one per item).',
-    inputSchema: object({ list: str, items: { type: 'array', items: str } }, ['list', 'items']),
-    async run({ list, items }) {
-      const { kind, id } = source(list)
-      const names = (Array.isArray(items) ? items : [items]).map((it: unknown) => String(it ?? '').trim()).filter(Boolean).slice(0, 50)
-      for (const name of names) await notion.add(kind, id, name)
-      return `Added ${names.length}`
-    },
-  },
-  {
-    name: 'update_list_item',
-    description: 'Tick or untick an item of a list, or rename it.',
-    inputSchema: object({ list: str, item: str, done: bool, name: str }, ['list', 'item']),
-    async run({ list, item, done, name }) {
-      const { kind, id } = source(list)
-      if (name != null && String(name).trim()) await notion.rename(kind, id, String(item), String(name).trim())
-      if (typeof done === 'boolean') await notion.setDone(kind, id, String(item), done)
-      return 'OK'
-    },
-  },
-  {
-    name: 'remove_list_item',
-    description: 'Remove an item from a list.',
-    inputSchema: object({ list: str, item: str }, ['list', 'item']),
-    async run({ list, item }) {
-      await notion.remove(source(list).kind, String(item))
-      return 'OK'
-    },
-  },
-  {
-    name: 'list_notes',
-    description: 'The notes of the app (Notion pages), with their ids.',
-    inputSchema: object({}),
-    async run() {
-      if (!notion.linked()) return 'Notion is not linked: there are no notes.'
-      const chosen = (data.get<{ kind: string; id: string }[] | null>('notionNotes') ?? []).map((it) => ({ kind: it.kind, id: it.id }))
-      return (await notion.notes(chosen)).map((it) => ({ id: it.id, title: it.title, edited: localIso(new Date(it.edited)) }))
-    },
-  },
-  {
-    name: 'read_note',
-    description: 'The text of a note.',
-    inputSchema: object({ id: str }, ['id']),
-    async run({ id }) {
-      if (!notion.linked()) fail('Notion is not linked.')
-      return (await notion.noteBlocks(String(id))).map((b) => `${'  '.repeat(b.depth)}${b.type === 'to_do' ? (b.checked ? '[x] ' : '[ ] ') : ''}${b.text}`).join('\n')
-    },
-  },
-  {
-    name: 'append_to_note',
-    description: 'Add a paragraph at the end of a note.',
-    inputSchema: object({ id: str, text: str }, ['id', 'text']),
-    async run({ id, text }) {
-      if (!notion.linked()) fail('Notion is not linked.')
-      await notion.addToNote(String(id), String(text ?? '').slice(0, 20_000))
-      return 'OK'
-    },
-  },
-  {
-    name: 'list_calendars',
-    description: 'The Google calendars of the account; "shown" are those the app shows.',
-    inputSchema: object({}),
-    async run() {
-      if (!calendar.linked()) return 'Google Calendar is not linked.'
-      return (await calendar.calendars()).map(({ id, name, primary, writable, shown }) => ({ id, name, primary, writable, shown }))
-    },
-  },
-  {
-    name: 'list_events',
-    description: 'The events between two moments (YYYY-MM-DD or YYYY-MM-DDTHH:MM, home time zone), of the shown calendars or of those given.',
-    inputSchema: object({ from: str, to: str, calendars: { type: 'array', items: str } }, ['from', 'to']),
-    async run({ from, to, calendars: ids }) {
-      if (!calendar.linked()) fail('Google Calendar is not linked: link it in the app, Settings → Calendar.')
-      const chosen = Array.isArray(ids) && ids.length ? ids.map(String) : (await calendar.calendars()).filter((c) => c.shown).map((c) => c.id)
-      return calendar.events(chosen, moment(from, 'from').toISOString(), moment(to, 'to').toISOString())
-    },
-  },
-  {
-    name: 'create_event',
-    description: 'Add an event to a calendar (the primary one when none is given). start/end as YYYY-MM-DDTHH:MM in the home time zone; '
-      + 'with all_day, YYYY-MM-DD (end is the day after the last). Without end it lasts an hour.',
-    inputSchema: object({ title: str, start: str, end: str, all_day: bool, location: str, notes: str, calendar: str }, ['title', 'start']),
-    async run(args) {
-      return calendar.create(await writableCalendar(args.calendar), eventInput(args))
-    },
-  },
-  {
-    name: 'update_event',
-    description: 'Change an event: give all its fields again, as for create_event, with its calendar and id from list_events.',
-    inputSchema: object({ calendar: str, id: str, title: str, start: str, end: str, all_day: bool, location: str, notes: str }, ['calendar', 'id', 'title', 'start']),
-    async run(args) {
-      return calendar.update(String(args.calendar), String(args.id), eventInput(args))
-    },
-  },
-  {
-    name: 'delete_event',
-    description: 'Delete an event, by its calendar and id from list_events.',
-    inputSchema: object({ calendar: str, id: str }, ['calendar', 'id']),
-    async run({ calendar: cal, id }) {
-      await calendar.remove(String(cal), String(id))
-      return 'OK'
     },
   },
 ]

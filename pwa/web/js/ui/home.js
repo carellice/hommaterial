@@ -17,12 +17,7 @@ import { RemoteTile } from './remotes.js';
 import { HistoryCharts } from './chart.js';
 import { SchedulesDialog, TimerChoices } from './schedules.js';
 import { AutomationsDialog } from './automations.js';
-import { ListsPage, reloadLists, ListsEditDialog } from './lists.js';
-import { TeamHomeCard, TeamScreen } from './team.js';
-import { WeatherHomeCard } from './weather.js';
-import { CalendarPage, HomeAgenda, reloadCalendar } from './calendar.js';
-import { NotesPage, reloadNotes } from './notes.js';
-import { MusicPage, PlayerBar, UploadButton, reloadMusic } from './music.js';
+import { MusicPage, AudiobooksPage, PlayerBar, UploadButton, reloadMusic } from './music.js';
 import { WebLinks } from './assistant.js';
 
 // By size of the tiles: compact, normal, large.
@@ -100,9 +95,6 @@ export function HomeScreen({ onSettings }) {
   const current = pages.includes(page) ? page : pages[0];
   const showClock = s.monitor.enabled && s.monitor.clock;
   const [arranging, setArranging] = useState(false);
-  const [editingLists, setEditingLists] = useState(false);
-  // The page of the favorite team, over everything.
-  const [teamOpen, setTeamOpen] = useState(false);
   // The search of the top bar: null while it is closed.
   const [query, setQuery] = useState(null);
   useBack(() => setQuery(null), query != null);
@@ -122,22 +114,13 @@ export function HomeScreen({ onSettings }) {
   const found = query != null ? search(query, homeSections(PAGE_ALL, s)) : [];
   const look = homeLook(s, wide);
   // The page of the bottom bar, which stays in sight but for the search and the keyboard.
-  const [chosenTab, setTabNow] = useState(TAB_HOME);
-  // The notes have a page once some are chosen; without them it goes back to the home.
-  const hasNotes = s.notion.linked && s.notionNotes.length > 0;
-  const tab = chosenTab === TAB_NOTES && !hasNotes ? TAB_HOME : chosenTab;
+  const [tab, setTabNow] = useState(TAB_HOME);
   // A page comes in from the side its tab is on in the bar.
   const [from, setFrom] = useState('from-right');
   const setTab = (next) => {
     setFrom(TABS.findIndex(([k]) => k === next) > TABS.findIndex(([k]) => k === tab) ? 'from-right' : 'from-left');
     setTabNow(next);
   };
-  // The events of today and tomorrow head the page that opens, not a monitor panel.
-  const agenda = s.calendarHome && s.calendar.linked && !s.monitor.enabled;
-  // The next match of the favorite team comes first, above the events.
-  const team = s.team != null && !s.monitor.enabled;
-  // The weather comes above the team, when switched on in the settings.
-  const weather = s.weather != null && !s.monitor.enabled;
   useBack(() => setTab(TAB_HOME), tab !== TAB_HOME && query == null);
   const typing = useKeyboard();
 
@@ -168,9 +151,8 @@ export function HomeScreen({ onSettings }) {
           ? html`<${Title} updatedAt=${s.updatedAt} />`
           : html`<${SearchField} query=${query} onChange=${setQuery} onEnter=${() => found[0] && activate(found[0])} />`}
         ${tab !== TAB_HOME
-          ? html`<${RefreshButton} key=${tab} onRefresh=${() => (tab === TAB_LISTS ? reloadLists() : tab === TAB_CALENDAR ? reloadCalendar(s) : tab === TAB_MUSIC ? reloadMusic() : reloadNotes())} />
-            ${tab === TAB_LISTS && html`<${IconButton} icon="edit" label=${str('lists_edit')} onClick=${() => setEditingLists(true)} />`}
-            ${tab === TAB_MUSIC && html`<${UploadButton} />`}
+          ? html`<${RefreshButton} key=${tab} onRefresh=${reloadMusic} />
+            <${UploadButton} books=${tab === TAB_BOOKS} />
             <${VoiceButton} /><${OverflowMenu} s=${s} onSettings=${onSettings} onArrange=${() => setArranging(true)} />`
           : query != null
           ? html`<${IconButton} icon="close" label=${str('search_close')} onClick=${() => setQuery(null)} />`
@@ -180,10 +162,8 @@ export function HomeScreen({ onSettings }) {
             <${VoiceButton} />
             <${OverflowMenu} s=${s} onSettings=${onSettings} onArrange=${() => setArranging(true)} />`}
       </div>
-      ${tab === TAB_LISTS ? html`<div class=${`body-row tab-page ${from}`} key="lists"><${ListsPage} s=${s} /></div>`
-      : tab === TAB_CALENDAR ? html`<div class=${`body-row tab-page ${from}`} key="calendar"><${CalendarPage} s=${s} onSettings=${onSettings} /></div>`
-      : tab === TAB_MUSIC ? html`<div class=${`body-row tab-page ${from}`} key="music"><${MusicPage} /></div>`
-      : tab === TAB_NOTES ? html`<div class="body-row tab-page from-right" key="notes"><${NotesPage} s=${s} /></div>` : html`
+      ${tab === TAB_MUSIC ? html`<div class=${`body-row tab-page ${from}`} key="music"><${MusicPage} /></div>`
+      : tab === TAB_BOOKS ? html`<div class=${`body-row tab-page ${from}`} key="books"><${AudiobooksPage} /></div>` : html`
       <div class="body-row tab-page from-left" key="home">
         ${pages.length > 1 && query == null && html`
           <${SideBar} pages=${pages} current=${current} expanded=${width >= SIDE_BAR} clock=${showClock} onSelect=${setPage} />`}
@@ -191,34 +171,23 @@ export function HomeScreen({ onSettings }) {
           <div class=${look.list ? 'list-layout' : ''} style=${lookStyle(look)}>
             ${query != null
               ? html`<${SearchResults} query=${query} found=${found} s=${s} look=${look} />`
-              : html`<${PageGrid} page=${current} s=${s} look=${look}
-                  top=${(agenda || team || weather) && current === pages[0] ? html`
-                    ${weather && html`<${WeatherHomeCard} s=${s} />`}
-                    ${team && html`<${TeamHomeCard} s=${s} onOpen=${() => setTeamOpen(true)} />`}
-                    ${agenda && html`<${HomeAgenda} s=${s} onOpen=${() => setTab(TAB_CALENDAR)} />`}` : null} />`}
+              : html`<${PageGrid} page=${current} s=${s} look=${look} />`}
           </div>
         <//>
       </div>`}
       ${query == null && !typing && html`<${PlayerBar} />`}
-      <${BottomBar} current=${tab} visible=${query == null && !typing} notes=${hasNotes} onSelect=${setTab} />
+      <${BottomBar} current=${tab} visible=${query == null && !typing} onSelect=${setTab} />
       ${arranging && html`<${ArrangeDialog} s=${s} onDismiss=${() => setArranging(false)} />`}
-      ${editingLists && html`<${ListsEditDialog} s=${s} onDismiss=${() => setEditingLists(false)} />`}
-      ${teamOpen && s.team && html`<${TeamScreen} s=${s} onBack=${() => setTeamOpen(false)} />`}
       ${s.voice && html`<${VoiceDialog} ask=${s.voice} />`}
     </div>`;
 }
 
 const TAB_HOME = 'home';
-const TAB_LISTS = 'lists';
-const TAB_CALENDAR = 'calendar';
-const TAB_NOTES = 'notes';
 const TAB_MUSIC = 'music';
-const TABS = [
-  [TAB_HOME, 'nav_home', 'home'], [TAB_LISTS, 's_lists', 'checklist'], [TAB_CALENDAR, 's_calendar', 'calendar_month'],
-  [TAB_MUSIC, 's_music', 'library_music'], [TAB_NOTES, 's_notes', 'description'],
-];
+const TAB_BOOKS = 'books';
+const TABS = [[TAB_HOME, 'nav_home', 'home'], [TAB_MUSIC, 's_music', 'library_music'], [TAB_BOOKS, 'music_books', 'menu_book']];
 
-/** Reads the page again from the devices, Notion or the calendar, without waiting for a pull. */
+/** Reads the songs again from the server, without waiting for a pull. */
 function RefreshButton({ onRefresh }) {
   const [busy, setBusy] = useState(false);
   return busy
@@ -237,10 +206,10 @@ function RefreshButton({ onRefresh }) {
  * The floating bar at the bottom of the app: a pill over the page, where the chosen tab grows to
  * show its name on a tinted background and the others keep only their icon (ui/BottomNav.kt).
  */
-function BottomBar({ current, visible, notes, onSelect }) {
+function BottomBar({ current, visible, onSelect }) {
   return html`
     <nav class=${`bottom-bar ${visible ? '' : 'hidden'}`} role="tablist" aria-hidden=${!visible}>
-      ${TABS.filter(([key]) => notes || key !== TAB_NOTES).map(([key, label, icon]) => html`
+      ${TABS.map(([key, label, icon]) => html`
         <button key=${key} class=${`tab-pill ${key === current ? 'selected' : ''}`} role="tab" aria-selected=${key === current}
           aria-label=${str(label)} tabindex=${visible ? 0 : -1} onClick=${() => onSelect(key)}>
           <${Icon} name=${icon} filled=${key === current} />
@@ -379,7 +348,7 @@ export function PullToRefresh({ refreshing, onRefresh, children }) {
 }
 
 /** The tiles of a page: the whole home in sections, or only the favorites, the groups or a room. */
-function PageGrid({ page, s, look, top }) {
+function PageGrid({ page, s, look }) {
   const [grid, columns] = useGridColumns(look);
   const sections = homeSections(page, s);
   const shown = sections.flatMap((sec) => sec.entries).filter((e) => e.kind === 'dev').map((e) => e.device);
@@ -393,10 +362,9 @@ function PageGrid({ page, s, look, top }) {
   const repeating = all ? s.schedules.filter((it) => it.days.length && it.enabled) : [];
   const automations = all ? s.automations.filter((a) => a.enabled) : [];
   const running = timers.length || due.length || repeating.length || automations.length;
-  if (!sections.length && !running && !s.refreshing && !top) return html`<div class="empty">${str('no_devices')}</div>`;
+  if (!sections.length && !running && !s.refreshing) return html`<div class="empty">${str('no_devices')}</div>`;
   return html`
     <div class="grid" ref=${grid}>
-      ${top}
       ${(timers.length > 0 || due.length > 0) && html`
         <div class="span section-header"><span class="title-small">${str('s_timers')}</span></div>
         ${timers.map(([device, at]) => html`
@@ -825,14 +793,11 @@ function AssistantChat() {
   const s = useStore();
   const [lines, setLinesState] = useState(chatLines);
   const [typed, setTyped] = useState('');
-  const [lists, setLists] = useState([]);
   const end = useRef(null);
   const field = useRef(null);
-  // The names of the lists are read once, as the chat opens; the rest comes from the state.
-  useEffect(() => { store.allLists().then((l) => setLists((l ?? []).map((it) => it.name)), () => {}); }, []);
   // Tab walks the suggestions as they were when it was first pressed: the third is three Tabs away.
   const [cycle, setCycle] = useState(null);
-  const suggestions = cycle?.list ?? completeCommand(typed, store.completionWords(lists));
+  const suggestions = cycle?.list ?? completeCommand(typed, store.completionWords());
   const tab = (e) => {
     if (!suggestions.length) return;
     e.preventDefault();

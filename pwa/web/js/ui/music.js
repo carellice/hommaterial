@@ -279,8 +279,8 @@ function pick(folder, under = '') {
   input.click();
 }
 
-/** The button of the top bar that uploads songs or a whole folder. */
-export function UploadButton() {
+/** The button of the top bar that uploads songs or a whole folder; on the page of the audiobooks, into their folder. */
+export function UploadButton({ books }) {
   const m = useModel();
   const [asking, setAsking] = useState(false);
   if (m.upload) return html`<span class="icon-btn" aria-busy="true" title=${str('music_uploading', m.upload.done + 1, m.upload.total)}><${Spinner} /></span>`;
@@ -289,19 +289,19 @@ export function UploadButton() {
     ${asking && html`
       <${Dialog} title=${str('music_upload')} onDismiss=${() => setAsking(false)} actions=${html`
         <button class="text-btn" onClick=${() => setAsking(false)}>${str('cancel')}</button>`}>
-        <div class="body-medium faint" style="margin-bottom:12px">${str('music_upload_text')}</div>
-        <button class="list-item" onClick=${() => { setAsking(false); pick(false); }}><${Icon} name="audio_file" cls="lead" /><span class="texts">${str('music_upload_files')}</span></button>
-        <button class="list-item" onClick=${() => { setAsking(false); pick(true); }}><${Icon} name="folder" cls="lead" /><span class="texts">${str('music_upload_folder')}</span></button>
-        <div class="title-small" style="margin:16px 0 4px">${str('audiobooks_upload')}</div>
-        <div class="body-medium faint" style="margin-bottom:12px">${str('audiobooks_upload_text')}</div>
-        <button class="list-item" onClick=${() => { setAsking(false); pick(false, BOOKS_FOLDER); }}><${Icon} name="audio_file" cls="lead" /><span class="texts">${str('audiobooks_upload_files')}</span></button>
-        <button class="list-item" onClick=${() => { setAsking(false); pick(true, BOOKS_FOLDER); }}><${Icon} name="menu_book" cls="lead" /><span class="texts">${str('audiobooks_upload_folder')}</span></button>
+        ${books ? html`
+          <div class="body-medium faint" style="margin-bottom:12px">${str('audiobooks_upload_text')}</div>
+          <button class="list-item" onClick=${() => { setAsking(false); pick(false, BOOKS_FOLDER); }}><${Icon} name="audio_file" cls="lead" /><span class="texts">${str('audiobooks_upload_files')}</span></button>
+          <button class="list-item" onClick=${() => { setAsking(false); pick(true, BOOKS_FOLDER); }}><${Icon} name="menu_book" cls="lead" /><span class="texts">${str('audiobooks_upload_folder')}</span></button>` : html`
+          <div class="body-medium faint" style="margin-bottom:12px">${str('music_upload_text')}</div>
+          <button class="list-item" onClick=${() => { setAsking(false); pick(false); }}><${Icon} name="audio_file" cls="lead" /><span class="texts">${str('music_upload_files')}</span></button>
+          <button class="list-item" onClick=${() => { setAsking(false); pick(true); }}><${Icon} name="folder" cls="lead" /><span class="texts">${str('music_upload_folder')}</span></button>`}
       <//>`}`;
 }
 
 // ——— The page ———
 
-const VIEWS = [['songs', 'music_songs'], ['recent', 'music_recent'], ['albums', 'music_albums'], ['artists', 'music_artists'], ['folders', 'music_folders'], ['books', 'music_books']];
+const VIEWS = [['songs', 'music_songs'], ['recent', 'music_recent'], ['albums', 'music_albums'], ['artists', 'music_artists'], ['folders', 'music_folders']];
 /** How many of the songs added last the page of the recent ones shows. */
 const RECENT_SHOWN = 100;
 const recent = (tracks) => [...tracks].sort((a, b) => b.modified - a.modified).slice(0, RECENT_SHOWN);
@@ -359,36 +359,18 @@ export function MusicPage() {
   useBack(() => setOpen(null), open != null);
   // The path itself, not just true: each folder deeper puts its own step back on the back gesture.
   useBack(() => setPath(parentOf(path)), view === 'folders' && !open && !query.trim() && path);
-  if (!m.tracks) {
-    return html`<div class="lists-center">${m.failed && !m.loading
-      ? html`<button class="tonal-btn" onClick=${reloadMusic}>${str('lists_retry')}</button>`
-      : html`<${Spinner} big />`}</div>`;
-  }
-  if (!m.tracks.length) {
-    return html`
-      <div class="list-empty">
-        <span class="list-empty-icon"><${Icon} name="library_music" /></span>
-        <div class="title-medium" style="margin-top:16px">${str('music_server_empty')}</div>
-        <div class="body-medium faint" style="margin-top:4px">${str('music_upload_text')}</div>
-      </div>`;
-  }
+  const waiting = Loading(m);
+  if (waiting) return waiting;
+  // The audiobooks have a page of their own, away from the music.
+  const music = m.tracks.filter((t) => !isBook(t));
+  if (!music.length) return EmptyLibrary('library_music', 'music_server_empty', 'music_upload_text');
   const q = fold(query.trim());
   const matches = (t) => fold(`${t.title} ${t.artist} ${t.album} ${t.folder}`).includes(q);
-  // The audiobooks have a tab of their own, away from the music.
-  const music = m.tracks.filter((t) => !isBook(t));
-  const books = m.tracks.filter(isBook);
   const chips = html`
     <input class="music-search" type="search" placeholder=${str('music_search_hint')} value=${query} onInput=${(e) => setQuery(e.target.value)} />
     <div class="chips">${VIEWS.map(([key, label]) => html`
       <button key=${key} class=${`chip ${view === key ? 'selected' : ''}`} onClick=${() => { setView(key); setOpen(null); }}>${str(label)}</button>`)}
     </div>`;
-  if (open?.view === 'books' || (!open && view === 'books')) {
-    return html`
-      <div class="music-page">
-        ${!open && chips}
-        <${Books} books=${books} shown=${q ? books.filter(matches) : books} open=${open?.key} onOpen=${(key) => setOpen({ view: 'books', key })} onBack=${() => setOpen(null)} />
-      </div>`;
-  }
   const tracks = q ? music.filter(matches) : music;
   const group = open && groups(music, open.view).find((g) => g.key === open.key);
   const browsing = !group && view === 'folders' && !q;
@@ -427,6 +409,44 @@ export function MusicPage() {
             <span class="texts"><span class="body-large">${g.title}</span><span class="supporting">${g.sub}</span></span>
           </button>`)}
       ${!list.length && html`<div class="body-medium faint" style="padding:24px;text-align:center">${str('music_no_results')}</div>`}
+    </div>`;
+}
+
+/** The spinner while the songs are read, or the button to read them again; null once they are there. */
+function Loading(m) {
+  if (m.tracks) return null;
+  return html`<div class="lists-center">${m.failed && !m.loading
+    ? html`<button class="tonal-btn" onClick=${reloadMusic}>${str('music_retry')}</button>`
+    : html`<${Spinner} big />`}</div>`;
+}
+
+function EmptyLibrary(icon, title, text) {
+  return html`
+    <div class="list-empty">
+      <span class="list-empty-icon"><${Icon} name=${icon} /></span>
+      <div class="title-medium" style="margin-top:16px">${str(title)}</div>
+      <div class="body-medium faint" style="margin-top:4px">${str(text)}</div>
+    </div>`;
+}
+
+/** The page of the audiobooks (music/Music.kt AudiobooksPage): the books, a touch opens the chapters of one. */
+export function AudiobooksPage() {
+  const m = useModel();
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(null);
+  useEffect(() => {
+    if (!m.tracks) reloadMusic();
+  }, []);
+  useBack(() => setOpen(null), open != null);
+  const waiting = Loading(m);
+  if (waiting) return waiting;
+  const books = m.tracks.filter(isBook);
+  const q = fold(query.trim());
+  const shown = q ? books.filter((t) => fold(`${bookTitle(t)} ${t.title} ${t.artist}`).includes(q)) : books;
+  return html`
+    <div class="music-page">
+      ${!open && html`<input class="music-search" type="search" placeholder=${str('books_search_hint')} value=${query} onInput=${(e) => setQuery(e.target.value)} />`}
+      <${Books} books=${books} shown=${shown} open=${open} onOpen=${setOpen} onBack=${() => setOpen(null)} />
     </div>`;
 }
 

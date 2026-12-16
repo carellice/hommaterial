@@ -362,11 +362,11 @@ await test('what came from Alexa goes once, the remotes and the other choices st
   withUser(99, () => {
     db.setMeta('alexa_refresh', '"token"');
     db.setMeta('language', 'it');
-    db.edit({ devices: [{ applianceId: 'AAA' }], rooms: { AAA: 'Cucina' }, remotes: [{ id: 'r1' }], weather: { name: 'Roma' } });
+    db.edit({ devices: [{ applianceId: 'AAA' }], rooms: { AAA: 'Cucina' }, remotes: [{ id: 'r1' }], hapticLevel: 40 });
     db.record('AAA', 20, 50);
     db.forgetAlexa();
     assert.deepEqual([db.get('devices'), db.get('rooms'), db.readings('AAA')], [[], {}, []]);
-    assert.deepEqual([db.get('remotes'), db.get('weather')], [[{ id: 'r1' }], { name: 'Roma' }]);
+    assert.deepEqual([db.get('remotes'), db.get('hapticLevel')], [[{ id: 'r1' }], 40]);
     assert.deepEqual([db.getMeta('alexa_refresh'), db.getMeta('language'), db.getMeta('alexa_gone')], [null, 'it', '1']);
     // Once only: the devices of the services linked later stay.
     db.edit({ devices: [{ applianceId: 'switchbot:p1' }] });
@@ -405,72 +405,14 @@ await test('the agent keeps only what names things of the home, by their key', (
     const plan = ai.parseAgent({ reply: 'Ok', actions: [
       { do: 'power', target: 'g1', on: false }, { do: 'power', target: 'd2' }, { do: 'later', target: 'd1', on: false, minutes: 20 },
       { do: 'automation', sensor: 'd2', when: 'temperatureAbove', threshold: 26, target: 'm1' }, { do: 'run', target: 'd1' },
-      { do: 'list', list: 'Spesa', items: ['uova', ' '] }, { do: 'event', title: 'Dentista', start: '2026-11-12T15:00' },
+      { do: 'list', list: 'Spesa', items: ['uova'] }, { do: 'event', title: 'Dentista', start: '2026-11-12T15:00' },
     ] }, catalog);
-    assert.deepEqual(plan.actions.map((a) => [a.do, a.key ?? a.list ?? a.title]), [
-      ['power', 'group:g'], ['later', 'lamp'], ['automation', 'macro:m'], ['list', 'Spesa'], ['event', 'Dentista'],
-    ]);
-    // The end time wins over minutes; past midnight goes on to the next day.
-    assert.equal(ai.parseAgent({ reply: '', actions: [{ do: 'event', title: 'Lavoro', start: '2026-11-15T20:00', end: '22:00', minutes: 60 }] }, catalog).actions[0].minutes, 120);
-    assert.equal(ai.eventMinutes('2026-11-15T23:00', '01:00'), 120);
-    // What to show: the kinds as they are, the things by their key, nothing unknown (as AssistantTest.kt).
-    assert.deepEqual(ai.parseAgent({ reply: '', actions: [], show: ['Weather', 'd2', 'x9', 'd2', 'agenda'] }, catalog).show, ['weather', 'temp', 'agenda']);
+    assert.deepEqual(plan.actions.map((a) => [a.do, a.key]), [['power', 'group:g'], ['later', 'lamp'], ['automation', 'macro:m']]);
+    // What to show: the kinds as they are, the things by their key, nothing unknown or removed (as AssistantTest.kt).
+    assert.deepEqual(ai.parseAgent({ reply: '', actions: [], show: ['Timers', 'd2', 'x9', 'd2', 'weather'] }, catalog).show, ['timers', 'temp']);
     assert.equal(ai.roomNamesLine({ Cameretta: ['camera Flavio'], Vuota: [] }), '\nThe room "Cameretta" is also called "camera Flavio".');
-    assert.match(ai.agentPrompt(catalog, '', 'Italian', 'oggi', 'Lists: "Spesa"'), /Answer in Italian\. Now it is oggi\.[\s\S]*d1: device "Lampada"[\s\S]*Lists: "Spesa"$/);
+    assert.match(ai.agentPrompt(catalog, '', 'Italian', 'oggi', 'Timers and schedules:'), /Answer in Italian\. Now it is oggi\.[\s\S]*d1: device "Lampada"[\s\S]*Timers and schedules:$/);
   });
-});
-
-const football = await import('../shared/football.js');
-const espnTeam = (id, name, extra = {}) => ({ id, displayName: name, shortDisplayName: name, logos: [{ href: `logo${id}` }], ...extra });
-const espnMatch = (id, date, state, home, away, scores = [], extra = {}) => ({
-  id, date, league: { abbreviation: 'Serie A' },
-  competitions: [{ status: { type: { state, shortDetail: state === 'post' ? 'FT' : '' } }, venue: { fullName: 'Stadio' },
-    competitors: [
-      { homeAway: 'home', team: espnTeam(home[0], home[1]), score: scores[0] == null ? undefined : { displayValue: String(scores[0]) }, winner: extra.homeWins === true },
-      { homeAway: 'away', team: espnTeam(away[0], away[1]), score: scores[1] == null ? undefined : { displayValue: String(scores[1]) } },
-    ] }],
-  ...(extra.timeValid === false ? { timeValid: false } : {}),
-});
-
-await test('the teams, the matches and the table of ESPN are read', () => {
-  const teams = football.parseTeams({ sports: [{ leagues: [{ teams: [
-    { team: espnTeam('2', 'Roma', { color: '990a2c' }) }, { team: espnTeam('1', 'Inter', { color: 'zz' }) },
-  ] }] }] });
-  assert.deepEqual(teams.map((t) => [t.id, t.name, t.color]), [['1', 'Inter', null], ['2', 'Roma', '#990a2c']]);
-  const [m] = football.parseMatches({ events: [espnMatch('9', '2026-11-08T19:45Z', 'post', ['1', 'Inter'], ['2', 'Roma'], [2, 1])] });
-  assert.equal(m.home.name, 'Inter');
-  assert.equal(m.away.score, '1');
-  assert.equal(m.competition, 'Serie A');
-  assert.equal(m.venue, 'Stadio');
-  const stats = (rank, points) => [{ name: 'rank', value: rank }, { name: 'points', value: points }, { name: 'wins', value: 3 }, { name: 'ties', value: 1 }, { name: 'losses', value: 0 }];
-  const table = football.parseTable({ children: [{ standings: { entries: [
-    { team: espnTeam('2', 'Roma'), stats: stats(2, 7) },
-    { team: espnTeam('1', 'Inter'), stats: stats(1, 10), note: { description: 'Champions League', color: '#81D6AC' } },
-  ] } }] });
-  assert.deepEqual(table.map((r) => [r.rank, r.name, r.points, r.draws]), [[1, 'Inter', 10, 1], [2, 'Roma', 7, 1]]);
-  assert.equal(table[0].zone, 'Champions League');
-});
-
-await test('the next match, the last five and how each went', () => {
-  const now = Date.parse('2026-11-06T12:00Z');
-  const fixtures = football.parseMatches({ events: [
-    espnMatch('a', '2026-11-20T19:45Z', 'pre', ['1', 'Inter'], ['3', 'Lazio']),
-    espnMatch('b', '2026-11-08T19:45Z', 'pre', ['2', 'Roma'], ['1', 'Inter'], [], { timeValid: false }),
-    espnMatch('old', '2026-10-01T19:45Z', 'pre', ['2', 'Roma'], ['1', 'Inter']),
-  ] });
-  const results = football.parseMatches({ events: [
-    espnMatch('r1', '2026-11-01T19:45Z', 'post', ['1', 'Inter'], ['2', 'Roma'], [2, 0]),
-    espnMatch('r2', '2026-11-04T19:45Z', 'post', ['3', 'Lazio'], ['1', 'Inter'], [1, 1]),
-    espnMatch('r3', '2026-10-20T19:45Z', 'post', ['3', 'Lazio'], ['1', 'Inter'], [1, 1], { homeWins: true }),
-  ] });
-  const info = football.teamSummary('1', { table: [{ id: '1', rank: 1 }], fixtures, results }, now);
-  assert.equal(info.next.id, 'b');
-  assert.equal(info.next.timeValid, false);
-  assert.deepEqual(info.upcoming.map((m) => m.id), ['a']);
-  assert.deepEqual(info.recent.map((m) => m.id), ['r2', 'r1', 'r3']);
-  assert.equal(info.standing.rank, 1);
-  assert.deepEqual(info.recent.map((m) => football.outcome(m, '1')), ['D', 'W', 'L']);
-  assert.equal(football.outcome(fixtures[0], '1'), null);
 });
 
 const { matches } = await import('../shared/search.js');
@@ -487,49 +429,14 @@ await test('the settings are found by part of a word, a synonym or with a typo',
   assert.ok(matches('squdra', 'Squadra del cuore, calcio'));
 });
 
-const views = await import('../shared/lists.js');
-await test('lists renamed and joined in the app only', () => {
-  const lists = [{ id: 'a', name: 'Spesa', active: 2 }, { id: 'b', name: 'Casa', active: 1 }, { id: 'c', name: 'Lavoro', active: null }];
-  let v = views.rename(views.EMPTY_VIEWS, 'c', '  Ufficio ');
-  assert.deepEqual(views.applyViews(lists, v).map((l) => l.name), ['Spesa', 'Casa', 'Ufficio']);
-  v = views.merge(v, ['b', 'a']);
-  const shown = views.applyViews(lists, v);
-  assert.deepEqual(shown.map((l) => [l.name, l.active]), [['Casa + Spesa', 3], ['Ufficio', null]]);
-  assert.deepEqual(views.members(shown[0].id), ['b', 'a']);
-  v = views.rename(v, shown[0].id, 'Tutto');
-  assert.equal(views.applyViews(lists, v)[0].name, 'Tutto');
-  // A list already joined leaves its old group, which parts once it has one list left.
-  v = views.merge(v, ['a', 'c']);
-  assert.deepEqual(v.merged, [['a', 'c']]);
-  // A list that is gone leaves the group shown as the other list.
-  assert.deepEqual(views.applyViews(lists.slice(1), v).map((l) => l.id), ['b', 'c']);
-  v = views.split(v, views.viewId(['a', 'c']));
-  assert.deepEqual(v.merged, []);
-  assert.equal(views.rename(v, 'c', '').names.c, undefined);
-  // The order chosen, kept when lists are parted; a list not in it follows.
-  v = views.move(views.EMPTY_VIEWS, ['a', 'b', 'c'], 1, 0);
-  assert.deepEqual(views.applyViews(lists, v).map((l) => l.id), ['b', 'a', 'c']);
-  assert.deepEqual(views.applyViews(lists, { ...v, order: ['c'] }).map((l) => l.id), ['c', 'a', 'b']);
-  assert.deepEqual(views.split(v, 'x').order, ['b', 'a', 'c']);
-});
-
-await test('the lists for what is to do and to buy as ListViewsTest.kt', () => {
-  const todo = { id: 'a1', name: '', type: views.TO_DO }, shopping = { id: 'a2', name: '', type: views.SHOPPING };
-  const notion = { id: 'notion:page:1', name: 'Spesa', type: 'NOTION' };
-  const lists = [todo, shopping, notion];
-  assert.equal(views.defaultOf(lists, views.EMPTY_VIEWS, views.TO_DO), todo);
-  assert.equal(views.defaultOf(lists, { shopping: notion.id }, views.SHOPPING), notion);
-  assert.equal(views.defaultOf([notion], { shopping: 'gone' }, views.SHOPPING), null);
-});
-
 await test('the chat completes names as AutocompleteTest.kt', () => {
   const words = {
     power: ['Luce cucina', 'Lampada', 'TV Flavio', 'Luci salotto'], run: ['Buonanotte', 'Modalità cinema'],
-    rooms: ['Cucina', 'Salotto'], lists: ['Spesa', 'Cose da fare'], phrases: ['Buonanotte a tutti'],
-    verbs: ['Accendi', 'Spegni', 'Esegui', 'Aggiungi'],
+    rooms: ['Cucina', 'Salotto'], phrases: ['Buonanotte a tutti'],
+    verbs: ['Accendi', 'Spegni', 'Esegui'],
   };
   const labels = (typed) => completeCommand(typed, words).map((c) => c.label);
-  assert.deepEqual(labels('a').slice(0, 2), ['Accendi', 'Aggiungi']);
+  assert.deepEqual(labels('a').slice(0, 2), ['Accendi']);
   assert.equal(completeCommand('sp', words)[0].text, 'Spegni ');
   assert.equal(completeCommand('accendi luce c', words)[0].text, 'accendi Luce cucina ');
   assert.equal(labels('spegni fla')[0], 'TV Flavio');
@@ -537,9 +444,6 @@ await test('the chat completes names as AutocompleteTest.kt', () => {
   assert.equal(labels('esegui MODALITA')[0], 'Modalità cinema');
   assert.deepEqual(labels('esegui '), ['Buonanotte', 'Modalità cinema']);
   assert.ok(!labels('spegni ').includes('Buonanotte'));
-  assert.deepEqual(labels('aggiungi latte alla lista '), ['Spesa', 'Cose da fare']);
-  assert.equal(completeCommand('aggiungi latte alla lista sp', words)[0].text, 'aggiungi latte alla lista Spesa ');
-  assert.deepEqual(labels('aggiungi sp'), []);
   assert.equal(labels('buonanotte a')[0], 'Buonanotte a tutti');
   assert.ok(!labels('accendi lampada').includes('Lampada'));
   assert.deepEqual(labels(''), []);

@@ -9,16 +9,15 @@ class AutocompleteTest {
         power = listOf("Luce cucina", "Lampada", "TV Flavio", "Luci salotto"),
         run = listOf("Buonanotte", "Modalità cinema"),
         rooms = listOf("Cucina", "Salotto"),
-        lists = listOf("Spesa", "Cose da fare"),
         phrases = listOf("Buonanotte a tutti"),
-        verbs = listOf("Accendi", "Spegni", "Esegui", "Aggiungi"),
+        verbs = listOf("Accendi", "Spegni", "Esegui"),
     )
 
     private fun labels(typed: String) = completeCommand(typed, words).map { it.label }
 
     @Test
     fun theFirstWordGetsTheVerbs() {
-        assertEquals(listOf("Accendi", "Aggiungi"), labels("a").take(2))
+        assertEquals(listOf("Accendi"), labels("a").take(2))
         assertEquals("Spegni ", completeCommand("sp", words).first().text)
     }
 
@@ -37,18 +36,10 @@ class AutocompleteTest {
 
     @Test
     fun theVerbChoosesWhatIsSuggested() {
-        // Custom devices are run, never switched off; lists are only for "aggiungi … alla lista".
+        // Custom devices are run, never switched off.
         assertEquals(listOf("Buonanotte", "Modalità cinema"), labels("esegui "))
         assertTrue("Buonanotte" !in labels("spegni "))
         assertTrue(labels("spegni ").containsAll(listOf("Luce cucina", "Lampada", "Cucina")))
-    }
-
-    @Test
-    fun listsAreSuggestedAfterLista() {
-        assertEquals(listOf("Spesa", "Cose da fare"), labels("aggiungi latte alla lista "))
-        assertEquals("aggiungi latte alla lista Spesa ", completeCommand("aggiungi latte alla lista sp", words).first().text)
-        // What to add is free text: no list is pushed on it.
-        assertEquals(emptyList<String>(), labels("aggiungi sp"))
     }
 
     @Test

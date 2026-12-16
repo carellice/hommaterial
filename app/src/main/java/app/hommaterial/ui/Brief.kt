@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import app.hommaterial.HomeViewModel
 import app.hommaterial.R
 import app.hommaterial.VoiceReply
-import app.hommaterial.data.CalendarEvent
 import app.hommaterial.data.Device
 import app.hommaterial.data.SHOW_KINDS
 import app.hommaterial.quick.Quick
@@ -61,14 +60,13 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 
 /*
- * What an answer of the assistant is about, in cards under its words: the weather, the agenda of
- * today and tomorrow, the things of the home (a touch switches them), the temperatures, the timers.
- * The brief shows them all. Read live from the state, but the events, which come with the reply.
+ * What an answer of the assistant is about, in cards under its words: the things of the home (a
+ * touch switches them), the temperatures, the timers. The brief shows them all, read live from the state.
  * The web app shows the brief alike: BriefCards in ui/brief.js.
  */
 
 @Composable
-internal fun BriefCards(reply: VoiceReply, vm: HomeViewModel) = ReplyCards(null, reply.events, vm)
+internal fun BriefCards(reply: VoiceReply, vm: HomeViewModel) = ReplyCards(null, vm)
 
 /** One thing of the home in a card: [onClick] switches or runs it, when it can be; [toggle] when it is a switch. */
 private data class Chip(
@@ -82,10 +80,9 @@ private data class Chip(
 
 /**
  * The cards of [show] (SHOW_KINDS and keys of the home), or everything when null, as in the brief.
- * [events] is the agenda, null without a calendar.
  */
 @Composable
-internal fun ReplyCards(show: List<String>?, events: List<CalendarEvent>?, vm: HomeViewModel, modifier: Modifier = Modifier) {
+internal fun ReplyCards(show: List<String>?, vm: HomeViewModel, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val all = show == null
     val asked = show.orEmpty()
@@ -126,8 +123,6 @@ internal fun ReplyCards(show: List<String>?, events: List<CalendarEvent>?, vm: H
     }
     var index = 0
     Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (wants("weather") && state.weather != null) Appear(index++) { WeatherHomeCard(state, vm) }
-        if (wants("agenda") && events != null) Appear(index++) { AgendaCard(events) }
         if (chips.isNotEmpty()) Appear(index++) {
             val on = chips.count { it.lit }
             BriefSection(
@@ -184,51 +179,6 @@ private fun BriefSection(icon: ImageVector, title: String, accent: Color, traili
                 if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             content()
-        }
-    }
-}
-
-/** The events of today and tomorrow as a page of a diary: the hours on the left, a colored line, the title. */
-@Composable
-private fun AgendaCard(events: List<CalendarEvent>) {
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-    fun dayOf(e: CalendarEvent) = maxOf(Instant.ofEpochMilli(e.start).atZone(zone).toLocalDate(), today)
-    val days = listOf(today, today.plusDays(1)).associateWith { day -> events.filter { dayOf(it) == day }.sortedWith(compareBy({ !it.allDay }, { it.start })) }
-    val total = days.values.sumOf { it.size }
-    BriefSection(Icons.Outlined.CalendarMonth, str(R.string.brief_agenda), Color(0xFF4FA3F7), total.takeIf { it > 0 }?.toString()) {
-        if (total == 0) {
-            Text(str(R.string.brief_no_events), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@BriefSection
-        }
-        val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-        days.forEach { (day, list) ->
-            if (list.isEmpty()) return@forEach
-            val first = day == today
-            val accent = if (first) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
-                Text(str(if (first) R.string.calendar_today else R.string.calendar_tomorrow), style = MaterialTheme.typography.labelLarge, color = accent, fontWeight = FontWeight.Bold)
-                Text(day.format(dateFormat), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
-            }
-            list.forEach { e ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(corners(14.dp)).background(accent.copy(alpha = 0.07f)), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.width(72.dp).padding(start = 12.dp), verticalArrangement = Arrangement.Center) {
-                        if (e.allDay) {
-                            Text(str(R.string.calendar_all_day), style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.SemiBold)
-                        } else {
-                            Text(clock(e.start), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-                            Text(clock(e.end), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), modifier = Modifier.alpha(0.6f))
-                        }
-                    }
-                    Box(Modifier.padding(vertical = 8.dp).width(4.dp).height(32.dp).clip(CircleShape).background(accent))
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).weight(1f)) {
-                        Text(e.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (e.location.isNotBlank()) {
-                            Text(e.location, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
         }
     }
 }

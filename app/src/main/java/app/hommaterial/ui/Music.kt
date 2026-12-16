@@ -172,6 +172,9 @@ import kotlin.math.roundToInt
 /** The page of the music of the phone, once a folder is chosen in the settings. */
 const val TAB_MUSIC = "music"
 
+/** The page of the audiobooks, apart from the music: the books of the same folder. */
+const val TAB_BOOKS = "books"
+
 /** Whether the player covers the whole screen; the home draws it over everything. */
 internal val musicExpanded = MutableStateFlow(false)
 
@@ -180,7 +183,6 @@ private var scannedThisRun = false
 
 private const val ALBUM = "album:"
 private const val ARTIST = "artist:"
-private const val BOOK = "book:"
 
 private fun artistName(track: Track) = track.artist.ifEmpty { str(R.string.music_unknown_artist) }
 
@@ -215,10 +217,8 @@ fun MusicPage() {
     val server by MusicLibrary.server.collectAsState()
     val offline by MusicLibrary.offline.collectAsState()
     val downloaded by MusicDownloads.downloaded.collectAsState()
-    val everything = tracks.orEmpty().let { list -> if (server && offline) list.filter { it.uri in downloaded } else list }
-    // The audiobooks have a tab of their own, away from the music.
-    val all = everything.filterNot(Audiobooks::isBook)
-    val books = everything.filter(Audiobooks::isBook)
+    // The audiobooks have a page of their own, away from the music.
+    val all = tracks.orEmpty().filterNot(Audiobooks::isBook).let { list -> if (server && offline) list.filter { it.uri in downloaded } else list }
     val play = { list: List<Track>, start: Int, shuffle: Boolean -> MusicPlayer.play(context, list, start, shuffle) }
     val bottom = PaddingValues(bottom = BOTTOM_BAR_SPACE)
 
@@ -227,27 +227,9 @@ fun MusicPage() {
             Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 SettingsSearchField(query, str(R.string.music_search_hint)) { query = it }
             }
-            if (server && offline) {
-                Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(str(R.string.music_offline), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
-                }
-            }
-            if (everything.isEmpty()) {
-                Column(
-                    Modifier.fillMaxSize().padding(32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (scanning || tracks == null) CircularProgressIndicator()
-                    Text(
-                        str(if (scanning || tracks == null) R.string.music_reading else if (server) R.string.music_server_empty else R.string.music_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
+            if (server && offline) OfflineNote()
+            if (all.isEmpty()) {
+                EmptyLibrary(scanning || tracks == null, if (server) R.string.music_server_empty else R.string.music_empty)
                 return@Column
             }
             AnimatedContent(searching, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) }, label = "search") { shownSearch ->
@@ -261,7 +243,7 @@ fun MusicPage() {
                     return@AnimatedContent
                 }
                 Column {
-                    val views = listOf(R.string.music_songs, R.string.music_recent, R.string.music_albums, R.string.music_artists, R.string.music_folders, R.string.music_books)
+                    val views = listOf(R.string.music_songs, R.string.music_recent, R.string.music_albums, R.string.music_artists, R.string.music_folders)
                     AppTabRow(views.map { str(it) }, view, onSelect = { view = it; opened = null })
                     AnimatedContent(
                         Triple(view, opened, path),
@@ -279,14 +261,6 @@ fun MusicPage() {
                         },
                         label = "music view",
                     ) { (shownView, shownOpened, shownPath) ->
-                        if (shownOpened?.startsWith(BOOK) == true) {
-                            val key = shownOpened.removePrefix(BOOK)
-                            val chapters = Audiobooks.chapters(books, key)
-                            Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }, lines = 2, book = key, play = { _, start, _ ->
-                                MusicPlayer.playBook(context, key, chapters, start)
-                            })
-                            return@AnimatedContent
-                        }
                         if (shownOpened != null) {
                             val list = if (shownOpened.startsWith(ALBUM)) {
                                 all.filter { it.albumKey == shownOpened.removePrefix(ALBUM) }
@@ -323,31 +297,110 @@ fun MusicPage() {
                                 name = { artistName(it.first()) },
                                 detail = { plural(R.plurals.music_tracks, it.size) },
                             ) { opened = ARTIST + it }
-                            4 -> Folders(all, shownPath, now, bottom, onOpen = { path = it }, play)
-                            else -> if (books.isEmpty()) {
-                                Text(
-                                    str(R.string.music_books_empty),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                                )
-                            } else {
-                                Groups(
-                                    books.groupBy(Audiobooks::key).entries.sortedWith(compareBy(Audiobooks.NaturalOrder) { Audiobooks.title(it.value.first()) }),
-                                    Icons.AutoMirrored.Outlined.MenuBook,
-                                    bottom,
-                                    cover = corners(10.dp),
-                                    name = { Audiobooks.title(it.first()) },
-                                    detail = { bookDetail(context, Audiobooks.key(it.first()), Audiobooks.chapters(it, Audiobooks.key(it.first()))) },
-                                    lines = 2,
-                                ) { opened = BOOK + it }
-                            }
+                            else -> Folders(all, shownPath, now, bottom, onOpen = { path = it }, play)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** The page of the audiobooks: the books, by title, then the chapters of the one opened. */
+@Composable
+fun AudiobooksPage() {
+    val context = LocalContext.current
+    val tracks by MusicLibrary.tracks.collectAsState()
+    val scanning by MusicLibrary.scanning.collectAsState()
+    val now by MusicPlayer.now.collectAsState()
+    LaunchedEffect(Unit) {
+        MusicPlayer.attach(context)
+        if (!scannedThisRun) {
+            scannedThisRun = true
+            MusicLibrary.refresh(context)
+        }
+    }
+    // The book opened, by its key.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    BackHandler(enabled = query.isNotBlank()) { query = "" }
+    BackHandler(enabled = query.isBlank() && opened != null) { opened = null }
+
+    val server by MusicLibrary.server.collectAsState()
+    val offline by MusicLibrary.offline.collectAsState()
+    val downloaded by MusicDownloads.downloaded.collectAsState()
+    val books = tracks.orEmpty().filter(Audiobooks::isBook).let { list -> if (server && offline) list.filter { it.uri in downloaded } else list }
+    val bottom = PaddingValues(bottom = BOTTOM_BAR_SPACE)
+
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            SettingsSearchField(query, str(R.string.books_search_hint)) { query = it; opened = null }
+        }
+        if (server && offline) OfflineNote()
+        if (books.isEmpty()) {
+            EmptyLibrary(scanning || tracks == null, R.string.music_books_empty)
+            return@Column
+        }
+        AnimatedContent(
+            opened,
+            transitionSpec = {
+                // Going into a book comes from the right, coming back from the left.
+                val sign = if (targetState != null) 1 else -1
+                val motion = spring<IntOffset>(stiffness = Spring.StiffnessMediumLow)
+                (slideInHorizontally(motion) { sign * it / 4 } + fadeIn())
+                    .togetherWith(slideOutHorizontally(motion) { -sign * it / 4 } + fadeOut())
+            },
+            label = "books view",
+        ) { key ->
+            if (key != null) {
+                val chapters = Audiobooks.chapters(books, key)
+                Tracks(chapters, now, bottom, header = { BookHeader(key, chapters, onBack = { opened = null }) }, lines = 2, book = key, play = { _, start, _ ->
+                    MusicPlayer.playBook(context, key, chapters, start)
+                })
+                return@AnimatedContent
+            }
+            val wanted = query.trim()
+            Groups(
+                books.groupBy(Audiobooks::key).entries
+                    .filter { wanted.isEmpty() || Audiobooks.title(it.value.first()).contains(wanted, ignoreCase = true) }
+                    .sortedWith(compareBy(Audiobooks.NaturalOrder) { Audiobooks.title(it.value.first()) }),
+                Icons.AutoMirrored.Outlined.MenuBook,
+                bottom,
+                cover = corners(10.dp),
+                name = { Audiobooks.title(it.first()) },
+                detail = { bookDetail(context, Audiobooks.key(it.first()), Audiobooks.chapters(it, Audiobooks.key(it.first()))) },
+                lines = 2,
+            ) { opened = it }
+        }
+    }
+}
+
+/** Says that the home server cannot be reached and only what was downloaded is shown. */
+@Composable
+private fun OfflineNote() {
+    Row(Modifier.padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(str(R.string.music_offline), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+/** A page with nothing to show: still [reading] the library, or [empty] said. */
+@Composable
+private fun EmptyLibrary(reading: Boolean, empty: Int) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (reading) CircularProgressIndicator()
+        Text(
+            str(if (reading) R.string.music_reading else empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
+        )
     }
 }
 
@@ -857,11 +910,8 @@ private fun Artwork(now: NowPlaying, corner: Dp, modifier: Modifier = Modifier) 
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            // Nothing has no gradients: a flat raised surface and the dot matrix.
-            val nothing = LocalNothing.current
             Box(
-                if (nothing) Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh).background(nothingDots())
-                else Modifier.fillMaxSize().background(
+                Modifier.fillMaxSize().background(
                     Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer)),
                 ),
                 contentAlignment = Alignment.Center,
@@ -869,7 +919,7 @@ private fun Artwork(now: NowPlaying, corner: Dp, modifier: Modifier = Modifier) 
                 Icon(
                     Icons.Outlined.MusicNote,
                     contentDescription = null,
-                    tint = if (nothing) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.fillMaxSize(0.4f),
                 )
             }
@@ -952,22 +1002,14 @@ private fun NowBar(now: NowPlaying) {
     val context = LocalContext.current
     val (position, length) = rememberProgress(now)
     val progress by animateFloatAsState(if (length > 0) position.toFloat() / length else 0f, label = "progress")
-    val skeuo = LocalSkeuo.current
-    val metro = LocalMetro.current
-    // A panel of the skeuomorphic look; in Modern UI a flat gray strip that tilts under the finger.
     Surface(
-        shape = corners(if (skeuo) 14.dp else 24.dp),
-        color = when {
-            skeuo -> Color.Transparent
-            metro -> MaterialTheme.colorScheme.surfaceContainerHigh
-            else -> MaterialTheme.colorScheme.secondaryContainer
-        },
-        shadowElevation = if (skeuo || metro) 0.dp else 6.dp,
+        shape = corners(24.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .swipeToSkip()
-            .then(if (skeuo) Modifier.skeuoRaised(RoundedCornerShape(14.dp), elevation = 6.dp) else if (metro) Modifier.metroTilt() else Modifier)
-            .clip(corners(if (skeuo) 14.dp else 24.dp))
+            .clip(corners(24.dp))
             .clickable { musicExpanded.value = true },
     ) {
         Column {
@@ -1040,14 +1082,7 @@ internal fun MusicFullScreen() {
                         }
                     },
                 )
-                .then(
-                    when {
-                        // The table of the skeuomorphic look, the bare black or white of Modern UI.
-                        LocalSkeuo.current || LocalDueffe.current -> Modifier.screenTexture()
-                        LocalMetro.current -> Modifier.background(colors.background)
-                        else -> Modifier.background(Brush.verticalGradient(listOf(colors.secondaryContainer, colors.surface, colors.surface)))
-                    },
-                ),
+                .screenTexture(),
         ) {
             Column(
                 Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -1059,8 +1094,8 @@ internal fun MusicFullScreen() {
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            str(R.string.music_now_playing).let { if (LocalMetro.current) it.lowercase() else it },
-                            style = if (LocalMetro.current) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+                            str(R.string.music_now_playing),
+                            style = MaterialTheme.typography.titleSmall,
                             textAlign = TextAlign.Center,
                         )
                         sleepAt?.let {
@@ -1119,8 +1154,7 @@ internal fun MusicFullScreen() {
                         .aspectRatio(1f)
                         .swipeToSkip()
                         .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .shadow(if (LocalMetro.current) 0.dp else lift, corners(28.dp))
-                        .lookGlass(corners(28.dp)),
+                        .shadow(lift, corners(28.dp)),
                 )
                 Spacer(Modifier.weight(1f))
                 AnimatedContent(
@@ -1173,32 +1207,25 @@ internal fun MusicFullScreen() {
                         val tint by animateColorAsState(if (now.shuffle) colors.primary else colors.onSurfaceVariant, label = "shuffle")
                         Icon(Icons.Outlined.Shuffle, contentDescription = str(R.string.music_shuffle), tint = tint)
                     }
-                    val metro = LocalMetro.current
-                    val skeuo = LocalSkeuo.current
-                    // Modern UI: the round buttons of the music of Windows Phone, a ring around each icon.
-                    val ring = if (metro) Modifier.border(2.dp, colors.onSurface, CircleShape) else Modifier
-                    // The skeuomorphic look: ivory keys around the gel one in the middle.
-                    val key = if (skeuo) Modifier.skeuoRaised(CircleShape, elevation = 2.dp) else Modifier
-                    IconButton(onClick = { MusicPlayer.previous(context) }, modifier = Modifier.size(64.dp).then(ring).then(key)) {
-                        Icon(Icons.Outlined.SkipPrevious, contentDescription = str(R.string.music_previous), modifier = Modifier.size(if (metro || skeuo) 32.dp else 40.dp))
+                    IconButton(onClick = { MusicPlayer.previous(context) }, modifier = Modifier.size(64.dp)) {
+                        Icon(Icons.Outlined.SkipPrevious, contentDescription = str(R.string.music_previous), modifier = Modifier.size(40.dp))
                     }
                     // A circle while paused, a softer square while playing.
                     val corner by animateDpAsState(if (now.playing) 28.dp else 44.dp, spring(dampingRatio = 0.6f), label = "play shape")
-                    val playShape = if (metro || skeuo) CircleShape else RoundedCornerShape(corner)
+                    val playShape = RoundedCornerShape(corner)
                     Surface(
                         shape = playShape,
-                        color = if (skeuo) Color.Transparent else colors.primary,
-                        contentColor = if (skeuo || metro) Color.White else colors.onPrimary,
+                        color = colors.primary,
+                        contentColor = colors.onPrimary,
                         modifier = Modifier
                             .size(88.dp)
-                            .then(if (skeuo) Modifier.skeuoRaised(CircleShape, lit = true, elevation = 6.dp) else if (metro) Modifier.metroTilt() else Modifier)
                             .clip(playShape)
                             .clickable { MusicPlayer.toggle(context) },
                     ) {
                         Box(contentAlignment = Alignment.Center) { PlayPauseIcon(now.playing, Modifier.size(44.dp)) }
                     }
-                    IconButton(onClick = { MusicPlayer.next(context) }, modifier = Modifier.size(64.dp).then(ring).then(key)) {
-                        Icon(Icons.Outlined.SkipNext, contentDescription = str(R.string.music_next), modifier = Modifier.size(if (metro || skeuo) 32.dp else 40.dp))
+                    IconButton(onClick = { MusicPlayer.next(context) }, modifier = Modifier.size(64.dp)) {
+                        Icon(Icons.Outlined.SkipNext, contentDescription = str(R.string.music_next), modifier = Modifier.size(40.dp))
                     }
                     if (now.book != null) {
                         IconButton(onClick = { MusicPlayer.skip(context, 5_000) }) {
