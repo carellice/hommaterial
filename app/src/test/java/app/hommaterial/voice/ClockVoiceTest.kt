@@ -23,6 +23,17 @@ class ClockVoiceTest {
     }
 
     @Test
+    fun delaysAreRead() {
+        assertEquals("spegni la plafoniera" to 20, parseDelay("spegni la plafoniera tra 20 minuti"))
+        assertEquals("spegni le luci in cucina" to 90, parseDelay("spegni le luci in cucina fra un'ora e mezza"))
+        assertEquals("spegni la tv" to 1, parseDelay("spegni tra 30 secondi la tv"))
+        assertEquals("turn off the lamp" to 60, parseDelay("turn off the lamp in 1 hour"))
+        assertNull(parseDelay("spegni le luci in cucina"))
+        // The clock keeps its own: a timer of the phone, not of a device.
+        assertNull(parseClock(listOf("spegni la plafoniera tra 20 minuti")))
+    }
+
+    @Test
     fun alarmsAreRead() {
         assertEquals(7 to 0, alarm("sveglia alle 7"))
         assertEquals(7 to 30, alarm("metti la sveglia alle 7:30"))

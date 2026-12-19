@@ -10,6 +10,7 @@ import app.hommaterial.data.WebSearchException
 import app.hommaterial.data.webAnswerPrompt
 import app.hommaterial.voice.parseNavigate
 import app.hommaterial.voice.parseClock
+import app.hommaterial.voice.parseDelay
 import app.hommaterial.voice.ClockCommand
 import android.content.ActivityNotFoundException
 import android.provider.AlarmClock
@@ -658,6 +659,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (callOrNavigate(heard)) return
         if (searchWeb(heard)) return
         if (setClock(heard)) return
+        if (delayedOff(heard)) return
         // What the app knows without doubt is done here, without asking the assistant.
         // A question first: "is the lamp on?" holds "on" and must not switch it.
         if (tellState(heard)) return
@@ -670,6 +672,22 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val request = if (others.isEmpty()) said else "$said\n(Other guesses of the speech recognizer: ${others.joinToString(" | ")})"
             askAssistant(request, said)
         }
+    }
+
+    /** "Spegni la plafoniera tra 20 minuti": a switch-off timer instead of switching off now; false when not about it. */
+    private fun delayedOff(heard: List<String>): Boolean {
+        val (rest, minutes) = heard.firstNotNullOfOrNull { parseDelay(it) } ?: return false
+        val result = parseVoice(listOf(rest), voiceDevices(), _state.value.roomAliases) as? VoiceResult.Run ?: return false
+        val all = listOf(result.command) + result.more
+        // Timers only switch off: "accendi tra 10 minuti" is left as it was.
+        if (all.any { it.on }) return false
+        val devices = all.flatMap { it.devices }
+        devices.forEach { setTimer(it, minutes) }
+        // The app behind the assistant panel has its own state: it sees the timers too.
+        Quick.refresh(getApplication())
+        _state.update { it.copy(voiceShown = devices.map { d -> d.applianceId }) }
+        _messages.tryEmit(str(R.string.voice_off_in, all.joinToString(", ") { it.room ?: it.devices.joinToString(", ") { d -> d.name } }, durationText(minutes * 60)))
+        return true
     }
 
     /** Sets a timer or an alarm in the clock app of the phone, as asked in what was [heard]; false when not about it. */

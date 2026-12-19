@@ -1,12 +1,11 @@
 package app.hommaterial.ui
 
 import android.Manifest
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import app.hommaterial.AssistActivity
 import android.content.pm.PackageManager
 import android.os.Build
-import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1204,25 +1203,16 @@ private fun VoiceButton(vm: HomeViewModel, correcting: Boolean) {
     }
 }
 
-/** Opens the phone's speech recognizer and hands what it heard to the voice commands. */
+/**
+ * Opens the same panel as the gesture of the phone's digital assistant, already listening,
+ * so the microphone and the assistant behave the same way.
+ */
 @Composable
 private fun rememberVoiceCommand(vm: HomeViewModel): () -> Unit {
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            vm.onSpeech(result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).orEmpty())
-        }
-    }
+    val context = LocalContext.current
     return {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, str(R.string.voice_language))
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            .putExtra(
-                RecognizerIntent.EXTRA_PROMPT,
-                str(R.string.voice_prompt),
-            )
         try {
-            speech.launch(intent)
+            context.startActivity(Intent(context, AssistActivity::class.java))
         } catch (e: ActivityNotFoundException) {
             vm.speechUnavailable()
         }

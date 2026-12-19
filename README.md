@@ -132,6 +132,10 @@ l'assistente. Musica e audiolibri sono in [D Music](https://github.com/carellice
 - Col microfono in alto si dice "accendi la lampada" o "spegni tutto in
   salotto". Capisce solo accensione e spegnimento, e chiede conferma quando il
   nome non è esatto o riguarda una stanza intera.
+  Su Android il microfono apre lo stesso pannello dell'assistente digitale,
+  già in ascolto.
+- A voce o nella chat, «spegni la plafoniera tra 20 minuti» (o «fra un'ora e
+  mezza») avvia il timer di spegnimento del dispositivo invece di spegnerlo subito.
 - Su Android, col microfono o con l'assistente digitale, «apri» e il nome di
   un'app del telefono la apre: «apri telefono», «apri impostazioni», «apri
   WhatsApp». Il nome va detto per intero; se è solo una parte, vale quando

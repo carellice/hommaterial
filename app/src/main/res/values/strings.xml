@@ -57,6 +57,7 @@
     <string name="voice_state_home_none">Everything at home is off</string>
     <string name="voice_nothing_heard">I did not hear anything</string>
     <string name="voice_open_app">Opening %1$s</string>
+    <string name="voice_off_in">%1$s turns off in %2$s</string>
     <string name="voice_timer_set">Timer set for %1$s</string>
     <string name="voice_alarm_set">Alarm set for %1$s</string>
     <string name="voice_alarms_set">%1$d alarms set from %2$s to %3$s</string>

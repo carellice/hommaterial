@@ -354,6 +354,24 @@ private fun duration(words: List<String>): Int? {
     return total.takeIf { found && it > 0 }
 }
 
+private val DELAY_WORDS = setOf("tra", "fra", "in")
+private val DURATION_PARTS = HOUR_UNITS + MINUTE_UNITS + SECOND_UNITS + setOf("e", "mezz", "mezzo", "mezza", "quarto", "d", "and", "half")
+
+/**
+ * "spegni la plafoniera tra 20 minuti", "turn off the lamp in 1 hour": the sentence without the
+ * delay, and the delay in minutes (rounded up); null when no delay is said.
+ */
+fun parseDelay(sentence: String): Pair<String, Int>? {
+    val said = words(sentence)
+    for (at in said.indices.reversed()) {
+        if (said[at] !in DELAY_WORDS) continue
+        val len = said.drop(at + 1).takeWhile { number(it) != null || it in DURATION_PARTS }.size
+        val seconds = duration(said.subList(at + 1, at + 1 + len)) ?: continue
+        return (said.take(at) + said.drop(at + 1 + len)).joinToString(" ") to (seconds + 59) / 60
+    }
+    return null
+}
+
 /** "alle 7", "alle 7:30", "alle 7 e mezza", "alle sette di sera", "at 6 30 pm": hour and minute, null when none. */
 private fun clockTime(words: List<String>): Pair<Int, Int>? {
     for ((at, w) in words.withIndex()) {
