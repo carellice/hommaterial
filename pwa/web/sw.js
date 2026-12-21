@@ -1,7 +1,7 @@
 // Keeps the app usable without a network and shows the notifications of the server. The files
 // of the app come fresh from the server when it answers, from the copy kept here when it does not;
 // the libraries and fonts, which never change, from the copy.
-const CACHE = 'hommaterial-v4';
+const CACHE = 'hommaterial-v5';
 const SHELL = [
   '/', '/index.html', '/manifest.webmanifest', '/css/app.css', '/css/dueffe.css',
   '/icons/icon-192.png', '/icons/apple-touch-icon.png',
