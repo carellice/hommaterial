@@ -142,7 +142,10 @@ function loginPage(req: IncomingMessage, res: ServerResponse, params: Record<str
 ${error ? `<p class="e">${escape(error)}</p>` : ''}<form method="post" action="/authorize">${hidden}
 <label>${w.user}<input name="username" autocomplete="username" autocapitalize="none" required value="${escape(params.username ?? '')}"></label>
 <label>${w.password}<input name="password" type="password" autocomplete="current-password" required></label>
-<button>${w.allow}</button></form><p class="s">${w.back.replace('%s', escape(new URL(params.redirect_uri).host))} ${w.revoke}</p>`, new URL(params.redirect_uri).origin)
+<button>${w.allow}</button></form><p class="s">${w.back.replace('%s', escape(new URL(params.redirect_uri).host))} ${w.revoke}</p>`,
+  // Our own origin by name too: a client that opens the sign-in in a sandboxed popup (Meta AI) gives the page
+  // an opaque origin, which 'self' no longer matches.
+  `${new URL(origin(req)).origin} ${new URL(params.redirect_uri).origin}`)
 }
 
 // --- OAuth ---------------------------------------------------------------------------------------
