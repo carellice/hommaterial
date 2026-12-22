@@ -201,8 +201,10 @@ async function authorize(req: IncomingMessage, res: ServerResponse, url: URL) {
   const back = new URL(params.redirect_uri)
   back.searchParams.set('code', code)
   if (params.state) back.searchParams.set('state', params.state)
-  res.writeHead(302, { Location: back.toString(), 'Cache-Control': 'no-store' })
-  res.end()
+  // A page that moves on, not a 302: Chrome checks form-action on every redirect after the form, and a
+  // client's callback may redirect again elsewhere (Meta AI: agent.meta.ai → muse.ai). A refresh is a new navigation.
+  const to = escape(back.toString())
+  page(res, 200, `<meta http-equiv="refresh" content="0;url=${to}"><p><a href="${to}">${w.allow}</a></p>`)
 }
 
 function tokens(userId: number, clientId: string, refresh: string) {
