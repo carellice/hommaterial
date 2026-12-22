@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import * as accounts from './accounts.ts'
 import * as data from './db.ts'
 import { HttpError } from './errors.ts'
@@ -17,10 +19,20 @@ const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 // Who may be sent back the code: Claude, and the clients on the machine itself (Claude Code, the desktop
 // app). A link made by someone else then cannot get a code for a home they do not own.
 const REDIRECT_HOSTS = ['claude.ai', 'claude.com']
+// Other AI clients the owner trusts: one domain per line in this file of the data folder, read at each
+// registration so a new line works without a restart. Lines starting with # are comments.
+const EXTRA_HOSTS_FILE = join(data.dataDir, 'mcp-redirect-hosts.txt')
+const extraHosts = () => {
+  try {
+    return readFileSync(EXTRA_HOSTS_FILE, 'utf8').split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter((l) => l && !l.startsWith('#'))
+  } catch {
+    return []
+  }
+}
 export const redirectAllowed = (uri: string) => {
   try {
     const url = new URL(uri)
-    if (url.protocol === 'https:') return REDIRECT_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))
+    if (url.protocol === 'https:') return [...REDIRECT_HOSTS, ...extraHosts()].some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))
     return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   } catch {
     return false
@@ -152,6 +164,7 @@ async function register(req: IncomingMessage, res: ServerResponse) {
   const meta = await fields(req) as any
   const redirects = (Array.isArray(meta.redirect_uris) ? meta.redirect_uris : []).map(String).slice(0, 10)
   if (!redirects.length || !redirects.every(redirectAllowed)) {
+    console.warn(`MCP: registrazione rifiutata per "${String(meta.client_name ?? '?').slice(0, 100)}", redirect non ammessi: ${redirects.join(' ') || '(nessuno)'} — per accettarli aggiungi il dominio a ${EXTRA_HOSTS_FILE}`)
     return send(res, 400, { error: 'invalid_redirect_uri', error_description: 'Only Claude can be connected.' })
   }
   registrations.push(now)

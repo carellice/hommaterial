@@ -478,6 +478,16 @@ await test('Claude is the only client the sign-in sends a code to', async () => 
   assert.ok(!redirectAllowed('https://claude.ai.evil.com/cb'));
   assert.ok(!redirectAllowed('http://claude.ai/cb'));
   assert.ok(!redirectAllowed('not a url'));
+  // Other clients only when their domain is in mcp-redirect-hosts.txt of the data folder
+  assert.ok(!redirectAllowed('https://app.muse.example/oauth/callback'));
+  const { writeFileSync, rmSync } = await import('node:fs');
+  const file = (await import('node:path')).join(process.env.DATA_DIR, 'mcp-redirect-hosts.txt');
+  writeFileSync(file, '# fidati\nMuse.Example\r\n\n');
+  assert.ok(redirectAllowed('https://app.muse.example/oauth/callback'));
+  assert.ok(!redirectAllowed('https://muse.example.evil.com/cb'));
+  assert.ok(!redirectAllowed('http://muse.example/cb'));
+  rmSync(file);
+  assert.ok(!redirectAllowed('https://muse.example/cb'));
 });
 
 await test('the tools of Claude see the home as the app and leave the schedules to the server', async () => {
